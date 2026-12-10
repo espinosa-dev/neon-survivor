@@ -131,6 +131,17 @@ function renderShop(){
  }
  return [elem('p','module-caption','Saldo disponible: '+num(p.neons)+' neones ◆'),put(elem('div','pane-columns'),skins,stats)];
 }
+function renderLocker(){
+ const p=profile(),owned=Object.entries(SKINS).filter(([id])=>p.skins.includes(id));
+ return [elem('p','module-caption','Equipa los aspectos que has comprado o ganado en misiones.'),
+  ...owned.map(([id,skin])=>{
+   const equipped=p.skin===id,chip=elem('i','actor-chip');
+   chip.dataset.skin=id;chip.setAttribute('aria-hidden','true');
+   return put(elem('article','shop-item'),
+    put(elem('div'),put(elem('b'),chip,document.createTextNode(skin.name)),elem('p','',skin.text)),
+    button(equipped?'Equipado':'Equipar',mutate('equip',id),'tile-btn',equipped));
+  })];
+}
 function renderMissions(){
  const p=profile();
  return [elem('p','module-caption','Los contratos se completan entre partidas. Reclama aquí los premios.'),...Object.entries(MISSIONS).map(([id,m])=>{
@@ -208,7 +219,7 @@ function renderAccount(){
  return [put(elem('div','account-card'),f,elem('p','','Tu usuario es el nombre que se muestra en el ranking.'),recovery)]
 
 }
-const PANELS={shop:['01 / EQUIPAMIENTO','TIENDA DE NEONES',renderShop],missions:['02 / CONTRATOS','MISIONES',renderMissions],ranking:['03 / TELEMETRÍA','RANKINGS',renderRanking],settings:['04 / CONFIGURACIÓN','AJUSTES',renderSettings],account:['05 / IDENTIFICACIÓN','CUENTA DE PILOTO',renderAccount]};
+const PANELS={locker:['06 / INVENTARIO','TAQUILLA',renderLocker],shop:['01 / EQUIPAMIENTO','TIENDA DE NEONES',renderShop],missions:['02 / CONTRATOS','MISIONES',renderMissions],ranking:['03 / TELEMETRÍA','RANKINGS',renderRanking],settings:['04 / CONFIGURACIÓN','AJUSTES',renderSettings],account:['05 / IDENTIFICACIÓN','CUENTA DE PILOTO',renderAccount]};
 function render(){
  const p=PANELS[panel];if(!p)return;
  $('hangarKicker').textContent=p[0];$('hangarTitle').textContent=p[1];$('hangarBody').replaceChildren(...p[2]())
