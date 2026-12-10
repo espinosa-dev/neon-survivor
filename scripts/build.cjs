@@ -1,0 +1,12 @@
+'use strict';
+const fs=require('node:fs');
+const path=require('node:path');
+const esbuild=require('esbuild');
+const root=path.resolve(__dirname,'..');
+const output=path.resolve(root,'dist');
+if(path.dirname(output)!==root||path.basename(output)!=='dist')throw Error('Ruta de compilación inválida.');
+if(fs.existsSync(output)&&fs.lstatSync(output).isSymbolicLink())throw Error('dist no puede ser un enlace.');
+fs.rmSync(output,{recursive:true,force:true});
+fs.cpSync(path.join(root,'public'),output,{recursive:true});
+esbuild.buildSync({entryPoints:[path.join(__dirname,'sdk-entry.mjs')],outfile:path.join(output,'online','sdk.js'),bundle:true,minify:true,format:'esm',platform:'browser',target:['es2022'],legalComments:'eof'});
+console.log('NEON SURVIVOR: compilado en dist/');
