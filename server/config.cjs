@@ -7,4 +7,8 @@ function config(env=process.env){
  }
  return {url,key};
 }
-module.exports={config};
+function supportFormId(env=process.env){
+ const id=(env.NEON_SUPPORT_FORM_ID||'').trim();
+ return /^[a-zA-Z0-9]{6,24}$/.test(id)?id:'';
+}
+module.exports={config,supportFormId};

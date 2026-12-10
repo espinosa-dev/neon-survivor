@@ -2,7 +2,7 @@
 (()=>{'use strict';
 const moduleURL=new URL('sdk.js',document.currentScript.src).href;
 let client=null,session=null,init=null,ticket=null;
-const state={configured:false,signedIn:false,name:'',lan:false};
+const state={configured:false,signedIn:false,name:'',lan:false,supportFormId:''};
 const status=()=>({...state});
 const emit=()=>setTimeout(()=>window.dispatchEvent(new CustomEvent('neon:account',{detail:status()})),0);
 function syncSession(next){session=next;state.signedIn=!!next;state.name=next?.user?.user_metadata?.display_name||'';emit()}
@@ -13,10 +13,11 @@ function ready(){
   try{
    const res=await fetch('/api/config',{cache:'no-store',signal:AbortSignal.timeout(4500)});
    if(!res.ok)return status();
-   const {supabase,lan}=await res.json();state.lan=!!lan;
+   const {supabase,lan,supportFormId}=await res.json();state.lan=!!lan;
+   state.supportFormId=typeof supportFormId==='string'&&/^[a-zA-Z0-9]{6,24}$/.test(supportFormId)?supportFormId:'';
    if(!supabase?.url||!supabase?.key){emit();return status()}
    const {createClient}=await import(moduleURL);
-   client=createClient(supabase.url,supabase.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'neon-survivor-auth-v3'}});
+   client=createClient(supabase.url,supabase.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'neon-survivor-auth-v3'}});
    state.configured=true;
    client.auth.onAuthStateChange((event,next)=>{if(event==='SIGNED_OUT')ticket=null;syncSession(next)});
    const {data}=await client.auth.getSession();syncSession(data?.session||null);
@@ -26,9 +27,9 @@ function ready(){
 }
 function why(error){const raw=String(error?.message||'No se pudo completar la operación.');
  const known={
-  'Invalid login credentials':'Correo o contraseña incorrectos.',
-  'Email not confirmed':'Confirma tu correo antes de iniciar sesión.',
-  'User already registered':'Ya existe una cuenta con ese correo.'
+  'Invalid login credentials':'Usuario o contraseña incorrectos.',
+  'Email not confirmed':'El acceso para este usuario todavía no está activado.',
+  'User already registered':'Ese nombre de usuario ya está en uso.'
  };
  return known[raw]||raw;
 }
@@ -44,16 +45,34 @@ async function rpc(name,args={},account=true){
  if(error)throw Error(why(error));
  return data;
 }
-async function signUp(email,password,name){
- const db=await need(false);
- const {data,error}=await db.auth.signUp({email,password,options:{data:{display_name:name},emailRedirectTo:location.origin+'/'}});
- if(error)throw Error(why(error));if(data.session)syncSession(data.session);
- return {confirmationRequired:!data.session};
+function pilotName(value){
+ const name=String(value??'').trim().toLowerCase();
+ if(!/^[a-z0-9][a-z0-9_]{2,23}$/.test(name))throw Error('Usa de 3 a 24 letras sin tildes, números o guiones bajos.');
+ return name;
 }
-async function signIn(email,password){
+const pilotLogin=name=>name+'@pilots.neon-survivor.example.com';
+async function signUp(username,password){
+ const name=pilotName(username);
  const db=await need(false);
- const {data,error}=await db.auth.signInWithPassword({email,password});
+ const {data,error}=await db.auth.signUp({email:pilotLogin(name),password,options:{data:{display_name:name}}});
+ if(error)throw Error(why(error));
+ if(!data.session)throw Error('No se pudo completar el alta. No se ha iniciado sesión.');
+ syncSession(data.session);return status();
+}
+async function signIn(username,password){
+ const db=await need(false);
+ const {data,error}=await db.auth.signInWithPassword({email:pilotLogin(pilotName(username)),password});
  if(error)throw Error(why(error));syncSession(data.session);return status();
+}
+async function requestSupport(username,replyTo){
+ await ready();
+ if(!state.supportFormId)throw Error('El formulario de soporte todavía no está disponible.');
+ const res=await fetch('https://formspree.io/f/'+state.supportFormId,{
+  method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
+  body:JSON.stringify({username:pilotName(username),email:replyTo.trim(),message:'Solicitud de recuperación de cuenta en NEON SURVIVOR.'}),
+  signal:AbortSignal.timeout(10000)
+ });
+ if(!res.ok)throw Error('No se pudo enviar la solicitud. Inténtalo más tarde.');
 }
 async function signOut(){
  const db=await need(false);
@@ -146,6 +165,6 @@ async function open(code,handlers){
   }
  };
 }
-window.NeonCloud={ready,status,beginRun,run,open,signIn,signUp,signOut,
+window.NeonCloud={ready,status,beginRun,run,open,signIn,signUp,signOut,requestSupport,
  profile:()=>rpc('neon_profile'),buy:item=>rpc('neon_buy',{p_item:item}),equip:skin=>rpc('neon_equip',{p_skin:skin}),claim:mission=>rpc('neon_claim',{p_mission:mission}),ranking:()=>rpc('neon_rankings',{},false)};
 })();

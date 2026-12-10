@@ -180,23 +180,33 @@ function renderAccount(){
  const me=cloudStatus();
  if(me.signedIn)return [put(elem('div','account-card'),elem('b','','Conectado como '+(me.name||'piloto')),elem('p','','Tu equipo y tus neones se guardan en la cuenta. Las partidas de invitado siguen separadas.'),button('CERRAR SESIÓN',doAction(async()=>{await cloud().signOut();await refresh(false);return 'Sesión cerrada.'})))];
  if(!me.configured)return [put(elem('div','account-card'),elem('p','','Las cuentas online no están configuradas en este servidor. Puedes jugar en solitario o en red local sin cuenta.'))];
- const [ln,name]=field('name','text','ALIAS PÚBLICO',2),[le,email]=field('email','email','CORREO'),[lp,pass]=field('password','password','CONTRASEÑA',8);
- name.required=false;
- const f=put(elem('form'),le,email,lp,pass,ln,name);
+ const [lu,username]=field('username','text','NOMBRE DE USUARIO',3),[lp,pass]=field('password','password','CONTRASEÑA',8);
+ username.autocomplete='username';username.maxLength=24;username.pattern='[A-Za-z0-9][A-Za-z0-9_]{2,23}';username.spellcheck=false;username.autocapitalize='none';
+ const f=put(elem('form'),lu,username,lp,pass);
  const sign=elem('button','primary-btn','INICIAR SESIÓN');sign.type='submit';f.append(sign);
  const auth=(create)=>doAction(async()=>{
   if(!f.reportValidity())return '';
-  const playerName=name.value.trim();
-  if(create&&playerName.length<2)throw Error('Indica un alias de 2 a 24 caracteres para el ranking.');
-  if(create){
-   await cloud().signUp(email.value.trim(),pass.value,playerName);await refresh(false);
-   return isCloud()?'Cuenta creada.':'Revisa tu correo para confirmar el alta antes de entrar.';
-  }
-  await cloud().signIn(email.value.trim(),pass.value);await refresh(false);return 'Sesión iniciada.'
+  if(create)await cloud().signUp(username.value,pass.value);
+  else await cloud().signIn(username.value,pass.value);
+  await refresh(false);return create?'Cuenta creada.':'Sesión iniciada.';
  });
  f.onsubmit=e=>{e.preventDefault();void auth(false)()};
  f.append(button('CREAR CUENTA',()=>void auth(true)()));
- return [put(elem('div','account-card'),f,elem('p','','El ranking solo muestra tu alias, nunca tu correo. No uses la misma contraseña que en otros servicios.'))]
+ const recovery=elem('details');
+ const [lr,recoveryName]=field('recovery-user','text','NOMBRE DE USUARIO',3),[lm,reply]=field('recovery-reply','email','CORREO PARA RECIBIR RESPUESTA');
+ recoveryName.autocomplete='username';recoveryName.maxLength=24;recoveryName.pattern=username.pattern;reply.maxLength=254;
+ const recoveryBody=elem('form');
+ put(recovery,elem('summary','','Olvidé mi contraseña'));
+ if(me.supportFormId){
+  const submit=elem('button','tile-btn','ENVIAR SOLICITUD');submit.type='submit';
+  put(recoveryBody,lr,recoveryName,lm,reply,submit);
+  recoveryBody.onsubmit=event=>{event.preventDefault();void doAction(async()=>{
+   await cloud().requestSupport(recoveryName.value,reply.value);return 'Solicitud enviada. Soporte revisará tu caso.';
+  })()};
+  put(recovery,elem('p','','No envíes contraseñas. Formspree entrega tu usuario y correo al equipo de soporte para poder responderte.'),recoveryBody);
+ }else put(recovery,elem('p','','El formulario de soporte todavía no está disponible.'));
+ return [put(elem('div','account-card'),f,elem('p','','Tu usuario es el nombre que se muestra en el ranking.'),recovery)]
+
 }
 const PANELS={shop:['01 / EQUIPAMIENTO','TIENDA DE NEONES',renderShop],missions:['02 / CONTRATOS','MISIONES',renderMissions],ranking:['03 / TELEMETRÍA','RANKINGS',renderRanking],settings:['04 / CONFIGURACIÓN','AJUSTES',renderSettings],account:['05 / IDENTIFICACIÓN','CUENTA DE PILOTO',renderAccount]};
 function render(){

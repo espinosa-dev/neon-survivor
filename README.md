@@ -29,11 +29,11 @@ El disparo es automático. En cooperativo se comparten experiencia, oleadas y me
 ### Internet y cuentas (Vercel + Supabase)
 
 1. Crea un proyecto dedicado en Supabase o usa el proyecto **de NEON SURVIVOR**, nunca una base de otro producto. Aplica `supabase/migrations/202612100001_neon_survivor.sql` con las herramientas de migración de Supabase o el editor SQL en el proyecto correcto.
-2. Habilita autenticación por correo y contraseña. Usa confirmación de correo y configura **Site URL** y **Redirect URLs** con el origen real de Vercel. Para dos cuentas de prueba considera el límite de correos de Supabase o el SMTP configurado en ese proyecto. En **Realtime Settings**, deshabilita **Allow public access** solo en el proyecto dedicado para que las salas sean privadas.
+2. Habilita autenticación por correo y contraseña. Para el acceso por nombre de usuario sin correo, sigue primero la guía [Usuarios y soporte](docs/USUARIOS_Y_SOPORTE.md); no desactives la confirmación antes de aplicar la migración y activar el hook. En **Realtime Settings**, deshabilita **Allow public access** solo en el proyecto dedicado para que las salas sean privadas.
 3. Importa el repositorio en Vercel tras su primer push, o crea una vista previa directa desde los archivos. `vercel.json` compila el sitio con `npm ci` y `npm run build`, y sirve `dist/`. Configura `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en los entornos correspondientes y vuelve a desplegar. No uses `service_role` ni compartas ninguna credencial privada.
-4. Abre el sitio, crea dos cuentas con alias y correos distintos y elige **Cooperativo en red → Internet**. El anfitrión comparte el enlace del mismo despliegue y el código de seis caracteres.
+4. Abre el sitio, crea dos cuentas con nombres de usuario distintos y elige **Cooperativo en red → Internet**. El anfitrión comparte el enlace del mismo despliegue y el código de seis caracteres.
 
-Para probar **tu cuenta Supabase en localhost**, copia `.env.example` a `.env.local`, completa las variables públicas, autoriza `http://localhost:3000/` como redirección de desarrollo y usa `npm ci`, `npm run build`, `npm start`. No necesitas una cuenta para jugar offline o en LAN. La copia de invitado y el progreso de cuenta son independientes.
+Para probar **tu cuenta Supabase en localhost**, copia `.env.example` a `.env.local`, completa las variables públicas, opcionalmente configura `NEON_SUPPORT_FORM_ID` y usa `npm ci`, `npm run build`, `npm start`. No necesitas una cuenta para jugar offline o en LAN. La copia de invitado y el progreso de cuenta son independientes.
 
 **Casual, no competitivo:** el navegador anfitrión simula las partidas. Los rankings online usan estadísticas declaradas por el cliente, con validación de rango, tiempo y duplicados, pero no son una prueba antitrampas. No se publica el correo en la tabla. Para mantener los recursos bajos, las salas son para dos pilotos y las instantáneas de juego están limitadas.
 

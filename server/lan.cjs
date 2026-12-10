@@ -6,7 +6,7 @@ const os=require('node:os');
 const {randomInt,randomBytes}=require('node:crypto');
 const path=require('node:path');
 const {existsSync}=require('node:fs');
-const {config}=require('./config.cjs');
+const {config,supportFormId}=require('./config.cjs');
 const root=path.resolve(__dirname,'..');
 const envFile=path.join(root,'.env.local');
 if(existsSync(envFile))process.loadEnvFile(envFile);
@@ -41,7 +41,7 @@ function readPacket(req,res,done){
 const server=http.createServer(async(req,res)=>{
  let pathname;try{pathname=new URL(req.url,'http://local').pathname}catch{return json(res,400,{error:'Dirección inválida.'})}
  const method=req.method;
- if(pathname==='/api/config'&&method==='GET')return json(res,200,{supabase:config(),lan:true});
+ if(pathname==='/api/config'&&method==='GET')return json(res,200,{supabase:config(),lan:true,supportFormId:supportFormId()});
  if((method==='GET'||method==='HEAD')&&files.has(pathname)){
   const file=files.get(pathname);
   try{const data=await fs.readFile(file);

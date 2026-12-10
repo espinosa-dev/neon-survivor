@@ -28,11 +28,11 @@ La migración y el archivo `tests/supabase-check.sql` se probaron en PostgreSQL 
 
 ## Prueba manual de aceptación online
 
-1. Abre el mismo preview en dos perfiles de navegador diferentes. Inicia sesión con dos correos de prueba. Confirma alias, cierre de sesión y que uno no ve el hangar del otro.
+1. Abre el mismo preview en dos perfiles de navegador diferentes. Crea dos nombres de usuario de prueba e inicia sesión. Confirma alias, cierre de sesión y que uno no ve el hangar del otro.
 2. Crea una sala por Internet, entra con el código de seis caracteres desde el segundo perfil e inicia. Prueba movimiento, Nova, caída y reanimación en ambos equipos.
 3. Entra por el agujero negro y prueba una victoria y una derrota. Comprueba el traslado, la cuenta atrás de la arena, las recompensas y la vuelta a la posición de entrada.
 4. Termina una run elegible, comprueba los neones y las tablas, reclama una misión y compra un aspecto o una mejora. Recarga para comprobar persistencia.
-5. Si falla el alta, comprueba confirmación, remitente y URL permitida. Si falla la sala, comprueba configuración pública, migración, canal privado y autorización Realtime. No desactives la seguridad para probar.
+5. Si falla el alta, comprueba que el hook esté activo y que el proyecto de prueba permita alta sin confirmar correo. Si falla la sala, comprueba configuración pública, migración, canal privado y autorización Realtime. No desactives la seguridad para probar.
 
 **Estado:** se verificaron los modos locales, la migración en PostgreSQL efímero y la UI de cuenta con un adaptador simulado. La prueba completa del servicio alojado requiere un proyecto independiente de Supabase accesible.
 
