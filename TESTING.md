@@ -35,3 +35,7 @@ La migración y el archivo `tests/supabase-check.sql` se probaron en PostgreSQL 
 5. Si falla el alta, comprueba confirmación, remitente y URL permitida. Si falla la sala, comprueba configuración pública, migración, canal privado y autorización Realtime. No desactives la seguridad para probar.
 
 **Estado:** se verificaron los modos locales, la migración en PostgreSQL efímero y la UI de cuenta con un adaptador simulado. La prueba completa del servicio alojado requiere un proyecto independiente de Supabase accesible.
+
+### Prueba de la versión alojada
+
+`$env:NEON_TEST_URL='https://neon-survivor-beta.vercel.app/'; npm run test:browser` comprueba el endpoint de configuración, la portada, el reloj y el movimiento en el despliegue. Esta prueba no inicia sesión ni valida por sí sola el modo por Internet.

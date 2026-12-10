@@ -49,6 +49,19 @@ async function main(){
   browser=spawn(exe,['--headless=new','--remote-debugging-port=0','--user-data-dir='+profile,'--disable-background-networking','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--window-size=1240,805','about:blank'],{windowsHide:true,stdio:'ignore'});
   const port=await until(async()=>(await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split(/\r?\n/)[0],'arranque de Chrome');
   const h=await tab(port);tabs.push(h);
+  if(process.env.NEON_TEST_URL){
+   const url=new URL(process.env.NEON_TEST_URL);
+   if(url.protocol!=='https:')throw Error('NEON_TEST_URL debe usar HTTPS.');
+   const cfg=await fetch(new URL('/api/config',url));
+   assert.equal(cfg.status,200);assert.equal((await cfg.json()).lan,false);
+   await h.visit(url.href);await h.click('startBtn');
+   await until(async()=>Number((await text(h,'runClock')).split(':')[1])>=2,'la run desplegada avanza');
+   await h.key('KeyD',true);
+   const p=await text(h,'sectorXY');
+   await until(async()=>(await text(h,'sectorXY'))!==p,'movimiento en el despliegue');await h.key('KeyD',false);
+   console.log('OK: Vercel sirve el menú, el reloj y el movimiento del juego.');
+   return;
+  }
   await h.visit(pathToFileURL(path.join(__dirname,'..','public','index.html')).href);
   assert.ok(await h.js("document.querySelector('#coverCanvas').width>=200"));
  
