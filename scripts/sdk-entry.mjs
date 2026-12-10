@@ -1,1 +1,1 @@
-export {createClient} from '@supabase/supabase-js';
+export { createClient } from '@supabase/supabase-js';

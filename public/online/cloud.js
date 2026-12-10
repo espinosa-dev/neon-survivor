@@ -1,170 +1,175 @@
 /* NEON SURVIVOR: cuentas, hangar, clasificación y cooperativo por Internet. */
-(()=>{'use strict';
-const moduleURL=new URL('sdk.js',document.currentScript.src).href;
-let client=null,session=null,init=null,ticket=null;
-const state={configured:false,signedIn:false,name:'',lan:false,supportFormId:''};
-const status=()=>({...state});
-const emit=()=>setTimeout(()=>window.dispatchEvent(new CustomEvent('neon:account',{detail:status()})),0);
-function syncSession(next){session=next;state.signedIn=!!next;state.name=next?.user?.user_metadata?.display_name||'';emit()}
-function ready(){
- if(init)return init;
- return init=(async()=>{
-  if(!['http:','https:'].includes(location.protocol))return status();
-  try{
-   const res=await fetch('/api/config',{cache:'no-store',signal:AbortSignal.timeout(4500)});
-   if(!res.ok)return status();
-   const {supabase,lan,supportFormId}=await res.json();state.lan=!!lan;
-   state.supportFormId=typeof supportFormId==='string'&&/^[a-zA-Z0-9]{6,24}$/.test(supportFormId)?supportFormId:'';
-   if(!supabase?.url||!supabase?.key){emit();return status()}
-   const {createClient}=await import(moduleURL);
-   client=createClient(supabase.url,supabase.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'neon-survivor-auth-v3'}});
-   state.configured=true;
-   client.auth.onAuthStateChange((event,next)=>{if(event==='SIGNED_OUT')ticket=null;syncSession(next)});
-   const {data}=await client.auth.getSession();syncSession(data?.session||null);
-  }catch{emit()}
-  return status()
- })()
-}
-function why(error){const raw=String(error?.message||'No se pudo completar la operación.');
- const known={
-  'Invalid login credentials':'Usuario o contraseña incorrectos.',
-  'Email not confirmed':'El acceso para este usuario todavía no está activado.',
-  'User already registered':'Ese nombre de usuario ya está en uso.'
- };
- return known[raw]||raw;
-}
-async function need(account=true){
- await ready();
- if(!client)throw Error('Esta copia no tiene Supabase configurado.');
- if(account&&!session)throw Error('Inicia sesión con tu piloto para continuar.');
- return client;
-}
-async function rpc(name,args={},account=true){
- const db=await need(account);
- const {data,error}=await db.rpc(name,args);
- if(error)throw Error(why(error));
- return data;
-}
-function pilotName(value){
- const name=String(value??'').trim().toLowerCase();
- if(!/^[a-z0-9][a-z0-9_]{2,23}$/.test(name))throw Error('Usa de 3 a 24 letras sin tildes, números o guiones bajos.');
- return name;
-}
-const pilotLogin=name=>name+'@pilots.neon-survivor.example.com';
-async function signUp(username,password){
- const name=pilotName(username);
- const db=await need(false);
- const {data,error}=await db.auth.signUp({email:pilotLogin(name),password,options:{data:{display_name:name}}});
- if(error)throw Error(why(error));
- if(!data.session)throw Error('No se pudo completar el alta. No se ha iniciado sesión.');
- syncSession(data.session);return status();
-}
-async function signIn(username,password){
- const db=await need(false);
- const {data,error}=await db.auth.signInWithPassword({email:pilotLogin(pilotName(username)),password});
- if(error)throw Error(why(error));syncSession(data.session);return status();
-}
-async function requestSupport(username,replyTo){
- await ready();
- if(!state.supportFormId)throw Error('El formulario de soporte todavía no está disponible.');
- const res=await fetch('https://formspree.io/f/'+state.supportFormId,{
-  method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
-  body:JSON.stringify({username:pilotName(username),email:replyTo.trim(),message:'Solicitud de recuperación de cuenta en NEON SURVIVOR.'}),
-  signal:AbortSignal.timeout(10000)
- });
- if(!res.ok)throw Error('No se pudo enviar la solicitud. Inténtalo más tarde.');
-}
-async function signOut(){
- const db=await need(false);
- const {error}=await db.auth.signOut();
- if(error)throw Error(why(error));ticket=null;syncSession(null);
-}
-function beginRun(){
- ticket=(async()=>{
-  await ready();if(!session)return null;
-  try{
-   const uid=session.user.id;
-   const bytes=crypto.getRandomValues(new Uint8Array(16));
-   bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
-   const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(''),id=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
-   await rpc('neon_start_run',{p_run:id});return {id,uid};
-  }catch{return null}
- })();
- return ticket;
-}
-async function run(result){
- const issued=await ticket;
- if(!issued||issued.uid!==session?.user?.id)throw Error('No se pudo sincronizar el inicio de esta partida. No se publicó su resultado.');
- const int=(k)=>Math.max(0,Math.floor(Number(result[k])||0));
- return rpc('neon_submit_run',{p_run:issued.id,p_time:int('time'),p_score:int('score'),p_kills:int('kills'),p_rifts:int('rifts'),p_mode:result.mode});
-}
-async function open(code,handlers){
- const db=await need();
- const room=await rpc(code?'neon_room_join':'neon_room_create',code?{p_code:code}:{});
- if(!room?.topic||!room?.code||!['host','guest'].includes(room.role))throw Error('El servidor no devolvió una sala válida.');
- const isHost=room.role==='host';
- const channel=db.channel(room.topic,{config:{private:true,broadcast:{ack:false,self:false},presence:{key:session.user.id}}});
- let active=false,closed=false,readyOnce=false,peerGone=false,lastSend=0,timer=null,pending=null;
- const peer=isHost?'guest':'host';
- function lobby(){
-  if(!active||closed)return;
-  const list=Object.values(channel.presenceState()).flat();
-  handlers.lobby({host:isHost||(!peerGone&&list.some(p=>p.role==='host')),guest:!isHost||(!peerGone&&list.some(p=>p.role==='guest'))})
- }
- channel.on('presence',{event:'sync'},()=>{
-  if(Object.values(channel.presenceState()).flat().some(p=>p.role===peer))peerGone=false;
-  lobby();
- });
- channel.on('broadcast',{event:'leave'},({payload})=>{if(payload?.role===peer){peerGone=true;lobby()}});
- channel.on('broadcast',{event:'packet'},({payload})=>{if(!closed&&payload?.type===(isHost?'input':'state'))handlers.packet(payload)});
- async function dispose(){
-  await db.removeChannel(channel);
-  try{await rpc('neon_room_leave',{p_code:room.code})}catch{}
- }
- let posting=false;
- function flush(){
-  if(!active||closed||!pending||posting)return;
-  const wait=63-(performance.now()-lastSend);
-  if(wait>0){if(!timer)timer=setTimeout(()=>{timer=null;flush()},wait);return}
-  const frame=pending;pending=null;lastSend=performance.now();posting=true;
-  void channel.send({type:'broadcast',event:'packet',payload:frame}).then(res=>{if(res!=='ok'&&!closed)handlers.error()}).catch(()=>{if(!closed)handlers.error()}).finally(()=>{posting=false;flush()});
- }
- try{
-  await new Promise((resolve,reject)=>{
-   const timeout=setTimeout(()=>reject(Error('No se pudo conectar al canal de la sala.')),8500);
-   channel.subscribe((status,error)=>{
-    if(closed)return;
-    if(status==='SUBSCRIBED'){
-     active=true;
-     void channel.track({role:room.role}).then(track=>{
-      if(closed)return;
-      if(track!=='ok'){if(!readyOnce){clearTimeout(timeout);reject(Error('No se pudo anunciar el piloto en la sala.'))}else handlers.error();return}
-      if(!readyOnce){readyOnce=true;clearTimeout(timeout);resolve()}
-      setTimeout(lobby,0);flush();
-     }).catch(()=>{if(!readyOnce){clearTimeout(timeout);reject(Error('No se pudo anunciar el piloto en la sala.'))}else handlers.error()});
+(() => {
+    'use strict';
+    const moduleURL = new URL('sdk.js', document.currentScript.src).href;
+    let client = null, session = null, init = null, ticket = null;
+    const state = { configured: false, signedIn: false, name: '', lan: false, supportFormId: '' };
+    const status = () => ({ ...state });
+    const emit = () => setTimeout(() => window.dispatchEvent(new CustomEvent('neon:account', { detail: status() })), 0);
+    function syncSession(next) { session = next; state.signedIn = !!next; state.name = next?.user?.user_metadata?.display_name || ''; emit() }
+    function ready() {
+        if (init) return init;
+        return init = (async () => {
+            if (!['http:', 'https:'].includes(location.protocol)) return status();
+            try {
+                const res = await fetch('/api/config', { cache: 'no-store', signal: AbortSignal.timeout(4500) });
+                if (!res.ok) return status();
+                const { supabase, lan, supportFormId } = await res.json(); state.lan = !!lan;
+                state.supportFormId = typeof supportFormId === 'string' && /^[a-zA-Z0-9]{6,24}$/.test(supportFormId) ? supportFormId : '';
+                if (!supabase?.url || !supabase?.key) { emit(); return status() }
+                const { createClient } = await import(moduleURL);
+                client = createClient(supabase.url, supabase.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'neon-survivor-auth-v3' } });
+                state.configured = true;
+                client.auth.onAuthStateChange((event, next) => { if (event === 'SIGNED_OUT') ticket = null; syncSession(next) });
+                const { data } = await client.auth.getSession(); syncSession(data?.session || null);
+            } catch { emit() }
+            return status()
+        })()
     }
-    else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){
-     active=false;
-     if(!readyOnce){clearTimeout(timeout);reject(Error(error?.message||'No se pudo abrir la sala online.'))}
-     else handlers.error();
+    function why(error) {
+        const raw = String(error?.message || 'No se pudo completar la operación.');
+        const known = {
+            'Invalid login credentials': 'Usuario o contraseña incorrectos.',
+            'Email not confirmed': 'El acceso para este usuario todavía no está activado.',
+            'User already registered': 'Ese nombre de usuario ya está en uso.'
+        };
+        return known[raw] || raw;
     }
-   });
-  });
- }catch(error){closed=true;void dispose();throw error}
- return {code:room.code,isHost,transport:'cloud',
-  send(frame,urgent=false){
-   if(closed||frame?.type!==(isHost?'state':'input'))return;
-   if(pending?.st==='ended'&&!urgent)return;pending=frame;flush()
-  },
-  close(){
-   if(closed)return;closed=true;clearTimeout(timer);pending=null;
-   if(active){
-    const send=channel.send({type:'broadcast',event:'leave',payload:{role:room.role}});
-    void Promise.race([send,new Promise(r=>setTimeout(r,500))]).catch(()=>{}).then(dispose);
-   }else void dispose();
-  }
- };
-}
-window.NeonCloud={ready,status,beginRun,run,open,signIn,signUp,signOut,requestSupport,
- profile:()=>rpc('neon_profile'),buy:item=>rpc('neon_buy',{p_item:item}),equip:skin=>rpc('neon_equip',{p_skin:skin}),claim:mission=>rpc('neon_claim',{p_mission:mission}),ranking:()=>rpc('neon_rankings',{},false)};
+    async function need(account = true) {
+        await ready();
+        if (!client) throw Error('Esta copia no tiene Supabase configurado.');
+        if (account && !session) throw Error('Inicia sesión con tu piloto para continuar.');
+        return client;
+    }
+    async function rpc(name, args = {}, account = true) {
+        const db = await need(account);
+        const { data, error } = await db.rpc(name, args);
+        if (error) throw Error(why(error));
+        return data;
+    }
+    function pilotName(value) {
+        const name = String(value ?? '').trim().toLowerCase();
+        if (!/^[a-z0-9][a-z0-9_]{2,23}$/.test(name)) throw Error('Usa de 3 a 24 letras sin tildes, números o guiones bajos.');
+        return name;
+    }
+    const pilotLogin = name => name + '@pilots.neon-survivor.example.com';
+    async function signUp(username, password) {
+        const name = pilotName(username);
+        const db = await need(false);
+        const { data, error } = await db.auth.signUp({ email: pilotLogin(name), password, options: { data: { display_name: name } } });
+        if (error) throw Error(why(error));
+        if (!data.session) throw Error('No se pudo completar el alta. No se ha iniciado sesión.');
+        syncSession(data.session); return status();
+    }
+    async function signIn(username, password) {
+        const db = await need(false);
+        const { data, error } = await db.auth.signInWithPassword({ email: pilotLogin(pilotName(username)), password });
+        if (error) throw Error(why(error)); syncSession(data.session); return status();
+    }
+    async function requestSupport(username, replyTo) {
+        await ready();
+        if (!state.supportFormId) throw Error('El formulario de soporte todavía no está disponible.');
+        const res = await fetch('https://formspree.io/f/' + state.supportFormId, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ username: pilotName(username), email: replyTo.trim(), message: 'Solicitud de recuperación de cuenta en NEON SURVIVOR.' }),
+            signal: AbortSignal.timeout(10000)
+        });
+        if (!res.ok) throw Error('No se pudo enviar la solicitud. Inténtalo más tarde.');
+    }
+    async function signOut() {
+        const db = await need(false);
+        const { error } = await db.auth.signOut();
+        if (error) throw Error(why(error)); ticket = null; syncSession(null);
+    }
+    function beginRun() {
+        ticket = (async () => {
+            await ready(); if (!session) return null;
+            try {
+                const uid = session.user.id;
+                const bytes = crypto.getRandomValues(new Uint8Array(16));
+                bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
+                const h = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(''), id = [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-');
+                await rpc('neon_start_run', { p_run: id }); return { id, uid };
+            } catch { return null }
+        })();
+        return ticket;
+    }
+    async function run(result) {
+        const issued = await ticket;
+        if (!issued || issued.uid !== session?.user?.id) throw Error('No se pudo sincronizar el inicio de esta partida. No se publicó su resultado.');
+        const int = (k) => Math.max(0, Math.floor(Number(result[k]) || 0));
+        return rpc('neon_submit_run', { p_run: issued.id, p_time: int('time'), p_score: int('score'), p_kills: int('kills'), p_rifts: int('rifts'), p_mode: result.mode });
+    }
+    async function open(code, handlers) {
+        const db = await need();
+        const room = await rpc(code ? 'neon_room_join' : 'neon_room_create', code ? { p_code: code } : {});
+        if (!room?.topic || !room?.code || !['host', 'guest'].includes(room.role)) throw Error('El servidor no devolvió una sala válida.');
+        const isHost = room.role === 'host';
+        const channel = db.channel(room.topic, { config: { private: true, broadcast: { ack: false, self: false }, presence: { key: session.user.id } } });
+        let active = false, closed = false, readyOnce = false, peerGone = false, lastSend = 0, timer = null, pending = null;
+        const peer = isHost ? 'guest' : 'host';
+        function lobby() {
+            if (!active || closed) return;
+            const list = Object.values(channel.presenceState()).flat();
+            handlers.lobby({ host: isHost || (!peerGone && list.some(p => p.role === 'host')), guest: !isHost || (!peerGone && list.some(p => p.role === 'guest')) })
+        }
+        channel.on('presence', { event: 'sync' }, () => {
+            if (Object.values(channel.presenceState()).flat().some(p => p.role === peer)) peerGone = false;
+            lobby();
+        });
+        channel.on('broadcast', { event: 'leave' }, ({ payload }) => { if (payload?.role === peer) { peerGone = true; lobby() } });
+        channel.on('broadcast', { event: 'packet' }, ({ payload }) => { if (!closed && payload?.type === (isHost ? 'input' : 'state')) handlers.packet(payload) });
+        async function dispose() {
+            await db.removeChannel(channel);
+            try { await rpc('neon_room_leave', { p_code: room.code }) } catch { }
+        }
+        let posting = false;
+        function flush() {
+            if (!active || closed || !pending || posting) return;
+            const wait = 63 - (performance.now() - lastSend);
+            if (wait > 0) { if (!timer) timer = setTimeout(() => { timer = null; flush() }, wait); return }
+            const frame = pending; pending = null; lastSend = performance.now(); posting = true;
+            void channel.send({ type: 'broadcast', event: 'packet', payload: frame }).then(res => { if (res !== 'ok' && !closed) handlers.error() }).catch(() => { if (!closed) handlers.error() }).finally(() => { posting = false; flush() });
+        }
+        try {
+            await new Promise((resolve, reject) => {
+                const timeout = setTimeout(() => reject(Error('No se pudo conectar al canal de la sala.')), 8500);
+                channel.subscribe((status, error) => {
+                    if (closed) return;
+                    if (status === 'SUBSCRIBED') {
+                        active = true;
+                        void channel.track({ role: room.role }).then(track => {
+                            if (closed) return;
+                            if (track !== 'ok') { if (!readyOnce) { clearTimeout(timeout); reject(Error('No se pudo anunciar el piloto en la sala.')) } else handlers.error(); return }
+                            if (!readyOnce) { readyOnce = true; clearTimeout(timeout); resolve() }
+                            setTimeout(lobby, 0); flush();
+                        }).catch(() => { if (!readyOnce) { clearTimeout(timeout); reject(Error('No se pudo anunciar el piloto en la sala.')) } else handlers.error() });
+                    }
+                    else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
+                        active = false;
+                        if (!readyOnce) { clearTimeout(timeout); reject(Error(error?.message || 'No se pudo abrir la sala online.')) }
+                        else handlers.error();
+                    }
+                });
+            });
+        } catch (error) { closed = true; void dispose(); throw error }
+        return {
+            code: room.code, isHost, transport: 'cloud',
+            send(frame, urgent = false) {
+                if (closed || frame?.type !== (isHost ? 'state' : 'input')) return;
+                if (pending?.st === 'ended' && !urgent) return; pending = frame; flush()
+            },
+            close() {
+                if (closed) return; closed = true; clearTimeout(timer); pending = null;
+                if (active) {
+                    const send = channel.send({ type: 'broadcast', event: 'leave', payload: { role: room.role } });
+                    void Promise.race([send, new Promise(r => setTimeout(r, 500))]).catch(() => { }).then(dispose);
+                } else void dispose();
+            }
+        };
+    }
+    window.NeonCloud = {
+        ready, status, beginRun, run, open, signIn, signUp, signOut, requestSupport,
+        profile: () => rpc('neon_profile'), buy: item => rpc('neon_buy', { p_item: item }), equip: skin => rpc('neon_equip', { p_skin: skin }), claim: mission => rpc('neon_claim', { p_mission: mission }), ranking: () => rpc('neon_rankings', {}, false)
+    };
 })();

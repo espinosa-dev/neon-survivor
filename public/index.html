@@ -1,119 +1,196 @@
 <!doctype html>
 <html lang="es">
+
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#090c1b">
-  <title>NEON SURVIVOR — Expedición espacial</title>
-  <link rel="stylesheet" href="ui/style.css">
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#090c1b">
+	<title>NEON SURVIVOR — Expedición espacial</title>
+	<link rel="stylesheet" href="ui/style.css">
 </head>
+
 <body>
-  <main class="shell">
-    <header class="topbar">
-      <a class="wordmark" href="#" aria-label="Neon Survivor inicio"><span class="mark">N</span> NEON <b>SURVIVOR</b></a>
-      <span class="top-meta"><i></i> ESTACIÓN NEON <span>/</span> ES-09</span>
-      <div class="top-actions">
-        <button id="soundToggle" class="icon-btn" type="button" aria-label="Activar o silenciar sonido">♪ <span>SONIDO</span></button>
-        <button id="fullscreenBtn" class="icon-btn" type="button" aria-label="Activar pantalla completa">⛶ <span>PANTALLA</span></button>
-        <button id="pilotBtn" class="icon-btn pilot-btn" data-panel="account" type="button">PILOTO INVITADO</button>
-      </div>
-    </header>
+	<main class="shell">
+		<header class="topbar">
+			<a class="wordmark" href="#" aria-label="Neon Survivor inicio"><span class="mark">N</span> NEON
+				<b>SURVIVOR</b></a>
+			<span class="top-meta"><i></i> ESTACIÓN NEON <span>/</span> ES-09</span>
+			<div class="top-actions">
+				<button id="soundToggle" class="icon-btn" type="button" aria-label="Activar o silenciar sonido">♪
+					<span>SONIDO</span></button>
+				<button id="fullscreenBtn" class="icon-btn" type="button" aria-label="Activar pantalla completa">⛶
+					<span>PANTALLA</span></button>
+				<button id="pilotBtn" class="icon-btn pilot-btn" data-panel="account" type="button">PILOTO
+					INVITADO</button>
+			</div>
+		</header>
 
-    <section id="menu" class="screen menu-screen">
-      <div class="hangar-grid">
-        <div class="menu-copy">
-          <div class="eyebrow"><i></i> ARCADE DE SUPERVIVENCIA <span>V3.0</span></div>
-          <h1 id="gameLogo" class="game-logo" aria-label="Neon Survivor"><span>NEON</span><em>SURVIVOR</em></h1>
-          <p class="lead">La última señal viene del vacío.<br><strong>Sal del hangar y aguanta cuanto puedas.</strong></p>
-          <div class="dispatch">
-            <button id="startBtn" class="primary-btn" type="button">JUGAR EN SOLITARIO <span>▶</span></button>
-            <div class="mode-picks">
-              <button id="localBtn" class="mode-btn" type="button"><b>02</b><span>COOPERATIVO <strong>MISMO TECLADO</strong></span></button>
-              <button id="networkBtn" class="mode-btn" type="button"><b>↗</b><span>COOPERATIVO <strong>EN RED / ONLINE</strong></span></button>
-            </div>
-          </div>
-          <div class="best-score">RÉCORD DEL DISPOSITIVO <b id="menuBest">000000</b> <span>◆</span></div>
-        </div>
-        <div class="menu-art" aria-hidden="true">
-          <canvas id="coverCanvas"></canvas>
-          <div class="art-corner">+ PAQUETE VISUAL / 001</div>
-          <div class="art-label"><b>FRONTERA EXTERIOR</b><small>NO HAY BORDES EN EL ESPACIO.</small></div>
-        </div>
-      </div>
+		<section id="menu" class="screen menu-screen">
+			<div class="hangar-grid">
+				<div class="menu-copy">
+					<div class="eyebrow"><i></i> ARCADE DE SUPERVIVENCIA <span>V3.0</span></div>
+					<h1 id="gameLogo" class="game-logo" aria-label="Neon Survivor"><span>NEON</span><em>SURVIVOR</em>
+					</h1>
+					<p class="lead">La última señal viene del vacío.<br><strong>Sal del hangar y aguanta cuanto
+							puedas.</strong>
+					</p>
+					<div class="dispatch">
+						<button id="startBtn" class="primary-btn" type="button">JUGAR EN SOLITARIO
+							<span>▶</span></button>
+						<div class="mode-picks">
+							<button id="localBtn" class="mode-btn" type="button"><b>02</b><span>COOPERATIVO
+									<strong>MISMO
+										TECLADO</strong></span></button>
+							<button id="networkBtn" class="mode-btn" type="button"><b>↗</b><span>COOPERATIVO <strong>EN
+										RED /
+										ONLINE</strong></span></button>
+						</div>
+					</div>
+					<div class="best-score">RÉCORD DEL DISPOSITIVO <b id="menuBest">000000</b> <span>◆</span></div>
+				</div>
+				<div class="menu-art" aria-hidden="true">
+					<canvas id="coverCanvas"></canvas>
+					<div class="art-corner">+ PAQUETE VISUAL / 001</div>
+					<div class="art-label"><b>FRONTERA EXTERIOR</b><small>NO HAY BORDES EN EL ESPACIO.</small></div>
+				</div>
+			</div>
 
-      <nav class="station-nav" aria-label="Módulos de estación">
-        <button class="module" data-panel="shop" type="button"><span class="module-n">01</span><span class="module-info"><b>TIENDA</b><small>ASPECTOS Y MEJORAS</small></span><span class="module-extra">◆ <b id="wallet">0</b></span></button>
-        <button class="module" data-panel="locker" type="button"><span class="module-n">06</span><span class="module-info"><b>TAQUILLA</b><small>MIS ASPECTOS</small></span></button>
-        <button class="module" data-panel="missions" type="button"><span class="module-n">02</span><span class="module-info"><b>MISIONES</b><small>CONTRATOS Y PREMIOS</small></span><span class="module-extra" id="missionBadge"></span></button>
-        <button class="module" data-panel="ranking" type="button"><span class="module-n">03</span><span class="module-info"><b>RANKING</b><small>TIEMPO Y PUNTOS</small></span></button>
-        <button class="module" data-panel="settings" type="button"><span class="module-n">04</span><span class="module-info"><b>AJUSTES</b><small>CONTROLES Y GRÁFICOS</small></span></button>
-      </nav>
-      <section class="rank-preview" aria-label="Récords de la estación">
-        <button class="preview-entry" data-panel="ranking" type="button"><span>01 / MAYOR TIEMPO</span><strong id="previewTime">Sin partidas</strong></button>
-        <button class="preview-entry" data-panel="ranking" type="button"><span>02 / MAYOR PUNTUACIÓN</span><strong id="previewScore">Sin partidas</strong></button>
-      </section>
-      <div class="menu-bottom"><small>WASD / FLECHAS · ESPACIO: IMPULSO · X: NOVA · DISPARO AUTOMÁTICO</small><span id="stationStatus" role="status">PROGRESO GUARDADO EN ESTE NAVEGADOR</span></div>
-    </section>
+			<nav class="station-nav" aria-label="Módulos de estación">
+				<button class="module" data-panel="shop" type="button"><span class="module-n">01</span><span
+						class="module-info"><b>TIENDA</b><small>ASPECTOS Y MEJORAS</small></span><span
+						class="module-extra">◆ <b id="wallet">0</b></span></button>
+				<button class="module" data-panel="locker" type="button"><span class="module-n">06</span><span
+						class="module-info"><b>TAQUILLA</b><small>MIS ASPECTOS</small></span></button>
+				<button class="module" data-panel="missions" type="button"><span class="module-n">02</span><span
+						class="module-info"><b>MISIONES</b><small>CONTRATOS Y PREMIOS</small></span><span
+						class="module-extra" id="missionBadge"></span></button>
+				<button class="module" data-panel="ranking" type="button"><span class="module-n">03</span><span
+						class="module-info"><b>RANKING</b><small>TIEMPO Y PUNTOS</small></span></button>
+				<button class="module" data-panel="settings" type="button"><span class="module-n">04</span><span
+						class="module-info"><b>AJUSTES</b><small>CONTROLES Y GRÁFICOS</small></span></button>
+			</nav>
+			<section class="rank-preview" aria-label="Récords de la estación">
+				<button class="preview-entry" data-panel="ranking" type="button"><span>01 / MAYOR TIEMPO</span><strong
+						id="previewTime">Sin partidas</strong></button>
+				<button class="preview-entry" data-panel="ranking" type="button"><span>02 / MAYOR
+						PUNTUACIÓN</span><strong id="previewScore">Sin partidas</strong></button>
+			</section>
+			<div class="menu-bottom"><small>WASD / FLECHAS · ESPACIO: IMPULSO · X: NOVA · DISPARO
+					AUTOMÁTICO</small><span id="stationStatus" role="status">PROGRESO GUARDADO EN ESTE NAVEGADOR</span>
+			</div>
+		</section>
 
-    <section id="game" class="screen game-screen hidden">
-      <div class="canvas-wrap">
-        <canvas id="gameCanvas" aria-label="Campo de juego de Neon Survivor"></canvas>
-        <div class="bars"><span>INTEGRIDAD</span><div class="bar hp"><i id="hpFill"></i></div><div class="bar xp"><i id="xpFill"></i></div></div>
-        <div class="clock-tower"><span>TIEMPO DE RUN</span><strong id="runClock">0:00</strong><small id="portalHint" class="hidden"></small></div>
-        <div class="district-readout"><b id="district">SECTOR EXTERIOR</b><small>CUADRANTE <span id="sectorXY">0 : 0</span></small></div>
-        <button id="gameFullscreenBtn" class="icon-btn game-fullscreen" type="button" aria-label="Activar pantalla completa">⛶</button>
-        <div class="run-strip"><span id="runMode">EN SOLITARIO</span><small id="controlsRun">WASD / FLECHAS · ESPACIO / X</small></div>
-        <div id="coopHud" class="coop-hud hidden"><b id="allyState">P2 · 100/100 HP</b><div><i id="allyFill"></i></div><small id="allyAbilities"></small></div>
-        <button id="leaveNet" class="leave-net hidden" type="button">SALIR DE LA SALA</button>
-        <div id="bossBar" class="bossbar hidden"><span id="bossName"></span><div><i id="bossFill"></i></div></div>
-        <div id="levelBanner" class="level-banner"></div>
-        <div id="lvlMenu" class="upgrade hidden"></div>
-        <div id="pauseMenu" class="upgrade hidden">
-          <h3>PAUSA</h3><div><button id="resumeBtn" type="button"><b>CONTINUAR</b><small>ESC</small></button><button id="quitBtn" type="button"><b>ABANDONAR RUN</b><small>VOLVER AL HANGAR</small></button></div>
-        </div>
-      </div>
-      <aside class="side" aria-label="Datos de la run">
-        <div class="panel"><h4>TELEMETRÍA</h4><b id="tTime" class="side-time">0:00</b><div id="tWave">OLEADA 1</div><small id="tEn">Enemigos: 0</small></div>
-        <div class="panel stats-panel"><h4>PILOTO</h4><div><small>HP</small><b id="sHp" class="red">100/100</b></div><div><small>NIVEL</small><b id="sLvl" class="pink">1</b></div><div><small>PUNTOS</small><b id="sScore" class="green">0</b></div></div>
-        <div class="panel stats-panel abilities-panel"><h4>HABILIDADES</h4><div><small>IMPULSO</small><b id="aDash" class="green">LISTO</b></div><div><small>NOVA</small><b id="aX" class="orange">LISTO</b></div></div>
-        <div class="panel map-panel"><h4>RADAR</h4><canvas id="mini" width="200" height="200"></canvas></div>
-        <small class="esc">ESC · PAUSA</small>
-      </aside>
-    </section>
+		<section id="game" class="screen game-screen hidden">
+			<div class="canvas-wrap">
+				<canvas id="gameCanvas" aria-label="Campo de juego de Neon Survivor"></canvas>
+				<div class="bars"><span>INTEGRIDAD</span>
+					<div class="bar hp"><i id="hpFill"></i></div>
+					<div class="bar xp"><i id="xpFill"></i></div>
+				</div>
+				<div class="clock-tower"><span>TIEMPO DE RUN</span><strong id="runClock">0:00</strong><small
+						id="portalHint" class="hidden"></small></div>
+				<div class="district-readout"><b id="district">SECTOR EXTERIOR</b><small>CUADRANTE <span id="sectorXY">0
+							:
+							0</span></small></div>
+				<button id="gameFullscreenBtn" class="icon-btn game-fullscreen" type="button"
+					aria-label="Activar pantalla completa">⛶</button>
+				<div class="run-strip"><span id="runMode">EN SOLITARIO</span><small id="controlsRun">WASD / FLECHAS ·
+						ESPACIO /
+						X</small></div>
+				<div id="coopHud" class="coop-hud hidden"><b id="allyState">P2 · 100/100 HP</b>
+					<div><i id="allyFill"></i></div><small id="allyAbilities"></small>
+				</div>
+				<button id="leaveNet" class="leave-net hidden" type="button">SALIR DE LA SALA</button>
+				<div id="bossBar" class="bossbar hidden"><span id="bossName"></span>
+					<div><i id="bossFill"></i></div>
+				</div>
+				<div id="levelBanner" class="level-banner"></div>
+				<div id="lvlMenu" class="upgrade hidden"></div>
+				<div id="pauseMenu" class="upgrade hidden">
+					<h3>PAUSA</h3>
+					<div><button id="resumeBtn" type="button"><b>CONTINUAR</b><small>ESC</small></button><button
+							id="quitBtn" type="button"><b>ABANDONAR RUN</b><small>VOLVER AL HANGAR</small></button>
+					</div>
+				</div>
+			</div>
+			<aside class="side" aria-label="Datos de la run">
+				<div class="panel">
+					<h4>TELEMETRÍA</h4><b id="tTime" class="side-time">0:00</b>
+					<div id="tWave">OLEADA 1</div><small id="tEn">Enemigos: 0</small>
+				</div>
+				<div class="panel stats-panel">
+					<h4>PILOTO</h4>
+					<div><small>HP</small><b id="sHp" class="red">100/100</b></div>
+					<div><small>NIVEL</small><b id="sLvl" class="pink">1</b></div>
+					<div><small>PUNTOS</small><b id="sScore" class="green">0</b></div>
+				</div>
+				<div class="panel stats-panel abilities-panel">
+					<h4>HABILIDADES</h4>
+					<div><small>IMPULSO</small><b id="aDash" class="green">LISTO</b></div>
+					<div><small>NOVA</small><b id="aX" class="orange">LISTO</b></div>
+				</div>
+				<div class="panel map-panel">
+					<h4>RADAR</h4><canvas id="mini" width="200" height="200"></canvas>
+				</div>
+				<small class="esc">ESC · PAUSA</small>
+			</aside>
+		</section>
 
-    <section id="endScreen" class="screen end-screen hidden">
-      <div class="end-card">
-        <div class="eyebrow"><i></i><span id="endEyebrow">SEÑAL PERDIDA</span></div>
-        <h2 id="endTitle">MISIÓN<br><em>FALLIDA</em></h2><p id="endText"></p><p id="rewardSummary" class="reward-summary" aria-live="polite"></p>
-        <div class="end-stats"><div><small>PUNTUACIÓN</small><b id="finalScore">000000</b></div><div><small>RÉCORD</small><b id="finalBest">000000</b></div><div><small>BAJAS</small><b id="finalKills">00</b></div></div>
-        <button id="retryBtn" class="primary-btn" type="button">VOLVER A DESPLEGAR <span>▶</span></button><button id="menuBtn" class="text-btn" type="button">VOLVER AL HANGAR</button>
-      </div>
-    </section>
+		<section id="endScreen" class="screen end-screen hidden">
+			<div class="end-card">
+				<div class="eyebrow"><i></i><span id="endEyebrow">SEÑAL PERDIDA</span></div>
+				<h2 id="endTitle">MISIÓN<br><em>FALLIDA</em></h2>
+				<p id="endText"></p>
+				<p id="rewardSummary" class="reward-summary" aria-live="polite"></p>
+				<div class="end-stats">
+					<div><small>PUNTUACIÓN</small><b id="finalScore">000000</b></div>
+					<div><small>RÉCORD</small><b id="finalBest">000000</b></div>
+					<div><small>BAJAS</small><b id="finalKills">00</b></div>
+				</div>
+				<button id="retryBtn" class="primary-btn" type="button">VOLVER A DESPLEGAR
+					<span>▶</span></button><button id="menuBtn" class="text-btn" type="button">VOLVER AL HANGAR</button>
+			</div>
+		</section>
 
-    <dialog id="netLobby" class="lobby" aria-labelledby="netTitle">
-      <button id="netClose" class="lobby-close" type="button" aria-label="Cerrar sala">×</button>
-      <p class="lobby-kicker">CANAL DE EQUIPO / 02 PILOTOS</p>
-      <h2 id="netTitle">COOPERATIVO EN RED</h2>
-      <label class="picker-label" for="networkTransport">TIPO DE CONEXIÓN</label>
-      <select id="networkTransport"><option value="lan">RED LOCAL · LAN</option><option value="cloud">INTERNET · ONLINE</option></select>
-      <p id="netStatus" role="status"></p>
-      <div class="room-actions"><button id="netCreate" type="button" class="primary-btn">CREAR SALA <span>+</span></button><form id="joinForm"><label for="roomCode">CÓDIGO DE SALA</label><div><input id="roomCode" name="room" maxlength="5" spellcheck="false" autocomplete="off" placeholder="ABCDE"><button id="netJoin" class="mode-btn">UNIRME</button></div></form></div>
-      <div id="roomCard" class="room-card hidden"><small>CÓDIGO PARA COMPARTIR</small><strong id="roomToken"></strong><small id="roomShareHint">Comparte el código y la dirección que corresponda a tu modo: <a id="roomURL"></a></small><button id="netLaunch" type="button" class="primary-btn" disabled>INICIAR PARTIDA <span>▶</span></button></div>
-    </dialog>
-    <dialog id="hangarDialog" class="lobby hangar-dialog" aria-labelledby="hangarTitle">
-      <button id="hangarClose" class="lobby-close" type="button" aria-label="Cerrar módulo">×</button>
-      <p class="lobby-kicker" id="hangarKicker">ESTACIÓN NEON</p>
-      <h2 id="hangarTitle"></h2>
-      <p id="hangarMessage" role="status" hidden></p>
-      <div id="hangarBody"></div>
-    </dialog>
+		<dialog id="netLobby" class="lobby" aria-labelledby="netTitle">
+			<button id="netClose" class="lobby-close" type="button" aria-label="Cerrar sala">×</button>
+			<p class="lobby-kicker">CANAL DE EQUIPO / 02 PILOTOS</p>
+			<h2 id="netTitle">COOPERATIVO EN RED</h2>
+			<label class="picker-label" for="networkTransport">TIPO DE CONEXIÓN</label>
+			<select id="networkTransport">
+				<option value="lan">RED LOCAL · LAN</option>
+				<option value="cloud">INTERNET · ONLINE</option>
+			</select>
+			<p id="netStatus" role="status"></p>
+			<div class="room-actions"><button id="netCreate" type="button" class="primary-btn">CREAR SALA
+					<span>+</span></button>
+				<form id="joinForm"><label for="roomCode">CÓDIGO DE SALA</label>
+					<div><input id="roomCode" name="room" maxlength="5" spellcheck="false" autocomplete="off"
+							placeholder="ABCDE"><button id="netJoin" class="mode-btn">UNIRME</button></div>
+				</form>
+			</div>
+			<div id="roomCard" class="room-card hidden"><small>CÓDIGO PARA COMPARTIR</small><strong
+					id="roomToken"></strong><small id="roomShareHint">Comparte el código y la dirección que corresponda
+					a tu modo:
+					<a id="roomURL"></a></small><button id="netLaunch" type="button" class="primary-btn"
+					disabled>INICIAR PARTIDA
+					<span>▶</span></button></div>
+		</dialog>
+		<dialog id="hangarDialog" class="lobby hangar-dialog" aria-labelledby="hangarTitle">
+			<button id="hangarClose" class="lobby-close" type="button" aria-label="Cerrar módulo">×</button>
+			<p class="lobby-kicker" id="hangarKicker">ESTACIÓN NEON</p>
+			<h2 id="hangarTitle"></h2>
+			<p id="hangarMessage" role="status" hidden></p>
+			<div id="hangarBody"></div>
+		</dialog>
 
-    <footer><span>NEON SURVIVOR / V3.0</span><span>SEÑAL ESTABLE <b>◆</b></span></footer>
-  </main>
-  <script src="game/pixel-art.js"></script>
-  <script src="online/lan.js"></script>
-  <script src="online/cloud.js"></script>
-  <script src="ui/hangar.js"></script>
-  <script src="game/game.js"></script>
+		<footer><span>NEON SURVIVOR / V3.0</span><span>SEÑAL ESTABLE <b>◆</b></span></footer>
+	</main>
+	<script src="game/pixel-art.js"></script>
+	<script src="online/lan.js"></script>
+	<script src="online/cloud.js"></script>
+	<script src="ui/hangar.js"></script>
+	<script src="game/game.js"></script>
 </body>
+
 </html>
