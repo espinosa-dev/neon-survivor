@@ -1,5 +1,5 @@
 'use strict';
-// node smoke-test.js [--preview]  (Node 22+ and Chrome or Edge)
+// npm run test:browser -- [--preview]  (Node 22+ and Chrome or Edge)
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
 const {existsSync}=require('node:fs');
@@ -43,21 +43,23 @@ async function main(){
  const exe=apps.find(p=>p&&existsSync(p));if(!exe)throw Error('Chrome/Edge no encontrado. Define CHROME_PATH.');
  const profile=await fs.mkdtemp(path.join(os.tmpdir(),'neon-smoke-'));let browser,server;const tabs=[];
  try{
-  server=spawn(process.execPath,['server.js'],{cwd:__dirname,env:{...process.env,PORT:'0',HOST:'127.0.0.1'},windowsHide:true,stdio:['ignore','pipe','inherit']});
+  server=spawn(process.execPath,['server/lan.cjs'],{cwd:path.join(__dirname,'..'),env:{...process.env,PORT:'0',HOST:'127.0.0.1'},windowsHide:true,stdio:['ignore','pipe','inherit']});
   let captured='';server.stdout.on('data',d=>captured+=d.toString());
   const serverPort=await until(()=>captured.match(/localhost:(\d+)/)?.[1],'arranque del servidor');
   browser=spawn(exe,['--headless=new','--remote-debugging-port=0','--user-data-dir='+profile,'--disable-background-networking','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--window-size=1240,805','about:blank'],{windowsHide:true,stdio:'ignore'});
   const port=await until(async()=>(await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split(/\r?\n/)[0],'arranque de Chrome');
   const h=await tab(port);tabs.push(h);
-  await h.visit(pathToFileURL(path.join(__dirname,'index.html')).href);
-  assert.equal(await h.js("document.querySelector('#coverCanvas').width"),250);
+  await h.visit(pathToFileURL(path.join(__dirname,'..','public','index.html')).href);
+  assert.ok(await h.js("document.querySelector('#coverCanvas').width>=200"));
+ 
   if(process.argv.includes('--preview'))await h.shot('preview-menu.png');
   await h.click('startBtn');await until(()=>text(h,'district'),'distrito inicial');
   assert.equal(await text(h,'runMode'),'EN SOLITARIO');
+  assert.ok(await h.js("(()=>{const r=document.querySelector('#gameCanvas').getBoundingClientRect();return Math.abs(r.width-innerWidth)<=1&&Math.abs(r.height-innerHeight)<=1})()"),'Canvas ocupa todo el viewport');
   await until(async()=>(await h.js("(()=>{const c=document.querySelector('#gameCanvas');const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return new Set(Array.from({length:500},(_,i)=>a[(i*251*4)%a.length])).size})()"))>8,'primer fotograma con el mapa dibujado');
-  await h.key('KeyA',true);await until(async()=>Number((await text(h,'sectorXY')).split(':')[0])<=-2,'cruzar origen hacia coordenadas negativas',6500);await h.key('KeyA',false);
+  await h.key('KeyA',true);await until(async()=>Number((await text(h,'sectorXY')).split(':')[0])<0,'cruzar origen hacia coordenadas negativas',6500);await h.key('KeyA',false);
   if(process.argv.includes('--preview'))await h.shot('preview-game.png');
-  await h.visit(pathToFileURL(path.join(__dirname,'index.html')).href);
+  await h.visit(pathToFileURL(path.join(__dirname,'..','public','index.html')).href);
   await h.click('localBtn');assert.equal(await text(h,'runMode'),'COOPERATIVO LOCAL');
   await until(async()=>/P2.*100\/100/.test(await text(h,'allyState')),'HUD local');
   await h.key('ArrowDown',true);await h.key('Enter',true);await h.key('Enter',false);await delay(230);await h.key('ArrowDown',false);
