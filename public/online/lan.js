@@ -20,7 +20,7 @@ async function open(code,handlers){
   catch{if(!dead)handlers.error()}
   finally{posting=false;if(pending&&!dead)void transmit()}
  }
- return {code:room.code,isHost:room.role==='host',
+ return {code:room.code,isHost:room.role==='host',transport:'lan',
   send(packet,urgent=false){if(!dead){if(pending?.st==='ended'&&!urgent)return;pending=packet;void transmit()}},
   close(){if(dead)return;dead=true;pending=null;stream.close();void fetch(endpoint,{method:'DELETE',keepalive:true}).catch(()=>{})}
  };
