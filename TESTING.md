@@ -2,7 +2,7 @@
 
 ## Preparación
 
-Node.js 22+ y Chrome/Edge. En Windows, usa `npm.cmd` si PowerShell bloquea `npm.ps1`. Desde la raíz:
+Requisitos: **Node.js 22+** y Chrome o Edge para las pruebas de navegador. Desde la raíz:
 
 ```powershell
 npm ci
@@ -11,18 +11,24 @@ npm run build
 npm run test:browser
 ```
 
-`npm run test:browser -- --preview` crea capturas locales de menú y juego. Define `CHROME_PATH` si Chromium no está en la ruta habitual. El servidor de prueba escucha solo en el equipo y sale al final.
+Si PowerShell bloquea `npm.ps1`, usa `npm.cmd` en los mismos comandos. Si el navegador no está en la ruta habitual, indica el ejecutable con `CHROME_PATH`. La prueba de navegador usa un perfil temporal y un servidor en un puerto libre de `127.0.0.1`; no necesita cuentas ni un proyecto Supabase. Ejecuta `npm run test:browser -- --preview` para guardar `preview-menu.png` y `preview-game.png` en el directorio actual.
 
-### Qué comprueban las pruebas
+## Qué cubre cada suite
 
-- Mundo determinista: cuatro cuadrantes, aparición del 50 % y como máximo un satélite por cuadrante, cuenta de captura continua, y daño por proximidad de soles y agujeros de gusano.
-- Rupturas: marcador fuera de cámara, vuelta sin perder la run al caer, y regreso solo después del núcleo de XP y las elecciones al vencer.
-- Habilidades: inicio sin equipar, adquisición sin reemplazo, cuatro rangos, opciones ponderadas, recarga mínima de 2 s y fusión irreversible con hasta tres efectos conservando sus niveles. Los orbes siguen al piloto en movimiento.
-- Oleadas sin límite fijo; jefe a los 20:00, invocación de minijefes y bloqueo hasta 45:00. El test adelanta el reloj; no sustituye una sesión humana de 45 minutos para afinar la dificultad.
-- Chrome: viewport completo, barras HP/XP, reloj pixelado y arranque con huecos vacíos. Una copia temporal del juego recibe XP de prueba para comprobar la elección y activación en solitario, teclado compartido y LAN (la compilación del juego no tiene ese acceso). También se comprueban sala, reloj, reconexión y cierre.
-- Hangar: animación y movimiento reducido, paneles, color equipado, compras, moneda, ranking y sonido persistente. El progreso de cuenta se verifica con adaptador simulado.
+| Comando o archivo | Cobertura |
+| --- | --- |
+| [`world.test.cjs`](tests/world.test.cjs) | Cuatro biomas y transiciones, densidad determinista de rocas, salida segura, satélites de un solo uso, captura continua y daño de soles y agujeros de gusano. |
+| [`gameplay.test.cjs`](tests/gameplay.test.cjs) | Indicador de portal fuera de cámara; victoria con recogida manual de XP, elecciones y fusión; derrota que restaura la run; ranuras, cuatro rangos, recarga, ofertas ponderadas y mejoras permanentes. |
+| [`enemies.test.cjs`](tests/enemies.test.cjs) · [`sprite-art.test.cjs`](tests/sprite-art.test.cjs) | Desbloqueo, patrones, fases y minijefes; sprites, animación, caché y piezas cosméticas. Las pruebas adelantan el reloj al minuto 20/45: no sustituyen una partida humana para evaluar dificultad. |
+| [`locker.test.cjs`](tests/locker.test.cjs) · [`missions.test.cjs`](tests/missions.test.cjs) | Consola integrada, vista previa sin equipar, compras y persistencia de invitado, compatibilidad con esquemas anteriores, rotación UTC y recompensas reclamables una vez. La UI de cuenta usa un adaptador simulado. |
+| [`config.test.cjs`](tests/config.test.cjs) · [`username.test.cjs`](tests/username.test.cjs) | Configuración publicable, validación de nombre de usuario e ID público de soporte, sin exponer direcciones de destino. |
+| [`browser-smoke.cjs`](tests/browser-smoke.cjs) | Consola de tamaño estable, cinco pestañas en una fila, saldo luminoso, Taquilla y Mejoras con desplazamiento propio, paneles sin ventana emergente y ajustes. También comprueba HUD a pantalla completa, barras HP/XP, reloj pixelado, selección de habilidades y cooperativo en el mismo teclado y en dos pestañas por LAN. |
 
-Para exportar la lámina del bestiario (20 sprites), ejecuta desde PowerShell:
+El navegador abre primero el juego real. Después usa una copia temporal que recibe XP de prueba para elegir una habilidad sin depender de cuánto se tarde en subir de nivel. La compilación normal no contiene ese acceso. Para comprobar manualmente el fondo de portada, observa al piloto moverse y activa la preferencia del sistema para reducir el movimiento: el fondo debe quedar estático.
+
+### Exportar el bestiario
+
+La lámina incluye los 20 sprites actuales de pilotos, enemigos, minijefes y jefes. Sigue la [guía de enemigos](docs/GUIA_ENEMIGOS.md) para añadir o retocar dibujos.
 
 ```powershell
 $env:NEON_ART_PREVIEW = Join-Path ([IO.Path]::GetTempPath()) 'NEON-SURVIVOR-Bestiario.png'
@@ -30,25 +36,34 @@ npm run test:browser
 Remove-Item Env:NEON_ART_PREVIEW
 ```
 
-Se prueba la silueta y la paleta de cada sprite, la animación del piloto y la reutilización de las imágenes ya rasterizadas.
-
-
 ## PostgreSQL de desarrollo
 
-La migración y el archivo `tests/supabase-check.sql` se probaron en PostgreSQL efímero con adaptadores mínimos de autenticación y Realtime. Para repetirlo en un proyecto Supabase de **desarrollo** ya migrado, ejecuta las consultas de ese archivo con permisos de migración. Usa usuarios sintéticos y termina en `ROLLBACK`. Las verificaciones cubren aislamiento, duplicados, economía, nuevas mejoras permanentes, misiones, rankings y dos miembros autorizados por sala. Esto no sustituye la comprobación de una conexión Realtime real.
+Aplica en orden todas las migraciones de [`supabase/migrations/`](supabase/migrations/) al proyecto **de desarrollo**. Ejecuta cada archivo con permisos de migración, uno por uno:
 
-## Prueba manual de aceptación online
+1. [`supabase-check.sql`](tests/supabase-check.sql) comprueba aislamiento, resultados idempotentes, saldo, mejoras, ranking y membresía de sala.
+2. [`supabase-missions.sql`](tests/supabase-missions.sql) comprueba rotación, progreso, caducidad y reclamación de contratos.
+3. [`supabase-suits.sql`](tests/supabase-suits.sql) comprueba compras y equipamiento por piezas, conjuntos y estampados.
 
-Aplica en orden todas las migraciones de `supabase/migrations/` en el proyecto de prueba antes de abrir el preview. Ejecuta las comprobaciones SQL `supabase-check.sql`, `supabase-missions.sql` y `supabase-suits.sql` en desarrollo, no en producción.
+Las pruebas usan usuarios sintéticos en transacciones con `ROLLBACK`. La verificación en PostgreSQL efímero con adaptadores mínimos de autenticación y Realtime comprueba el SQL, no el transporte Realtime de un servicio alojado. No ejecutes estas pruebas sobre producción.
 
-1. Abre el mismo preview en dos perfiles de navegador diferentes. Crea dos nombres de usuario de prueba e inicia sesión. Confirma alias, cierre de sesión y que uno no ve el hangar del otro.
-2. Crea una sala por Internet, entra con el código de seis caracteres desde el segundo perfil e inicia. Prueba movimiento, confirma las cuatro ranuras vacías y recoge XP para adquirir la primera habilidad. Comprueba caída, reanimación y recargas independientes en cada equipo.
-3. Entra por el agujero negro y prueba una victoria y una derrota. Comprueba el traslado, la cuenta atrás, núcleo de XP, mejoras y fusión y la vuelta a la posición de entrada.
-4. Termina una run elegible, comprueba neones y tablas, reclama un contrato diario o semanal y compra un conjunto, una pieza o un estampado. Equipa la combinación y comprueba el aspecto en la siguiente run y en el otro cliente. Recarga para comprobar persistencia.
-5. Si falla el alta, comprueba que el hook esté activo y que el proyecto de prueba permita alta sin confirmar correo. Si falla la sala, comprueba configuración pública, migración, canal privado y autorización Realtime. No desactives la seguridad para probar.
+## Aceptación manual online
 
-**Estado:** se verificaron los modos locales, la migración en PostgreSQL efímero y la UI de cuenta con un adaptador simulado. La prueba completa del servicio alojado requiere un proyecto independiente de Supabase accesible.
+1. Configura un despliegue de prueba y sigue la [guía de cuentas](docs/USUARIOS_Y_SOPORTE.md). Abre la misma URL en dos perfiles y crea usuarios distintos. Confirma alias, acceso, cierre de sesión y separación de saldos.
+2. Crea una sala por **Internet** e introduce el código de seis caracteres desde el segundo perfil. Prueba movimiento, desconexión y regreso; los cuatro huecos empiezan vacíos. Recoge XP y elige una habilidad. Comprueba que cada piloto tiene su propia recarga.
+3. Entra por un agujero negro y prueba una victoria y una derrota. Comprueba la recogida del núcleo, la elección de mejora, la fusión si hay habilidades compatibles y el regreso al punto de entrada.
+4. Termina una run elegible, comprueba los neones y las tablas, reclama un contrato y compra una mejora, pieza o estampado. Equipa el traje, vuelve a desplegar y confirma que se ve también en el segundo navegador. Recarga para comprobar persistencia.
+5. Con el consentimiento del destinatario, envía una solicitud sintética desde el formulario de soporte en desarrollo. Distingue la aceptación de Formspree de la recepción efectiva en el buzón. Nunca uses contraseñas ni datos reales.
 
-### Prueba de la versión alojada
+Si falla el alta, revisa el hook, la confirmación de email y las migraciones. Si falla la sala, comprueba que ambos perfiles usan el mismo despliegue, que están conectados, y que funcionan el canal privado y su autorización. No desactives la seguridad para probar.
 
-`$env:NEON_TEST_URL='https://neon-survivor-beta.vercel.app/'; npm run test:browser` comprueba el endpoint de configuración, la portada, el reloj y el movimiento en el despliegue. Esta prueba no inicia sesión ni valida por sí sola el modo por Internet.
+### Prueba rápida de un despliegue
+
+```powershell
+$env:NEON_TEST_URL = 'https://neon-survivor-beta.vercel.app/'
+npm run test:browser
+Remove-Item Env:NEON_TEST_URL
+```
+
+Esta variante comprueba el endpoint de configuración, la portada, el reloj y el movimiento en el despliegue seleccionado. No verifica inicio de sesión, Realtime ni que el despliegue corresponda al último commit.
+
+Para el favicon, abre la página desde `public/index.html` y desde el servidor LAN y confirma el icono en la pestaña. Tras `npm run build`, comprueba que existe `dist/favicon.svg`. Si el navegador muestra el icono antiguo, recarga sin caché o abre una pestaña privada.

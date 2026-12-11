@@ -1,69 +1,87 @@
-# NEON SURVIVOR · 3.0
+# NEON SURVIVOR
 
-Arcade de supervivencia espacial en pixel art. Explora un mapa sin bordes, esquiva meteoritos y planetas, y resiste oleadas cada vez más intensas. El hangar tiene tienda, misiones, ajustes y clasificaciones independientes de tiempo y puntuación.
+Arcade de supervivencia espacial en pixel art. Sobrevive a las oleadas, equipa tu piloto y cruza agujeros negros para conseguir recompensas y fusionar habilidades. Juega solo, con otra persona en el mismo teclado o en una sala privada de dos pilotos por LAN o Internet.
 
-## Empezar
+## Jugar
 
-Windows: abre `index.html`. Desde cualquier sistema puedes abrir directamente `public/index.html`. Solitario y cooperativo en un teclado funcionan sin instalar nada y sin conexión. La pantalla de juego ocupa todo el navegador; **Pantalla** también activa el modo de pantalla completa del navegador.
+Abre [`index.html`](index.html) desde la raíz o directamente [`public/index.html`](public/index.html). **Solitario** y **Cooperativo · Mismo teclado** no necesitan instalación, cuenta ni conexión. Para LAN e Internet, sigue los pasos de [Cooperativo en dos equipos](#cooperativo-en-dos-equipos).
 
-| Acción | Solitario / en red | Teclado compartido P1 | Teclado compartido P2 |
-|---|---|---|---|
-| Movimiento | WASD o flechas; configurable | WASD | Flechas |
-| Habilidades | 1–4 o clic | 1–4 o clic | 7, 8, 9 y 0 o teclado numérico 1–4 |
+El campo de juego ocupa la ventana completa. El botón de pantalla completa durante la partida, o **Ajustes → Audio y vídeo → Modo pantalla completa**, permite ocultar también la interfaz del navegador si este lo admite. La pestaña usa un [favicon SVG del juego](public/favicon.svg), incluido en la compilación.
+
+### Hangar
+
+El mapa animado de fondo muestra al piloto con su traje equipado. A la derecha está la consola del hangar: **Tienda**, **Taquilla**, **Mejoras**, **Misiones** y **Ranking** en una sola fila. **Cuenta** y **Ajustes** también abren su contenido dentro del mismo recuadro. Pulsa de nuevo la sección activa o pulsa **Esc** para plegarla. La sala de cooperativo en red sí tiene un diálogo propio.
+
+| Módulo | Qué encontrarás |
+| --- | --- |
+| Tienda | Conjuntos y acceso a la taquilla para equiparlos. El saldo global de neones se ve arriba junto a la cuenta. |
+| Taquilla | Prueba el traje en la vista previa sin comprar ni equipar. Elige un conjunto completo o combina casco, peto, botas, visor y patrón. El piloto y los selectores quedan visibles mientras desplazas el catálogo. |
+| Mejoras | Consulta el piloto equipado y sus estadísticas de salida. Compra niveles permanentes de vida, daño, velocidad, regeneración, armadura y recarga. Solo se desplaza la lista de mejoras. |
+| Misiones | Contratos diarios, semanales y objetivos permanentes. Reclama los neones desde el hangar. |
+| Ranking | Clasificaciones separadas por tiempo y por puntuación, sin adelantos en la portada. |
+| Ajustes | Controles, sonido, calidad gráfica, vibración de cámara y pantalla completa. |
+
+### Controles
+
+| Acción | Solitario / en red | Mismo teclado · P1 | Mismo teclado · P2 |
+| --- | --- | --- | --- |
+| Moverse | WASD o flechas; configurable | WASD | Flechas |
+| Activar habilidad equipada | 1–4 o clic en la ranura | 1–4 o clic en la ranura | 7, 8, 9, 0 o teclado numérico 1–4 |
 | Atajos para ranuras 1 y 2 | Espacio / X | Espacio / X | Mayús derecha / Intro |
-| Mejora | 1–3 o clic | 1–3 o clic | Menú compartido |
-| Pausa | Esc; solo anfitrión en red | Esc | Esc |
+| Elegir mejora | 1–3 o clic | 1–3 o clic | Menú compartido |
+| Pausa | Esc; solo el anfitrión en red | Esc | Esc |
 
-El panel del hangar ocupa el mismo espacio desde que aparece el menú. Tienda, Taquilla, Mejoras, Misiones y Ranking están en una sola fila. Cuenta y Ajustes se abren desde los botones superiores y usan ese mismo panel. Pulsa otra vez el botón de la sección activa o pulsa **Esc** para plegarla. La sala de cooperativo en red conserva su propio diálogo.
+El disparo es automático. En cooperativo se comparten experiencia, oleadas y elecciones de mejora. La vida y las recargas son individuales. Acércate unos dos segundos a un aliado caído para reanimarlo.
 
-El disparo es automático. En cooperativo se comparten experiencia, oleadas y mejoras; la vida y los tiempos de recarga son individuales. Acércate durante dos segundos a un aliado caído para reanimarlo.
+### Progresión y objetivos de una run
 
-## Cooperativo
+- **Supervivencia.** El mapa sin bordes se divide en cuatro biomas cuyo color se funde al cruzar los ejes. Los meteoritos y planetas bloquean el paso; los soles y las espirales azules de gusano hacen más daño cerca del núcleo. Los agujeros de gusano no teletransportan. Hay un 50 % de probabilidad de encontrar un satélite por cuadrante, como máximo uno. Quédate dentro de su círculo 2,8 s seguidos para conseguir XP y hasta 28 HP de curación. Si te alejas, el progreso se reinicia; una vez reclamado desaparece para esa run.
+- **Habilidades.** Empiezas con cuatro ranuras vacías. La primera subida de nivel permite elegir una de tres habilidades del catálogo. Las equipadas no se sustituyen. En siguientes subidas puedes obtener otra habilidad si queda hueco, subir de rango o elegir una mejora del piloto. Cada habilidad puede alcanzar el rango 4; el gris de la ranura muestra la recarga y el borde azul indica que todos sus efectos están al máximo. Una recarga nunca baja de 2 s. Los orbes orbitan al piloto también en movimiento.
+- **Rupturas.** El reloj solo cuenta tiempo activo en el mapa principal, no pausas, elecciones ni arenas. Puede aparecer un portal por el temporizador de 3:05 o antes si alcanzas el nivel requerido, respetando al menos dos minutos entre apariciones. Si queda fuera de cámara, verás una flecha con su distancia. En la arena tienes 90 s para derrotar al jefe: recoge su núcleo de XP, elige tus mejoras y vuelve al punto de entrada. Una fusión irreversible combina hasta tres efectos en una ranura, conserva sus rangos y deja libre otra. Si no vences a tiempo o cae todo el equipo, vuelves al mapa sin el botín y la run continúa.
+- **La Eternidad.** Aparece a los **20:00** del mapa principal, cambia de fase e invoca minijefes. No puede morir antes de los **45:00**. Cuando el núcleo se expone, derrótala para ganar la run.
+- **Neones y contratos.** Ganas neones por resultados y recompensas. Hay dos contratos diarios y dos semanales activos: los diarios se renuevan a las 00:00 UTC y los semanales el lunes a las 00:00 UTC. El momento en que termina la run determina a qué periodo suma. Reclama antes de que caduquen. El progreso de invitado se queda en el navegador; el de una cuenta se guarda en Supabase y no se mezcla con el de invitado.
 
-### Dos equipos en una LAN
+## Cooperativo en dos equipos
 
-1. Instala Node.js 22+ y abre una terminal en esta carpeta.
-2. Ejecuta `npm start` (o `node server.js`). No hay que instalar paquetes para jugar en LAN sin cuenta.
-3. En el anfitrión, abre `http://localhost:3000` y elige **Cooperativo en red → Red local → Crear sala**.
-4. El segundo equipo abre la dirección «En la red local» que imprime la terminal e introduce el código de cinco caracteres.
-5. Pulsa **Iniciar partida** en el equipo anfitrión. Mantén su pestaña abierta. No abras puertos del rúter; si el sistema pregunta, limita el permiso a redes privadas de confianza.
+### Red local (LAN)
+
+1. Instala **Node.js 22+**. En la raíz del proyecto, ejecuta `npm start` o `node server.js`. No necesitas instalar paquetes para jugar en LAN sin cuenta.
+2. En el anfitrión, abre `http://localhost:3000` y elige **Cooperativo en red → Red local → Crear sala**.
+3. En el segundo equipo, abre la dirección «En la red local» que imprime la terminal e introduce el código de cinco caracteres.
+4. El anfitrión pulsa **Iniciar partida** y mantiene su pestaña abierta. No abras puertos del router. Si el cortafuegos pregunta, permite el acceso solo en una red privada de confianza.
 
 ### Internet y cuentas (Vercel + Supabase)
 
-1. Crea un proyecto dedicado en Supabase o usa el proyecto **de NEON SURVIVOR**, nunca una base de otro producto. Aplica `supabase/migrations/202612100001_neon_survivor.sql` con las herramientas de migración de Supabase o el editor SQL en el proyecto correcto.
-2. Habilita autenticación por correo y contraseña. Para el acceso por nombre de usuario sin correo, sigue primero la guía [Usuarios y soporte](docs/USUARIOS_Y_SOPORTE.md); no desactives la confirmación antes de aplicar la migración y activar el hook. En **Realtime Settings**, deshabilita **Allow public access** solo en el proyecto dedicado para que las salas sean privadas.
-3. Aplica las migraciones restantes de `supabase/migrations/` en orden: `202612110001_pilot_upgrades.sql` (mejoras permanentes), `202612110002_recurring_missions.sql` (contratos diarios y semanales) y `202612110003_pilot_suits.sql` (compras y equipamiento por piezas). Hazlo primero en desarrollo.
-4. Importa el repositorio en Vercel tras su primer push, o crea una vista previa directa desde los archivos. `vercel.json` compila el sitio con `npm ci` y `npm run build`, y sirve `dist/`. Configura `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en los entornos correspondientes y vuelve a desplegar. No uses `service_role` ni compartas ninguna credencial privada.
-5. Abre el sitio, crea dos cuentas con nombres de usuario distintos y elige **Cooperativo en red → Internet**. El anfitrión comparte el enlace del mismo despliegue y el código de seis caracteres.
+Prepara y prueba el flujo primero en proyectos de **desarrollo**:
 
-Para probar **tu cuenta Supabase en localhost**, copia `.env.example` a `.env.local`, completa las variables públicas, opcionalmente configura `NEON_SUPPORT_FORM_ID` y usa `npm ci`, `npm run build`, `npm start`. No necesitas una cuenta para jugar offline o en LAN. La copia de invitado y el progreso de cuenta son independientes.
+1. Usa un proyecto de Supabase dedicado a NEON SURVIVOR. Aplica en orden las cinco [migraciones](supabase/migrations/):
+   1. [`202612100001_neon_survivor.sql`](supabase/migrations/202612100001_neon_survivor.sql): perfiles, resultados, ranking y salas privadas.
+   2. [`202612100002_username_only.sql`](supabase/migrations/202612100002_username_only.sql): hook de alta e inmutabilidad del identificador. Sigue la [guía de cuentas](docs/USUARIOS_Y_SOPORTE.md) **antes** de desactivar la confirmación de correo.
+   3. [`202612110001_pilot_upgrades.sql`](supabase/migrations/202612110001_pilot_upgrades.sql): mejoras permanentes ampliadas.
+   4. [`202612110002_recurring_missions.sql`](supabase/migrations/202612110002_recurring_missions.sql): misiones diarias y semanales.
+   5. [`202612110003_pilot_suits.sql`](supabase/migrations/202612110003_pilot_suits.sql): compras y equipamiento por piezas.
+2. En **Realtime Settings**, deshabilita **Allow public access** solo en el proyecto dedicado. Las salas online usan canales privados autorizados para sus dos integrantes.
+3. Importa el repositorio en Vercel o usa un despliegue de prueba. [`vercel.json`](vercel.json) usa `npm ci`, `npm run build` y publica `dist/`. Configura `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en el entorno correspondiente. Usa solo una clave publicable, nunca `service_role` ni una clave secreta.
+4. Abre el **mismo despliegue** en dos perfiles, inicia sesión con usuarios diferentes y elige **Cooperativo en red → Internet**. Comparte con el segundo piloto el enlace y el código de seis caracteres.
 
-**Casual, no competitivo:** el navegador anfitrión simula las partidas. Los rankings online usan estadísticas declaradas por el cliente, con validación de rango, tiempo y duplicados, pero no son una prueba antitrampas. No se publica el correo en la tabla. Para mantener los recursos bajos, las salas son para dos pilotos y las instantáneas de juego están limitadas.
+Para probar la cuenta en localhost, copia [`.env.example`](.env.example) a `.env.local`, completa las variables públicas y ejecuta `npm ci`, `npm run build` y `npm start`. El valor opcional `NEON_SUPPORT_FORM_ID` activa la solicitud privada de ayuda; no se configura con un correo electrónico.
 
-## Progresión, mapa y jefe final
+**Juego casual.** El navegador del anfitrión simula las partidas; LAN y Supabase sirven de enlace entre clientes. Los rankings online usan estadísticas declaradas por el cliente, con validación de rango, tiempo y duplicados, pero no son una prueba antitrampas. No publican correos. La disponibilidad de las funciones de cuenta depende de la configuración y las migraciones del entorno al que apunte el despliegue.
 
-- Consigue neones al terminar la run o reclamar misiones. En **Taquilla** puedes probar en el piloto, comprar y equipar un conjunto entero o combinar casco, peto, botas, visor y estampado. En **Mejoras** ves al piloto equipado y sus estadísticas de inicio antes de comprar mejoras permanentes de vida, daño, velocidad, regeneración, armadura o recarga. El invitado guarda su progreso en el navegador; con cuenta se guarda en Supabase.
-- El sector tiene cuatro cuadrantes espaciales sin fin y el color se funde al cruzar los ejes. Los meteoritos y planetas bloquean el paso. Tanto los soles como los agujeros de gusano hacen más daño cerca de su núcleo; estos últimos son espirales azules y no teletransportan. Cada cuadrante tiene un 50 % de probabilidad de contener un satélite y como máximo uno. Para reclamarlo, quédate a su lado durante 2,8 s sin salir del círculo. Al completarlo obtienes XP y hasta 28 HP de curación; el satélite desaparece solo para esa run.
-- El reloj del centro mide el tiempo activo **en el mapa principal**: no cuenta pausas, elecciones ni arenas. Las rupturas pueden aparecer por nivel respetando un mínimo de dos minutos, o por tiempo cada 3:05. Si el portal está fuera de cámara, el marcador del borde enseña la dirección y la distancia en metros.
-- Si derrotas al jefe de una ruptura, recoge su núcleo de XP y elige las mejoras antes de volver. Si nadie sobrevive, o pasan 90 s sin derrotarlo, el equipo recupera su estado anterior y la run continúa sin el botín de esa ruptura.
-- Empiezas con cuatro ranuras vacías. La primera subida de nivel permite elegir una de tres habilidades. Las habilidades equipadas no se sustituyen; al subir de nivel pueden aparecer subidas de rango o mejoras del piloto (como daño o botiquín). Cada habilidad tiene cuatro rangos: los siguientes aumentan la potencia y acortan la recarga, que nunca baja de 2 s. Con la baraja llena las mejoras de habilidad son menos frecuentes, especialmente las de rango alto. El borde azul señala que todos los efectos de esa ranura han llegado al máximo. Una fusión irreversible tras un jefe combina hasta tres efectos en una ranura, conserva sus rangos y deja libre la otra. Las etiquetas «Favorable con…» señalan combinaciones recomendadas.
-- En **Misiones** hay dos contratos diarios y dos semanales, además de los objetivos permanentes. Los diarios cambian a las 00:00 UTC y los semanales el lunes a las 00:00 UTC; el día en que termina la run determina a qué periodo suma. Reclama los neones desde el hangar antes del reinicio.
-- **La Eternidad** aparece en **20:00**, cambia de fase, invoca minijefes y no puede morir antes de **45:00**. Cuando su núcleo queda expuesto, remátala para ganar la run. Los orbes que obtengas orbitan al piloto aunque se mueva.
+## Código y documentación
 
-Para crear enemigos o dibujar sus sprites a mano, consulta [Guía de enemigos](docs/GUIA_ENEMIGOS.md).
+| Ruta | Contenido |
+| --- | --- |
+| `public/index.html` | Menú, consola integrada, sala y HUD. |
+| `public/ui/` | Hangar, aspecto visual, escena de portada y contratos de invitado. |
+| `public/game/` | Bucle de partida, mapa, habilidades, enemigos y arte original. |
+| `public/online/` | Clientes LAN y Supabase. |
+| `server/` · `api/config.js` | Servidor LAN y configuración pública del sitio. |
+| `supabase/migrations/` | RPC, progresión de cuenta, resultados y salas privadas. |
+| `scripts/` · `tests/` | Compilación y pruebas de lógica, navegador y SQL. |
 
-## Estructura
+- [Pruebas y diagnóstico](TESTING.md)
+- [Usuarios y soporte privado](docs/USUARIOS_Y_SOPORTE.md)
+- [Cómo crear y dibujar enemigos](docs/GUIA_ENEMIGOS.md)
 
-| Ruta | Función |
-|---|---|
-| `public/index.html` | Menú, diálogos y HUD |
-| `public/ui/` | Estilo pixel art, hangar, tienda, misiones y ajustes |
-| `public/game/` | Renderizado espacial, colisiones y reglas de juego |
-| `public/online/` | Clientes LAN y Supabase |
-| `server/` | Servidor LAN y validación de variables públicas |
-| `api/config.js` | Configuración pública del despliegue |
-| `supabase/migrations/` | Esquema de cuentas, progreso y salas privadas |
-| `scripts/` · `tests/` | Compilación y pruebas |
-| `files.zip` | Copia original local, intacta y excluida de Git |
-
-Consulta [TESTING.md](TESTING.md) para repetir las pruebas. Git se usa con commits por bloque. El primer push lo hace el propietario del proyecto. Si Git avisa de «dubious ownership» en el disco G:, ejecuta únicamente desde esta carpeta: `git -c "safe.directory=G:/Juegos/NEON SURVIVOR" push -u origin main`.
+Si Git avisa de «dubious ownership» en el disco G:, ejecuta solo para esa operación, sin cambiar la configuración global: `git -c "safe.directory=G:/Juegos/NEON SURVIVOR" status`. Agrupa los cambios en commits por bloque y no publiques hasta que se indique.

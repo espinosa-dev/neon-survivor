@@ -1,33 +1,36 @@
 # Cómo crear enemigos a mano en NEON SURVIVOR
 
-El catálogo y la IA están en `public/game/enemies.js`. Los sprites detallados están separados: `public/game/mob-art.js` para enemigos y minijefes, `public/game/boss-art.js` para jefes grandes. No hace falta importar PNG ni instalar un editor.
-
+El catálogo y la IA están en [`public/game/enemies.js`](../public/game/enemies.js). Los dibujos detallados se hacen a mano en [`mob-art.js`](../public/game/mob-art.js) para enemigos y minijefes y en [`boss-art.js`](../public/game/boss-art.js) para jefes grandes. No se necesitan PNG ni un editor externo.
 
 ## 1. Añade el tipo y sus valores iniciales
 
-Dentro de `catalog`, copia una de las líneas y dale un nombre interno nuevo en minúsculas. Por ejemplo:
+Dentro de `catalog`, copia una línea y dale un identificador nuevo en minúsculas. Por ejemplo:
 
 ```js
 cometa: define(13, 9, 85, '#7fe1ff', 3, 9, 320, 'weave', 180, 12),
 ```
 
-En orden: radio de colisión, vida, velocidad, color, XP que suelta, daño base, puntos, patrón, segundo de aparición y peso en el sorteo. Se compara el peso con los de los otros tipos disponibles: no es un porcentaje. La vida, la velocidad, el daño y la experiencia se escalan durante la partida. Si lo quieres solo para invocaciones, pon `Infinity, 0` al final y añádelo a `summonTypes()`.
+En orden: radio de colisión, vida, velocidad, color, XP que suelta, daño base, puntos, patrón, segundo de aparición y peso en el sorteo. El peso es relativo al de los tipos disponibles, no un porcentaje. La vida, velocidad, daño y XP se ajustan a medida que avanza la run.
 
-Patrones reutilizables:
+Si solo quieres que salga como minijefe invocado, usa `Infinity, 0` en los dos últimos valores y añádelo a `summonTypes()`. Si amplías su lista, actualiza el índice para usar `roster.length` en lugar de dejar fijo el número de tipos. Un sprite de jefe grande no crea por sí solo un encuentro: su aparición y sus fases se conectan aparte en [`game.js`](../public/game/game.js).
 
-- `pursuit`: persigue en línea recta y hace daño al tocar.
-- `weave`: se acerca en zigzag.
-- `shooter` y `burst`: mantienen cierta distancia y disparan una bala o un abanico.
-- `charge`: se detiene, indica una dirección y se lanza por esa línea.
-- `sniper`: apunta con una línea visible antes del disparo.
-- `minibossBurst`, `minibossCharge` y `minibossSnipe`: versiones más exigentes para invocaciones.
+| Patrón | Comportamiento |
+| --- | --- |
+| `pursuit` | Persigue en línea recta y hace daño al tocar. |
+| `weave` | Se acerca en zigzag. |
+| `shooter` / `burst` | Mantiene distancia y dispara un proyectil o un abanico. |
+| `charge` | Señala una dirección y se lanza por esa línea. |
+| `sniper` | Muestra la dirección del tiro antes de disparar. |
+| `minibossBurst` / `minibossCharge` / `minibossSnipe` | Variantes más exigentes para invocaciones. |
 
 ## 2. Dibuja la silueta píxel a píxel
 
-Para el arte detallado, añade una función con la misma clave a `window.NeonMobArt` en `public/game/mob-art.js`. El centro del lienzo es (0, 0), con 48 píxeles por lado. Para un jefe en `boss-art.js`, la rejilla es de 96. Empieza por una silueta clara; superpón sombras, placas y luces antes de añadir remaches o arañazos.
+Define una función con la misma clave en `mob-art.js` y añade su nombre al objeto `window.NeonMobArt` del final del archivo. El centro es `(0, 0)` en una rejilla de 48 × 48 píxeles. En `boss-art.js` la rejilla es de 96 × 96 y el registro es `window.NeonBossArt`.
+
+Empieza por la silueta. Añade sombras, placas y luces por capas antes de poner remaches u otros detalles pequeños.
 
 ```js
-cometa(p) {
+function cometa(p) {
     p.poly([[-18,9],[-8,-10],[3,-17],[16,-6],[13,9],[0,17]], '#141126');
     p.poly([[-16,8],[-7,-9],[3,-15],[14,-6],[11,8],[0,15]], '#423764');
     p.poly([[-13,4],[-6,-8],[3,-13],[10,-7],[5,-3],[-5,1]], '#729bb9');
@@ -35,14 +38,14 @@ cometa(p) {
     p.ellipse(3,3,4,3,'#33425c');
     p.rect(2,2,4,2,'#90ffe6');
     p.dot(3,2,'#f1ffff');
-},
+}
 ```
 
-El renderizador cachea los dibujos y no suaviza el borde. Si solo quieres prototipar una silueta o probar sin el módulo nuevo, las matrices de abajo siguen sirviendo como alternativa.
+El renderizador [`sprite-art.js`](../public/game/sprite-art.js) guarda el dibujo rasterizado en caché y lo amplía sin suavizado. El radio de colisión se controla en el catálogo, no en la rejilla del sprite.
 
 ### Matrices sencillas (respaldo)
 
-En `sprites` mete una entrada con la misma clave. Escribe una cadena por fila; todas las filas deben tener la misma longitud. El `0` es transparente, el `1` es sombra, el `2` usa el color del tipo, el `3` es el brillo y el `4` marca huecos o contraste oscuro. Ejemplo:
+Para prototipar o dar un respaldo sin el dibujo detallado, añade la misma clave a `sprites` en `enemies.js`. Cada cadena es una fila. Usa `0` para transparente, `1` para sombra, `2` para el color del tipo, `3` para el brillo y `4` para contorno. Cada fila debe tener la misma longitud.
 
 ```js
 cometa: [
@@ -54,11 +57,11 @@ cometa: [
 ],
 ```
 
-Para enemigos pequeños funciona bien una rejilla de 9 × 9; para pesados, prueba 11 × 11. La escala de píxel depende del radio. Si la silueta queda más ancha que la colisión, compara ambos durante el juego y ajusta la rejilla, no solo el color.
+Una rejilla de 9 × 9 suele bastar para una silueta pequeña; para una pesada prueba 11 × 11. Comprueba en una partida que el tamaño aparente encaja con la colisión.
 
 ## 3. Pruébalo en partida y restaura el equilibrio
 
-1. Ejecuta `npm test`. La prueba del catálogo verifica que cada tipo tiene una silueta distinta.
-2. En una rama local reduce temporalmente la aparición a `0` y sube su peso para verlo al empezar.
-3. Ejecuta `npm start` y abre la dirección local que indique el servidor. Prueba que se distingue de los demás, que se puede esquivar y que la recompensa es proporcional al peligro.
-4. Restaura los segundos y el peso elegidos antes de guardar el cambio. Para un patrón nuevo, añádelo a `steer()`, telegráfialo cuando corresponda y cubre la transición con una prueba.
+1. Ejecuta `npm test`: comprueba que la nueva silueta se distingue de las demás y que no rompe la selección de enemigos. Añade un caso a [`sprite-art.test.cjs`](../tests/sprite-art.test.cjs) si introduces otro renderizador o variante.
+2. En una rama local reduce temporalmente la aparición a `0` y sube su peso para verlo al empezar. Ejecuta `npm start` y abre la dirección local indicada.
+3. Comprueba que se distingue, que sus avisos se ven antes de un ataque y que la recompensa corresponde al peligro. Si añades un patrón nuevo, impleméntalo en `steer()` y prueba su cambio de estados.
+4. Restaura los segundos y el peso elegidos. Si quieres incluirlo en la [lámina del bestiario](../TESTING.md#exportar-el-bestiario), actualiza la lista de sprites y el recuento esperado en [`browser-smoke.cjs`](../tests/browser-smoke.cjs).
