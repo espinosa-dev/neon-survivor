@@ -44,6 +44,17 @@ test('deterministic solid meteors/planets and protected starting area', () => {
     g.movePlayer(1 / 60, P, {}, [null, null, null, null, null, null, null, null]);
     assert.ok(Math.hypot(P.x - rock.x, P.y - rock.y) + 1e-6 >= P.r + rock.r);
 });
+test('real local co-op movement drifts both pilots toward a well and allows them to escape by thrust', () => {
+    const {g, world} = setup(); g.start('local', 41); g.set({spawnT: Infinity});
+    const well = world.objectAt(2, 1, 41), [a, b] = g.get().players;
+    const gap = p => Math.hypot(p.x - well.x, p.y - well.y);
+    a.x = well.x + well.reach + 15; a.y = well.y;
+    b.x = well.x - well.reach - 15; b.y = well.y;
+    const first = gap(a), second = gap(b); g.update(1 / 60);
+    assert.ok(gap(a) < first && gap(b) < second);
+    const after = gap(a), moveRight = ['d',null,null,null,null,null,null,null];
+    g.movePlayer(1/60, a, {d:true}, moveRight); assert.ok(gap(a) > after);
+});
 test('black hole direction then defeat restores run coordinates, HP, rewards and score', () => {
     const { g, el, reports } = setup(); g.start('solo', 1);
     const p = g.get().P; p.hp = 51;

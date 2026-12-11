@@ -34,6 +34,18 @@
     return { gx: q & 1 ? -1 - gx : gx, gy: q & 2 ? -1 - gy : gy };
   }
   const hazard = o => o.type === 'sun' || o.type === 'wormhole';
+  const HAZARD_BLOCK = 7, MAX_GRAVITY_RANGE = 186;
+  const landmarks = [{ gx: -3, gy: -2, type: 'sun' }, { gx: 2, gy: 1, type: 'wormhole' }];
+  // One potential well per 7×7 block, away from edges and the two launch-area landmarks.
+  function hazardType(gx, gy, seed) {
+    for (const site of landmarks) if (site.gx === gx && site.gy === gy) return site.type;
+    const bx = Math.floor(gx / HAZARD_BLOCK), by = Math.floor(gy / HAZARD_BLOCK);
+    const roll = hash(bx, by, seed ^ 0x316ca74f);
+    if (roll % 10 >= 7 || gx !== bx * HAZARD_BLOCK + 1 + (roll >>> 8) % 5 ||
+        gy !== by * HAZARD_BLOCK + 1 + (roll >>> 16) % 5) return null;
+    if (landmarks.some(site => Math.abs(site.gx - gx) <= 2 && Math.abs(site.gy - gy) <= 2)) return null;
+    return (roll >>> 29) % 2 ? 'sun' : 'wormhole';
+  }
   function objectAt(gx, gy, seed) {
     const h = hash(gx, gy, seed ^ 0x9de8d1), id = gx + ':' + gy, pick = h % 100;
     if (gx === 0 && gy === 0 || gx === -1 && gy === 0 || gx === 0 && Math.abs(gy) === 1) return null;
@@ -41,13 +53,12 @@
     const slot = ax >= 2 && ax <= 5 && ay >= 2 && ay <= 5 ?
       satelliteCell((gx < 0 ? 1 : 0) + (gy < 0 ? 2 : 0), seed) : null;
     const type = slot?.gx === gx && slot?.gy === gy ? 'satellite' :
-      gx === -2 && gy === -1 ? 'sun' : gx === -2 && gy === 1 ? 'wormhole' :
-      pick < 3 ? 'sun' : pick < 5 ? 'wormhole' : pick < 31 ? 'rock' : null;
+      hazardType(gx, gy, seed) || (pick >= 5 && pick < 31 ? 'rock' : null);
     if (!type) return null;
     const x = gx * CELL + 104 + ((h >>> 9) % 72), y = gy * CELL + 104 + ((h >>> 19) % 72);
     if (type === 'satellite') return { id, type, x, y, r: 18, h, xp: 7 + (h >>> 15) % 5, heal: HEAL };
-    if (type === 'sun') return { id, type, x, y, r: 32, reach: 116 + ((h >>> 17) % 10), h };
-    if (type === 'wormhole') return { id, type, x, y, r: 33, reach: 98 + (h >>> 17) % 9, h };
+    if (type === 'sun') return { id, type, x, y, r: 32, reach: 116 + ((h >>> 17) % 10), gravity: 176 + (h >>> 17) % 10, pull: 108, h };
+    if (type === 'wormhole') return { id, type, x, y, r: 33, reach: 98 + (h >>> 17) % 9, gravity: 160 + (h >>> 17) % 9, pull: 144, h };
     const planet = (h >>> 8) % 8 === 0;
     return { id, type, x, y, r: planet ? 44 + (h >>> 14) % 15 : 17 + (h >>> 14) % 20, planet, h };
   }
@@ -75,8 +86,33 @@
   }
   function isHazard(x, y, r, seed) {
     let inside = false;
-    near(x, y, r + 128, seed, o => { if (hazard(o) && (x - o.x) ** 2 + (y - o.y) ** 2 < (r + o.reach) ** 2) inside = true });
+    near(x, y, r + MAX_GRAVITY_RANGE, seed, o => { if (hazard(o) && (x - o.x) ** 2 + (y - o.y) ** 2 < (r + o.gravity) ** 2) inside = true });
     return inside;
+  }
+  function applyGravity(p, dt, seed) {
+    if (!(dt > 0) || p.hp <= 0) return;
+    near(p.x, p.y, MAX_GRAVITY_RANGE, seed, o => {
+      if (!hazard(o)) return;
+      const dx = o.x - p.x, dy = o.y - p.y, d2 = dx * dx + dy * dy;
+      if (d2 < 1e-8 || d2 >= o.gravity * o.gravity) return;
+      const d = Math.sqrt(d2), depth = clamp((o.gravity - d) / (o.gravity - o.r), 0, 1);
+      // Radial drift grows smoothly toward the core, but never beats normal thrust.
+      const step = Math.min(d, o.pull * depth * depth * Math.min(dt, .1)) / d;
+      p.x += dx * step; p.y += dy * step;
+    });
+  }
+  function drawGravity(c, o, t) {
+    const warm = o.type === 'sun';
+    c.strokeStyle = warm ? '#ffae4a65' : '#93aaff78'; c.lineWidth = 2;
+    for (let i = 0; i < 12; i++) {
+      const a = i * TAU / 12;
+      c.beginPath(); c.arc(o.x, o.y, o.gravity, a, a + .17); c.stroke();
+      const phase = ((t * .82 + i / 12) % 1 + 1) % 1;
+      const d = o.gravity - (o.gravity - o.r) * phase, k = Math.round(d * .05);
+      const dx = Math.cos(a), dy = Math.sin(a);
+      rect(c, warm ? '#ffd38988' : '#b5c8ff99', o.x + dx * (d + k), o.y + dy * (d + k), 2, 2);
+      rect(c, warm ? '#ffc06fbb' : '#c4e7ffcc', o.x + dx * d, o.y + dy * d, 3, 3);
+    }
   }
   function rect(c, col, x, y, w, h) { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h) }
   function pixelDisc(c, col, x, y, r, step = 3) {
@@ -247,7 +283,7 @@
     }
     function points(cam, w, h, seed) {
       const items = [];
-      visit(cam.x - 132, cam.y - 132, cam.x + w + 132, cam.y + h + 132, seed, o => {
+      visit(cam.x - MAX_GRAVITY_RANGE, cam.y - MAX_GRAVITY_RANGE, cam.x + w + MAX_GRAVITY_RANGE, cam.y + h + MAX_GRAVITY_RANGE, seed, o => {
         if (o.type !== 'rock' && !claimed.has(o.id)) items.push(o)
       });
       return items;
@@ -255,6 +291,7 @@
     function draw(c, cam, w, h, seed, t) {
       c.save();
       for (const o of points(cam, w, h, seed)) {
+        if (hazard(o)) drawGravity(c, o, t);
         if (o.type === 'sun') drawSun(c, o, t);
         else if (o.type === 'wormhole') drawWormhole(c, o, t);
         else drawSatellite(c, o, t, Math.max(0, ...(charges.get(o.id)?.values() || [])) / HOLD);
@@ -277,7 +314,7 @@
     }
     return { tick, draw, points, snapshot, restore };
   }
-  const api = { CELL, HOLD, REACH, district, backgroundColor, satelliteCell, objectAt, solid, resolve, isHazard, drawWorld, createRun };
+  const api = { CELL, HOLD, REACH, district, backgroundColor, satelliteCell, objectAt, solid, resolve, isHazard, applyGravity, drawWorld, createRun };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.NeonWorld = api;
 })();

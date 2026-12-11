@@ -102,7 +102,7 @@ test('co-op players cannot pass progress to each other or double-claim a satelli
   a.x = o.x; steps(s, 180, [a, b], cb); assert.deepEqual(paid, [1]);
 });
 test('sun damage is proximity-only and rises toward the core', () => {
-  const o = world.objectAt(-2, -1, seed), state = world.createRun(), h = [];
+  const o = world.objectAt(-3, -2, seed), state = world.createRun(), h = [];
   assert.equal(o.type, 'sun');
   assert.equal(world.solid(o.x, o.y, 13, seed), false);
   const p = makePlayer(o.x + o.reach + 1, o.y), cb = { hurt: (_, damage) => h.push(damage) };
@@ -112,16 +112,47 @@ test('sun damage is proximity-only and rises toward the core', () => {
   assert.deepEqual(h, [3, 14]); assert.equal(world.isHazard(o.x, o.y, 10, seed), true);
 });
 test('wormhole has a distinct warning field and proximity damage without a collision', () => {
-  const o = world.objectAt(-2, 1, seed), state = world.createRun(), h = [];
+  const o = world.objectAt(2, 1, seed), state = world.createRun(), h = [];
   assert.equal(o.type, 'wormhole');
   assert.equal(world.solid(o.x, o.y, 13, seed), false);
   assert.equal(world.isHazard(o.x, o.y, 0, seed), true);
-  assert.equal(world.isHazard(o.x + o.reach + 1, o.y, 0, seed), false);
+  assert.equal(world.isHazard(o.x + o.reach + 1, o.y, 0, seed), true, 'gravity starts outside the damage ring');
+  assert.equal(world.isHazard(o.x + o.gravity + 1, o.y, 0, seed), false);
   const p = makePlayer(o.x + o.reach + 1, o.y), cb = { hurt: (_, damage) => h.push(damage) };
   steps(state, 1, [p], cb); assert.deepEqual(h, []);
   p.x -= 2; steps(state, 1, [p], cb);
   p.x = o.x; steps(state, 1, [p], cb); assert.deepEqual(h, [3, 17]);
   assert.ok(state.points({ x: o.x - 100, y: o.y - 100 }, 200, 200, seed).some(p => p.type === 'wormhole'));
+});
+test('suns and wormholes stay rare and never cluster', () => {
+  for (const s of [0, seed, 762, 1575]) {
+    const wells = [];
+    for (let gy = -25; gy < 25; gy++) for (let gx = -25; gx < 25; gx++) {
+      const o = world.objectAt(gx, gy, s);
+      if (o?.gravity) wells.push(o);
+    }
+    assert.ok(wells.length >= 20 && wells.length <= 56, 'below 2.25%, down from 5%');
+    assert.ok(wells.some(o => o.type === 'sun') && wells.some(o => o.type === 'wormhole'));
+    for (const a of wells) for (const b of wells) if (a !== b) {
+      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > a.gravity + b.gravity, 'warning fields never overlap');
+    }
+  }
+});
+test('both fields have zero outside drift and a smooth capped pull toward their centre', () => {
+  for (const o of [world.objectAt(-3, -2, seed), world.objectAt(2, 1, seed)]) {
+    const outside = makePlayer(o.x + o.gravity + 1, o.y), edge = makePlayer(o.x + o.reach + 4, o.y);
+    const near = makePlayer(o.x, o.y + o.r), centre = makePlayer(o.x, o.y);
+    const initialEdge = edge.x, initialNear = near.y;
+    for (const p of [outside, edge, near, centre]) world.applyGravity(p, 1 / 60, seed);
+    assert.equal(outside.x, o.x + o.gravity + 1);
+    assert.equal(centre.x, o.x); assert.equal(centre.y, o.y);
+    assert.equal(edge.y, o.y); assert.equal(near.x, o.x);
+    assert.ok(edge.x < initialEdge && initialNear - near.y > initialEdge - edge.x);
+    assert.ok(initialNear - near.y < 215 / 60, 'walking against gravity always wins');
+    const next = makePlayer(o.x + o.r, o.y); world.applyGravity(next, 0, seed);
+    assert.equal(next.x, o.x + o.r);
+    world.applyGravity(next, 1, seed); assert.ok(next.x >= o.x, 'cannot cross the centre');
+  }
 });
 test('browser global renders transition tile buffers and satellite progress into the viewport', () => {
   let created = 0, images = 0, labels = 0, stops = 0;

@@ -243,7 +243,8 @@
         if (P.phaseTime > 0) { P.phaseTime -= dt; if (P.phaseTime <= 0 && P.phaseBurst) { blast(P, 195, 13 * P.phaseBurst, '#8bb7ff'); P.phaseBurst = false; } } P.shoot -= dt; P.orbA += dt * 2.6; P.hp = Math.min(P.max, P.hp + P.regen * dt);
         const ax = (k[list[0]] || k[list[1]] ? 1 : 0) - (k[list[2]] || k[list[3]] ? 1 : 0), ay = (k[list[4]] || k[list[5]] ? 1 : 0) - (k[list[6]] || k[list[7]] ? 1 : 0), m = hyp(ax, ay) || 1, sp = P.speed * (P.dash > 0 ? 3 : 1);
         P.moving = !!(ax || ay); if (ax || ay) { P.dirX = ax / m; P.dirY = ay / m }
-        P.x += (P.dash > 0 ? P.dirX : ax / m) * sp * dt; P.y += (P.dash > 0 ? P.dirY : ay / m) * sp * dt; if (riftMode) boundArena(P); else World.resolve(P, seed);
+        P.x += (P.dash > 0 ? P.dirX : ax / m) * sp * dt; P.y += (P.dash > 0 ? P.dirY : ay / m) * sp * dt;
+        if (riftMode) boundArena(P); else { World.applyGravity(P, dt, seed); World.resolve(P, seed); }
         if ((P.moving || P.dash > 0) && R() < .58) fx(P.x - P.dirX * 10, P.y - P.dirY * 10, P.id ? '#ff8ab7' : '#5af4f5', 1, P.dash > 0 ? 70 : 25);
     }
     function attackPlayer(dt, p) {
