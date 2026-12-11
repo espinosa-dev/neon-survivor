@@ -10,11 +10,11 @@ const { config, supportFormId } = require('./config.cjs');
 const root = path.resolve(__dirname, '..');
 const envFile = path.join(root, '.env.local');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
-const pages = ['index.html', 'ui/style.css', 'ui/missions.js', 'ui/hangar.js', 'game/game.js', 'game/pixel-art.js', 'game/mob-art.js', 'game/boss-art.js', 'game/sprite-art.js', 'game/world.js', 'game/enemies.js', 'game/skills.js', 'game/hud.css', 'ui/menu.css', 'ui/locker.css', 'game/suits.js', 'ui/attract.js', 'online/lan.js', 'online/cloud.js'];
+const pages = ['index.html', 'favicon.svg', 'ui/style.css', 'ui/missions.js', 'ui/hangar.js', 'game/game.js', 'game/pixel-art.js', 'game/mob-art.js', 'game/boss-art.js', 'game/sprite-art.js', 'game/world.js', 'game/enemies.js', 'game/skills.js', 'game/hud.css', 'ui/menu.css', 'ui/locker.css', 'game/suits.js', 'ui/attract.js', 'online/lan.js', 'online/cloud.js'];
 const files = new Map(pages.map(f => ['/' + f, path.join(root, 'public', f)]));
 files.set('/', files.get('/index.html'));
 files.set('/online/sdk.js', path.join(root, 'dist', 'online', 'sdk.js'));
-const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const mime = { '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', limit = 192 * 1024, rooms = new Map(), ttl = 90_000;
 const member = () => ({ token: randomBytes(18).toString('hex'), stream: null, last: Date.now(), rateAt: 0, rate: 0 });
 function json(res, status, body) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)) }

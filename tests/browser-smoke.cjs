@@ -43,6 +43,16 @@ async function tab(port) {
 }
 const cooling = (tab, slot) => tab.js('document.querySelectorAll(".neon-skill")[' + slot + '].classList.contains("is-cooling")');
 const text = (tab, id) => tab.js("document.getElementById(" + JSON.stringify(id) + ").textContent");
+const checkFavicon = tab => tab.js(`(() => {
+    const link=document.querySelector('link[rel="icon"]');
+    if (!link || link.type!=='image/svg+xml' || !link.href.endsWith('/favicon.svg')) return false;
+    return new Promise(resolve => {
+        const icon=new Image();
+        icon.onload=()=>resolve(icon.naturalWidth>0 && icon.naturalWidth===icon.naturalHeight);
+        icon.onerror=()=>resolve(false);
+        icon.src=link.href;
+    });
+})()`);
 async function acquireFirst(tab, pick = tab, inspect) {
     // Only the disposable test copy of game.js exposes this deterministic XP fixture.
     await tab.js("window.__smokeLevel()");
@@ -83,7 +93,8 @@ async function main() {
             console.log('OK: Vercel sirve el menú, el reloj y el movimiento del juego.');
             return;
         }
-        await h.visit(pathToFileURL(path.join(__dirname, '..', 'public', 'index.html')).href);
+        await h.visit(pathToFileURL(path.join(__dirname, '..', 'index.html')).href);
+        assert.ok(await checkFavicon(h), 'favicon decodificable al abrir el juego sin conexión');
         assert.ok(await h.js("document.querySelector('#coverCanvas').width>=200"));
 
         if (process.env.NEON_ART_PREVIEW) {
@@ -282,7 +293,12 @@ async function main() {
         console.log('OK: modo individual sin servidor, mapa con coordenadas negativas y cooperativo local.');
 
         const base = 'http://127.0.0.1:' + serverPort + '/';
-        await h.visit(base); await h.click('networkBtn'); await h.click('netCreate');
+        await h.visit(base);
+        const icon = await fetch(base + 'favicon.svg');
+        assert.equal(icon.status, 200);
+        assert.equal(icon.headers.get('content-type'), 'image/svg+xml');
+        assert.ok(await checkFavicon(h), 'favicon decodificable por LAN');
+        await h.click('networkBtn'); await h.click('netCreate');
         const code = await until(async () => { const v = await text(h, 'roomToken'); return /^[A-Z0-9]{5}$/.test(v) && v }, 'creación de sala');
         const g = await tab(port); tabs.push(g); await g.visit(base); await g.click('networkBtn');
         await g.js("document.querySelector('#roomCode').value=" + JSON.stringify(code) + ";document.querySelector('#joinForm').requestSubmit()");
