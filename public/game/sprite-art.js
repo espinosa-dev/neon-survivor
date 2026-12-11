@@ -1,0 +1,138 @@
+/* Original sprite renderer: integer geometry is rasterized once, then blitted without smoothing. */
+(() => {
+    'use strict';
+    const cache = new Map(), flashCache = new WeakMap();
+    const snapped = Math.round;
+    function artPainter(ctx, size) {
+        const half = size / 2;
+        const rect = (x, y, w, h, color) => {
+            if (!(w > 0 && h > 0)) return;
+            ctx.fillStyle = color; ctx.fillRect(snapped(x + half), snapped(y + half), Math.max(1, snapped(w)), Math.max(1, snapped(h)));
+        };
+        const dot = (x,y,color) => rect(x,y,1,1,color);
+        const poly = (pts,color) => {
+            if (pts.length < 3) return;
+            const top = Math.floor(Math.min(...pts.map(p=>p[1]))), bottom = Math.ceil(Math.max(...pts.map(p=>p[1])));
+            for (let y = top; y < bottom; y++) {
+                const cuts = [], scan = y + .5;
+                for (let i=0, j=pts.length-1; i<pts.length; j=i++) {
+                    const [x0,y0]=pts[j], [x1,y1]=pts[i];
+                    if ((y0>scan)===(y1>scan)) continue;
+                    cuts.push(x0+(scan-y0)*(x1-x0)/(y1-y0));
+                }
+                cuts.sort((a,b)=>a-b);
+                for (let i=0;i+1<cuts.length;i+=2) {
+                    const a=Math.ceil(cuts[i]-.5), b=Math.ceil(cuts[i+1]-.5);
+                    rect(a,y,b-a,1,color);
+                }
+            }
+        };
+        const line = (x0,y0,x1,y1,color,width=1) => {
+            x0=snapped(x0); y0=snapped(y0); x1=snapped(x1); y1=snapped(y1);
+            const dx=Math.abs(x1-x0), dy=-Math.abs(y1-y0), sx=x0<x1?1:-1, sy=y0<y1?1:-1, offset=Math.floor(width/2);
+            let e=dx+dy;
+            for (;;) {
+                rect(x0-offset,y0-offset,width,width,color);
+                if (x0===x1&&y0===y1) break;
+                const d=2*e; if(d>=dy){e+=dy;x0+=sx} if(d<=dx){e+=dx;y0+=sy}
+            }
+        };
+        const ellipse = (x,y,rx,ry,color) => {
+            if (!(rx>0&&ry>0)) return;
+            for(let off=-Math.floor(ry);off<=ry;off++){
+                const v=Math.floor(rx*Math.sqrt(Math.max(0,1-(off/ry)**2)));
+                rect(x-v,y+off,v*2+1,1,color);
+            }
+        };
+        return {rect,dot,poly,line,ellipse};
+    }
+    const suits = Object.freeze({
+        default: { shade:'#22344b', deep:'#101a31', inset:'#375570', mid:'#6e91ad', metal:'#a9c5d9', bright:'#e9f4f9', glow:'#65f6ee', light:'#e6fff8', edge:'#298ba0', warm:'#f2b485' },
+        ember: { shade:'#4a2336', deep:'#241629', inset:'#723349', mid:'#af5960', metal:'#dc927b', bright:'#ffddbb', glow:'#ffc56c', light:'#fff3cb', edge:'#b65a3c', warm:'#ffc871' },
+        ion: { shade:'#303462', deep:'#151a3e', inset:'#414985', mid:'#6969a7', metal:'#aaa9e8', bright:'#e8e4ff', glow:'#9cddff', light:'#eaffff', edge:'#4d75bd', warm:'#ffb9cf' },
+        void: { shade:'#503354', deep:'#261830', inset:'#653f70', mid:'#94679f', metal:'#c98fc2', bright:'#f4d1f4', glow:'#e6a1ff', light:'#fff1fa', edge:'#a759be', warm:'#ff99bb' },
+        ally: { shade:'#4a354e', deep:'#271b37', inset:'#72506e', mid:'#a47492', metal:'#e0a7c7', bright:'#ffe1e7', glow:'#ff8db8', light:'#fff3f5', edge:'#b1588b', warm:'#ffd291' }
+    });
+    function pilot(p,c,phase) {
+        const {poly,line,rect,ellipse,dot}=p, a=[0,2,0,-2][phase], ink='#080e1d';
+        // Jet pack, twin valves and the deep contrast at the shoulder joints.
+        poly([[-15,-4],[-14,-9],[-8,-13],[8,-13],[14,-8],[15,5],[12,11],[-12,11],[-15,7]],ink);
+        for(const x of [-14,10]){
+            rect(x,-6,4,13,c.deep); rect(x+1,-7,3,12,c.inset); rect(x+1,-6,1,8,c.metal);
+            rect(x,4,4,2,c.edge); rect(x+1,6,2,3,c.glow); dot(x+1,5,c.light);
+        }
+        // Separate articulated calves, layered boots, and toes.
+        for(const [x,shift] of [[-8,a],[3,-a]]){
+            poly([[x-1,4],[x+5,4],[x+6,10+shift],[x+4,15+shift],[x+6,18+shift],[x+6,20+shift],[x-3,20+shift],[x-4,17+shift],[x-1,13+shift]],ink);
+            poly([[x,7],[x+4,7],[x+4,12+shift],[x+2,15+shift],[x-1,15+shift],[x-2,12+shift]],c.shade);
+            rect(x-1,11+shift,5,4,c.mid); rect(x,11+shift,3,1,c.metal);
+            rect(x-2,16+shift,6,3,c.inset); rect(x-2,16+shift,4,1,c.metal); rect(x-2,19+shift,7,1,c.edge); dot(x+3,17+shift,c.glow);
+        }
+        poly([[-9,-9],[-13,-5],[-14,2],[-12,8],[-8,10],[-5,5],[4,5],[8,9],[13,7],[14,2],[13,-6],[8,-10]],ink);
+        poly([[-9,-7],[-12,-5],[-12,2],[-10,7],[-7,6],[-5,1],[-5,-6]],c.shade);
+        poly([[9,-8],[12,-5],[12,2],[11,7],[8,7],[6,2],[6,-6]],c.mid);
+        line(-11,-5,-9,-7,c.metal); line(-12,-2,-10,-2,c.metal); line(8,-6,11,-4,c.bright);
+        rect(-12,3,4,2,c.inset); rect(-11,5,2,2,c.metal); rect(9,3,3,2,c.shade);
+        poly([[-8,-9],[8,-9],[9,-4],[7,4],[4,9],[-5,9],[-8,5],[-10,-4]],ink);
+        poly([[-7,-8],[7,-8],[8,-4],[6,4],[3,7],[-4,7],[-7,3],[-8,-3]],c.shade);
+        poly([[-6,-7],[6,-7],[7,-4],[5,1],[2,4],[-4,3],[-7,-1]],c.metal);
+        poly([[-6,-7],[6,-7],[7,-4],[5,-2],[0,0],[-5,-2]],c.bright);
+        line(-5,1,-1,4,c.inset); line(5,0,2,4,c.mid); rect(-5,6,10,2,c.mid); rect(-3,6,6,1,c.bright);
+        rect(-3,-1,6,4,c.deep); rect(-2,-1,4,2,c.edge); rect(-1,0,2,1,c.glow); dot(1,-1,c.light);
+        dot(-6,1,c.warm); dot(5,1,c.warm); dot(-2,7,c.deep); dot(2,7,c.deep);
+        // Faceted helmet: largest highlights are turned toward the upper left.
+        poly([[-12,-14],[-9,-19],[-6,-22],[5,-22],[10,-19],[12,-15],[12,-9],[9,-5],[4,-3],[-5,-3],[-10,-6],[-12,-9]],ink);
+        poly([[-10,-14],[-7,-19],[-4,-21],[4,-21],[9,-18],[11,-14],[10,-9],[7,-6],[4,-5],[-4,-5],[-9,-7],[-11,-11]],c.shade);
+        poly([[-10,-14],[-7,-19],[-4,-21],[4,-21],[9,-18],[10,-14],[6,-11],[-8,-11]],c.metal);
+        poly([[-8,-17],[-4,-20],[4,-20],[7,-18],[5,-17],[-3,-17],[-6,-14],[-9,-14]],c.bright);
+        poly([[6,-18],[9,-16],[11,-14],[10,-11],[8,-10],[5,-12]],c.mid);
+        poly([[-10,-13],[-7,-15],[5,-15],[10,-13],[10,-10],[8,-8],[-6,-8],[-10,-10]],c.deep);
+        poly([[-9,-12],[-7,-14],[6,-14],[9,-12],[8,-10],[-6,-10],[-9,-11]],c.edge);
+        line(-7,-12,6,-12,c.glow); line(-6,-13,1,-13,c.light); rect(4,-11,3,1,c.mid);
+        rect(-10,-9,2,2,c.inset); rect(8,-10,2,2,c.metal); dot(8,-9,c.glow);
+        line(-6,-7,-3,-5,c.mid); line(5,-6,8,-8,c.metal);
+        dot(-7,-18,c.light); dot(5,-20,c.edge); dot(-8,-5,c.warm); dot(-6,-4,c.shade); dot(5,-6,c.warm);
+    }
+    function makeCanvas(size) {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        return canvas;
+    }
+    function bake(key, size, layout) {
+        if(cache.has(key)) return cache.get(key);
+        const canvas=makeCanvas(size), ctx=canvas.getContext('2d');
+        if(!ctx) return null;
+        layout(artPainter(ctx,size));
+        cache.set(key,canvas); return canvas;
+    }
+    function flashMask(source) {
+        if(flashCache.has(source)) return flashCache.get(source);
+        const mask=makeCanvas(source.width), ctx=mask.getContext('2d');
+        if (!ctx) return source;
+        ctx.drawImage(source,0,0); ctx.globalCompositeOperation='source-in'; ctx.fillStyle='#fff3f0'; ctx.fillRect(0,0,source.width,source.height);
+        flashCache.set(source,mask); return mask;
+    }
+    function blit(ctx, sprite, x, y, size, {flip=false,flash=false,bob=0}={}) {
+        if(!sprite || typeof ctx.drawImage!=='function') return false;
+        ctx.save(); ctx.translate(Math.round(x),Math.round(y+bob)); if(flip)ctx.scale(-1,1);
+        ctx.imageSmoothingEnabled=false;
+        const side=Math.round(size), pos=-Math.floor(side/2);
+        ctx.drawImage(sprite,pos,pos,side,side);
+        if(flash){ctx.globalAlpha*=.48; ctx.drawImage(flashMask(sprite),pos,pos,side,side);}
+        ctx.restore(); return true;
+    }
+    function drawPilot(ctx, x, y, key='default', time=0, opts={}) {
+        if(!Object.hasOwn(suits,key))key='default';
+        const phase=opts.moving?Math.floor(Math.max(0,time)*13)%4:0;
+        return blit(ctx,bake('pilot:'+key+':'+phase,48,p=>pilot(p,suits[key],phase)),x,y,opts.size||45,opts);
+    }
+    function drawMob(ctx,key,x,y,size,opts={}) {
+        const fn=window.NeonMobArt?.[key]; if(typeof fn!=='function')return false;
+        return blit(ctx,bake('mob:'+key,48,fn),x,y,size,opts);
+    }
+    function drawBoss(ctx,key,x,y,size,opts={}) {
+        const fn=window.NeonBossArt?.[key]; if(typeof fn!=='function')return false;
+        return blit(ctx,bake('boss:'+key,96,fn),x,y,size,opts);
+    }
+    window.NeonSpriteArt=Object.freeze({drawPilot,drawMob,drawBoss,artPainter});
+})();

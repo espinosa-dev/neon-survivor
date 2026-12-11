@@ -9,7 +9,7 @@
     let best = 0; try { best = +localStorage.getItem(BK) || 0 } catch (_) { }
     let st = 'menu', paused = false, P, players = [], mode = 'solo', seed = 0, run = 0, remoteBrief = null, replicateAt = 0, remoteKeys = {}, netWasActive = false, sector = '', hostTimer = 0, E, B, EB, G, PK, FX, FT, RG, keys = {}, T = 0, last = 0, wave, waveT, kills, score, boss, spawnT, shake, cam = { x: 0, y: 0 }, vw = 900, vh = 500, fr = 0, au = null, opts = [], hurtF = 0;
     const show = w => { Object.values(SC).forEach(s => s.classList.add('hidden')); SC[w].classList.remove('hidden') };
-    function resize() { const r = cv.getBoundingClientRect(); vw = r.width || 900; vh = r.height || 500; const scale = prefs().graphics === 'low' ? .4 : .64; cv.width = Math.max(1, Math.round(vw * scale)); cv.height = Math.max(1, Math.round(vh * scale)); cx.setTransform(cv.width / vw, 0, 0, cv.height / vh, 0, 0); cx.imageSmoothingEnabled = false }
+    function resize() { const r = cv.getBoundingClientRect(); vw = r.width || 900; vh = r.height || 500; const scale = prefs().graphics === 'low' ? .52 : Math.min(Math.max(1, (window.devicePixelRatio || 1) * .85), 1.35, Math.sqrt(2500000 / (vw * vh))); cv.width = Math.max(1, Math.round(vw * scale)); cv.height = Math.max(1, Math.round(vh * scale)); cx.setTransform(cv.width / vw, 0, 0, cv.height / vh, 0, 0); cx.imageSmoothingEnabled = false }
     new ResizeObserver(resize).observe(cv);
     const connected = () => location.protocol === 'http:' || location.protocol === 'https:';
     const guests = () => mode === 'guest'; const hosting = () => mode === 'host';
@@ -335,7 +335,7 @@
             orbits(p, (ox, oy) => { block(ox - 6, oy - 6, 12, 12, p.fusion ? '#7835a1' : '#402429'); block(ox - 4, oy - 4, 8, 8, p.fusion ? '#e293ff' : '#ffb25e'); block(ox - 2, oy - 2, 4, 4, '#fff5b4') });
             const moving = p.moving || p.dash > 0, bob = moving ? -Math.round(Math.abs(Math.sin(T * 21 + p.id)) * 3) : 0;
             if (p.inv > 0 && (T * 20 | 0) % 2) cx.globalAlpha = .55;
-            Art.sprite(cx, 'player', x, y, 2, outfits[p.skin] || COLOR[p.id], { flip: Math.cos(p.aim) < 0, bob });
+            if (!window.NeonSpriteArt?.drawPilot(cx, x, y, p.skin === 'default' && p.id ? 'ally' : p.skin, T, { flip: Math.cos(p.aim) < 0, bob, moving })) Art.sprite(cx, 'player', x, y, 2, outfits[p.skin] || COLOR[p.id], { flip: Math.cos(p.aim) < 0, bob });
             const dx = Math.cos(p.aim), dy = Math.sin(p.aim);
             for (let a = 10; a <= 17; a += 2) { block(x + dx * a - 2, y + dy * a + bob + 2, 4, 4, '#141727'); if (a > 12) block(x + dx * a - 1, y + dy * a + bob + 2, 3, 2, c) }
             cx.globalAlpha = 1;
@@ -348,7 +348,7 @@
         const b = boss; if (b.final) { groundShadow(b.x, b.y + b.r * .6, b.r); Foes.draw(cx, { ...b, t: 'eternity' }, T, { flash: b.flash > 0, bob: Math.round(Math.sin(b.t * 4) * 4) }); return } const c = b.k ? ['#5af4f5', '#fff', '#ff2e75'][b.ph] : ['#ff4d9d', '#bf62ff', '#ff853d'][b.ph]; cx.save(); if (b.dash && b.dash.w > 0) { cx.strokeStyle = '#ffb84d99'; cx.setLineDash([6, 6]); cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x + Math.cos(b.dash.a) * 320, b.y + Math.sin(b.dash.a) * 320); cx.stroke(); cx.setLineDash([]) }
         if (b.la) { const L = b.la; cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x + Math.cos(L.a) * 1800, b.y + Math.sin(L.a) * 1800); if (L.w > 0) { cx.strokeStyle = '#ff4d9d88'; cx.setLineDash([8, 8]); cx.stroke() } else { cx.strokeStyle = '#fff'; cx.lineWidth = 10; cx.shadowBlur = 30; cx.shadowColor = '#ff4d9d'; cx.stroke(); cx.strokeStyle = '#ff4d9d'; cx.lineWidth = 4; cx.stroke() } } cx.restore();
         groundShadow(b.x, b.y + b.r * .55, b.r * .8);
-        Art.sprite(cx, 'boss', b.x, b.y, b.k ? 5 : 4, [b.k ? '#294b63' : '#603653', c, b.k ? '#fff0c4' : '#ffc4e5'], { bob: Math.round(Math.sin(b.t * 4) * 4), flash: b.flash > 0 || b.tel > 0 && (b.t * 22 | 0) % 2 === 0 });
+        if (!window.NeonSpriteArt?.drawBoss(cx, b.k ? 'core' : 'guardian', b.x, b.y, b.r * 3.08, { bob: Math.round(Math.sin(b.t * 4) * 4), flash: b.flash > 0 || b.tel > 0 && (b.t * 22 | 0) % 2 === 0 })) Art.sprite(cx, 'boss', b.x, b.y, b.k ? 5 : 4, [b.k ? '#294b63' : '#603653', c, b.k ? '#fff0c4' : '#ffc4e5'], { bob: Math.round(Math.sin(b.t * 4) * 4), flash: b.flash > 0 || b.tel > 0 && (b.t * 22 | 0) % 2 === 0 });
     }
     function drawPortal() {
         if (!portal || !vis(portal.x, portal.y, 60)) return;

@@ -36,6 +36,7 @@ async function tab(port) {
         async visit(url) { await call('Page.navigate', { url }); await until(() => js("document.readyState==='complete' && !!window.NeonArt && !!document.querySelector('#localBtn')"), 'cargar juego') },
         async click(id) { await js("document.getElementById(" + JSON.stringify(id) + ").click()") },
         js,
+        async viewport(width, height) { await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }) },
         async key(code, down) { await call('Input.dispatchKeyEvent', { type: down ? 'rawKeyDown' : 'keyUp', code, key: code.startsWith('Key') ? code.slice(3).toLowerCase() : code, windowsVirtualKeyCode: code === 'ArrowDown' ? 40 : code === 'ArrowUp' ? 38 : code === 'Space' ? 32 : code === 'Enter' ? 13 : code === 'ShiftRight' ? 16 : code.startsWith('Key') ? code.charCodeAt(3) : 0 }) },
         async shot(name) { const { data } = await call('Page.captureScreenshot', { format: 'png' }); await fs.writeFile(name, Buffer.from(data, 'base64')) }
     }
@@ -68,6 +69,42 @@ async function main() {
         await h.visit(pathToFileURL(path.join(__dirname, '..', 'public', 'index.html')).href);
         assert.ok(await h.js("document.querySelector('#coverCanvas').width>=200"));
 
+        if (process.env.NEON_ART_PREVIEW) {
+            await h.viewport(1240, 770);
+            const preview = await h.js(`(() => {
+                const art = window.NeonSpriteArt;
+                if (!art) throw Error('Missing sprite renderer');
+                document.body.replaceChildren();
+                const st = document.createElement('style');
+                st.textContent = 'body{margin:0;background:#0a101d;color:#edf6ff;font:600 14px ui-monospace,monospace}main{padding:21px 28px}h1{font-size:29px;letter-spacing:.08em;margin:0 0 6px}p{margin:0 0 12px;color:#8ab9d4;font-size:12px}section{display:grid;gap:7px;margin-bottom:10px}article{text-align:center;background:radial-gradient(ellipse at 50% 40%,#202e43,#101a2c 80%);border:1px solid #344962;padding:4px}canvas{image-rendering:pixelated;display:block;margin:auto}span{font-size:11px;color:#b8d7e8;text-transform:uppercase;display:block;padding-bottom:3px}';
+                document.head.append(st);
+                const main=document.createElement('main'); document.body.append(main);
+                main.innerHTML='<h1>NEON SURVIVOR / BESTIARIO</h1><p>SPRITES DEL JUEGO · AMPLIADOS SIN SUAVIZADO PARA VER EL DETALLE</p>';
+                const groups = [
+                    ['boss', [ ['guardian','Guardián del Horizonte'],['core','Núcleo del Vacío'],['eternity','La Eternidad'] ],216,189,193],
+                    ['pilot', [ ['default','Piloto base'],['ally','Copiloto'],['ember','Ascua'],['ion','Ion'],['void','Vacío'] ],140,106,108],
+                    ['mob', [['drone','Dron'],['runner','Corredor'],['tank','Tanque'],['shooter','Tirador'],['splitter','Divisor'],['charger','Cargador'],['sniper','Francotirador'],['leech','Sanguijuela'],['warden','Custodio'],['herald','Heraldo'],['reaver','Segador'],['oracle','Oráculo']],108,104,101]
+                ];
+                let count=0;
+                for (const [type,list,w,h,size] of groups) {
+                    const section=document.createElement('section'); section.style.gridTemplateColumns='repeat('+Math.min(type === 'mob'?6:list.length,list.length)+', minmax(0,1fr))'; main.append(section);
+                    for (const [key,label] of list) {
+                        const card=document.createElement('article'), c=document.createElement('canvas'), name=document.createElement('span');
+                        c.width=w;c.height=h;name.textContent=label;card.append(c,name);section.append(card);const ctx=c.getContext('2d');
+                        const draw= type==='boss' ? art.drawBoss(ctx,key,w/2,h/2,size) : type==='pilot' ? art.drawPilot(ctx,w/2,h/2,key,0,{size}) : art.drawMob(ctx,key,w/2,h/2,size);
+                        if (!draw) throw Error('Missing art for '+key);
+                        if (!ctx.getImageData(0,0,w,h).data.some((v,i)=>i%4===3 && v>0)) throw Error('Blank '+key);
+                        count++;
+                    }
+                }
+                return count;
+            })()`);
+            assert.equal(preview, 20);
+            await h.shot(process.env.NEON_ART_PREVIEW);
+            assert.deepEqual(errors, [], 'No hay excepciones JavaScript al dibujar el bestiario');
+            console.log('OK: vista previa de los 20 sprites.');
+            return;
+        }
         if (process.argv.includes('--preview')) await h.shot('preview-menu.png');
         await h.click('startBtn'); await until(() => text(h, 'district'), 'distrito inicial');
         assert.equal(await text(h, 'runMode'), 'EN SOLITARIO');

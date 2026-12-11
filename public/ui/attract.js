@@ -26,7 +26,7 @@
       // Frame the ringed planet near the hero at the start; drift across its quadrant.
       const cam = { x: 452 - w * .87 + Math.min(w * .24, 126) * Math.sin(t * .36), y: -425 - h * (portrait ? .26 : .21) + Math.min(h * .18, 83) * Math.sin(t * .33) };
       (world || art).drawWorld(ctx, cam, w, h, seed);
-      scenery?.draw(ctx, cam, w, h, seed, t);
+      ctx.save(); ctx.translate(-Math.round(cam.x), -Math.round(cam.y)); scenery?.draw(ctx, cam, w, h, seed, t); ctx.restore();
       for (let i = 0; i < 85; i++) {
         const s = art.hash(i, 141, seed);
         const x = ((s % 1400 - cam.x * .58) % w + w) % w;
@@ -37,18 +37,18 @@
       const face = Math.cos(t * .81) < 0 ? -1 : 1;
       for (let i = 0; i < 3; i++) {
         const a = i * 2.09 - t * .9, r = 30 + i * 12;
-        art.sprite(ctx, ['drone', 'shooter', 'runner'][i], px + r * Math.cos(a), py + r * Math.sin(a), i === 1 ? 2 : 1, ['#ef8fae', '#914572', '#ffdf9a', '#542951']);
+        if (!window.NeonSpriteArt?.drawMob(ctx, ['drone', 'shooter', 'runner'][i], px + r * Math.cos(a), py + r * Math.sin(a), i === 1 ? 28 : 23, { flip: face > 0 })) art.sprite(ctx, ['drone', 'shooter', 'runner'][i], px + r * Math.cos(a), py + r * Math.sin(a), i === 1 ? 2 : 1, ['#ef8fae', '#914572', '#ffdf9a', '#542951']);
       }
       for (let i = 0; i < 4; i++) {
         const d = 13 + ((t * 74 + i * 24) % 95);
         fill(i % 2 ? '#6cb4df' : '#a9ffe5', px + face * d, py - 1 + i * 2, i % 2 ? 3 : 5, 1);
       }
-      art.sprite(ctx, 'player', px, py, 2, palettes[window.NeonHangar?.loadout?.().skin] || palettes.default, { flip: face < 0, bob: Math.sin(t * 11) * 1.8 });
+      const skin = window.NeonHangar?.loadout?.().skin || 'default'; if (!window.NeonSpriteArt?.drawPilot(ctx, px, py, skin, t, { size: 40, flip: face < 0, bob: Math.sin(t * 11) * 1.8, moving: true })) art.sprite(ctx, 'player', px, py, 2, palettes[window.NeonHangar?.loadout?.().skin] || palettes.default, { flip: face < 0, bob: Math.sin(t * 11) * 1.8 });
     }
     function resize() {
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const scale = Math.min(.54, 720 / rect.width, 500 / rect.height);
+      const scale = Math.min(.74, 1060 / rect.width, 700 / rect.height);
       canvas.width = w = Math.max(210, Math.round(rect.width * scale));
       canvas.height = h = Math.round(rect.height * scale);
       ctx.imageSmoothingEnabled = false;

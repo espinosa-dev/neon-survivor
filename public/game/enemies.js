@@ -143,7 +143,11 @@
             ctx.lineTo(x + Math.cos(e.guideAngle) * length, y + Math.sin(e.guideAngle) * length); ctx.stroke(); ctx.restore();
         }
         const bob = options.bob ?? Math.round(Math.sin(time * 9 + (e.ph || 0)) * 1.5);
-        for (let row = 0; row < rows.length; row++) for (let col = 0; col < rowWidth; col++) {
+        const hd = globalThis.window?.NeonSpriteArt;
+        const modern = key === 'eternity'
+            ? hd?.drawBoss(ctx, 'eternity', x, y, e.r * 2.98, { ...options, bob })
+            : hd?.drawMob(ctx, key, x, y, Math.max(28, e.r * 2.8), { ...options, bob });
+        if (!modern) for (let row = 0; row < rows.length; row++) for (let col = 0; col < rowWidth; col++) {
             const swatch = Number(rows[row][col]); if (!swatch) continue;
             const px = options.flip ? rowWidth - 1 - col : col;
             ctx.fillStyle = pal[options.flash && swatch === 2 ? 3 : swatch];

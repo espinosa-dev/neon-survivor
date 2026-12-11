@@ -10,7 +10,7 @@ const { config, supportFormId } = require('./config.cjs');
 const root = path.resolve(__dirname, '..');
 const envFile = path.join(root, '.env.local');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
-const pages = ['index.html', 'ui/style.css', 'ui/hangar.js', 'game/game.js', 'game/pixel-art.js', 'game/world.js', 'game/enemies.js', 'game/skills.js', 'game/hud.css', 'ui/menu.css', 'ui/attract.js', 'online/lan.js', 'online/cloud.js'];
+const pages = ['index.html', 'ui/style.css', 'ui/hangar.js', 'game/game.js', 'game/pixel-art.js', 'game/mob-art.js', 'game/boss-art.js', 'game/sprite-art.js', 'game/world.js', 'game/enemies.js', 'game/skills.js', 'game/hud.css', 'ui/menu.css', 'ui/attract.js', 'online/lan.js', 'online/cloud.js'];
 const files = new Map(pages.map(f => ['/' + f, path.join(root, 'public', f)]));
 files.set('/', files.get('/index.html'));
 files.set('/online/sdk.js', path.join(root, 'dist', 'online', 'sdk.js'));

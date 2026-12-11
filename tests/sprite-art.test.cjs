@@ -1,0 +1,50 @@
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const dir = path.join(__dirname, '..', 'public', 'game');
+function setup() {
+    let bakes = 0;
+    const window = {}, document = { createElement: () => {
+        bakes++;
+        const colors = new Map(), canvas = { width: 0, height: 0, colors };
+        const ctx = { fillStyle: '', fillRect(x,y,w,h) {
+            assert.ok([x,y,w,h].every(Number.isInteger));
+            for (let dy = Math.max(0,y); dy < Math.min(y+h,canvas.height); dy++)
+                for (let dx = Math.max(0,x); dx < Math.min(x+w,canvas.width); dx++) colors.set(dx + dy * canvas.width, this.fillStyle);
+        }, drawImage() {} };
+        canvas.getContext = () => ctx; return canvas;
+    }};
+    const c = vm.createContext({window,document});
+    for (const file of ['mob-art.js','boss-art.js','sprite-art.js']) vm.runInContext(fs.readFileSync(path.join(dir,file),'utf8'),c);
+    const draws = [];
+    const ctx = { globalAlpha: 1, save() {}, restore() {}, translate() {}, scale() {}, drawImage: (...args) => draws.push(args) };
+    return { art: window.NeonSpriteArt, draws, ctx, baked: () => bakes };
+}
+test('every pilot, enemy and boss has a detailed multicolor transparent sprite', () => {
+    const { art, draws, ctx } = setup();
+    for (const skin of ['default','ally','ember','ion','void']) assert.equal(art.drawPilot(ctx,50,50,skin,0),true);
+    for (const key of ['drone','runner','tank','shooter','splitter','charger','sniper','leech','warden','herald','reaver','oracle']) assert.equal(art.drawMob(ctx,key,50,50,40),true,key);
+    for (const key of ['guardian','core','eternity']) assert.equal(art.drawBoss(ctx,key,50,50,110),true,key);
+    assert.equal(draws.length,20);
+    const surfaces = draws.map(([source]) => source), palette = source => new Set(source.colors.values()).size;
+    for (const [i, source] of surfaces.entries()) {
+        assert.ok(source.colors.size > source.width * source.height * .11);
+        assert.ok(source.colors.size < source.width * source.height * .87);
+        assert.ok(palette(source) >= (i < 5 || i >= 17 ? 8 : 5));
+    }
+    const silhouettes = surfaces.slice(5).map(s => Array.from(s.colors.keys()).sort((a,b)=>a-b).join(','));
+    assert.equal(new Set(silhouettes).size,15);
+});
+test('sprites reuse baked surfaces and the pilot stride changes frame', () =>{
+    const { art, draws, ctx, baked } = setup();
+    art.drawPilot(ctx,20,20,'ion',0,{moving:true});
+    art.drawPilot(ctx,300,200,'ion',0,{moving:true,flip:true});
+    art.drawPilot(ctx,20,20,'ion',.09,{moving:true});
+    assert.equal(baked(),2); assert.equal(draws[0][0],draws[1][0]);
+    assert.notEqual(draws[0][0],draws[2][0]);
+    art.drawBoss(ctx,'guardian',50,50,110,{flash:true});
+    art.drawBoss(ctx,'guardian',50,50,110,{flash:true});
+    assert.equal(baked(),4); assert.equal(draws[4][0],draws[6][0]);
+    assert.equal(art.drawMob(ctx,'unknown',0,0,10),false);
+});

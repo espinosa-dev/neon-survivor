@@ -1,6 +1,7 @@
 # Cómo crear enemigos a mano en NEON SURVIVOR
 
-Todo lo relativo al catálogo, aparición normal, movimiento y pixel art está en `public/game/enemies.js`. No necesitas dibujar un PNG ni instalar un editor.
+El catálogo y la IA están en `public/game/enemies.js`. Los sprites detallados están separados: `public/game/mob-art.js` para enemigos y minijefes, `public/game/boss-art.js` para jefes grandes. No hace falta importar PNG ni instalar un editor.
+
 
 ## 1. Añade el tipo y sus valores iniciales
 
@@ -21,7 +22,25 @@ Patrones reutilizables:
 - `sniper`: apunta con una línea visible antes del disparo.
 - `minibossBurst`, `minibossCharge` y `minibossSnipe`: versiones más exigentes para invocaciones.
 
-## 2. Dibuja la silueta pixel a pixel
+## 2. Dibuja la silueta píxel a píxel
+
+Para el arte detallado, añade una función con la misma clave a `window.NeonMobArt` en `public/game/mob-art.js`. El centro del lienzo es (0, 0), con 48 píxeles por lado. Para un jefe en `boss-art.js`, la rejilla es de 96. Empieza por una silueta clara; superpón sombras, placas y luces antes de añadir remaches o arañazos.
+
+```js
+cometa(p) {
+    p.poly([[-18,9],[-8,-10],[3,-17],[16,-6],[13,9],[0,17]], '#141126');
+    p.poly([[-16,8],[-7,-9],[3,-15],[14,-6],[11,8],[0,15]], '#423764');
+    p.poly([[-13,4],[-6,-8],[3,-13],[10,-7],[5,-3],[-5,1]], '#729bb9');
+    p.line(-10,4,0,10,'#b4d7e8');
+    p.ellipse(3,3,4,3,'#33425c');
+    p.rect(2,2,4,2,'#90ffe6');
+    p.dot(3,2,'#f1ffff');
+},
+```
+
+El renderizador cachea los dibujos y no suaviza el borde. Si solo quieres prototipar una silueta o probar sin el módulo nuevo, las matrices de abajo siguen sirviendo como alternativa.
+
+### Matrices sencillas (respaldo)
 
 En `sprites` mete una entrada con la misma clave. Escribe una cadena por fila; todas las filas deben tener la misma longitud. El `0` es transparente, el `1` es sombra, el `2` usa el color del tipo, el `3` es el brillo y el `4` marca huecos o contraste oscuro. Ejemplo:
 

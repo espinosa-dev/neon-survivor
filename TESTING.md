@@ -22,6 +22,17 @@ npm run test:browser
 - Chrome: viewport completo, mapa y coordenadas negativas, habilidades y recargas separadas en el mismo teclado y en dos clientes LAN; sala de dos plazas, reloj, reconexión y cierre.
 - Hangar: animación y movimiento reducido, paneles, color equipado, compras, moneda, ranking y sonido persistente. El progreso de cuenta se verifica con adaptador simulado.
 
+Para exportar la lámina del bestiario (20 sprites), ejecuta desde PowerShell:
+
+```powershell
+$env:NEON_ART_PREVIEW = Join-Path ([IO.Path]::GetTempPath()) 'NEON-SURVIVOR-Bestiario.png'
+npm run test:browser
+Remove-Item Env:NEON_ART_PREVIEW
+```
+
+Se prueba la silueta y la paleta de cada sprite, la animación del piloto y la reutilización de las imágenes ya rasterizadas.
+
+
 ## PostgreSQL de desarrollo
 
 La migración y el archivo `tests/supabase-check.sql` se probaron en PostgreSQL efímero con adaptadores mínimos de autenticación y Realtime. Para repetirlo en un proyecto Supabase de **desarrollo** ya migrado, ejecuta las consultas de ese archivo con permisos de migración. Usa usuarios sintéticos y termina en `ROLLBACK`. Las verificaciones cubren aislamiento, duplicados, economía, nuevas mejoras permanentes, misiones, rankings y dos miembros autorizados por sala. Esto no sustituye la comprobación de una conexión Realtime real.
