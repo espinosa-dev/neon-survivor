@@ -149,12 +149,18 @@ async function main() {
         const upgradesScroll = `(() => {
             const b=document.querySelector('#hangarBody'), list=b.querySelector('.upgrade-purchases'), pilot=b.querySelector('.pilot-summary');
             const before=pilot.getBoundingClientRect().y;
-            const candidate=list.lastElementChild, rowBefore=candidate.getBoundingClientRect().y;
+            const cards=[...list.querySelectorAll('.shop-item')].map(e=>e.getBoundingClientRect());
+            const paired=cards.length===6 && cards.every((r,i) => i%2 ? r.top===cards[i-1].top && r.left>cards[i-1].right : !i || r.top>cards[i-2].bottom);
+            const candidate=list.lastElementChild;
+            const extra=list.scrollHeight<=list.clientHeight?document.createElement('span'):null;
+            if(extra){extra.style.cssText='grid-column:1/-1;height:180px';list.append(extra);}
+            const rowBefore=candidate.getBoundingClientRect().y;
             list.scrollTop=70;
             const moved=list.scrollTop>0 && candidate.getBoundingClientRect().y<rowBefore;
             const pinned=pilot.getBoundingClientRect().y===before && b.scrollTop===0 && getComputedStyle(b).overflowY==='hidden';
             list.scrollTop=0;
-            return moved && pinned && getComputedStyle(list).overflowY==='auto' && list.tabIndex===0;
+            extra?.remove();
+            return paired && moved && pinned && getComputedStyle(list).overflowY==='auto' && list.tabIndex===0;
         })()`;
         const panelState = `(() => {
             const panel=document.querySelector('#hangarPanel');
@@ -164,7 +170,7 @@ async function main() {
         for (const [module, title] of [['shop','TIENDA DE NEONES'],['locker','TAQUILLA'],['upgrades','MEJORAS'],['missions','MISIONES'],['ranking','RANKINGS'],['account','CUENTA DE PILOTO'],['settings','AJUSTES']]) {
             await h.js(`document.querySelector('[data-panel="${module}"]').click()`);
             assert.deepEqual(await h.js(panelState), { open:true, inline:true, modal:false, title });
-            if (module === 'upgrades') assert.ok(await h.js(upgradesScroll), 'solo se desplaza el recuadro de mejoras en escritorio');
+            if (module === 'upgrades') assert.ok(await h.js(upgradesScroll), 'mejoras en dos columnas y con scroll propio en escritorio');
             assert.deepEqual(await h.js(consoleLayout), {...closedDesktop, idle:false});
             assert.equal(await h.js(`document.querySelector('[data-panel="${module}"]').getAttribute('aria-expanded')`), 'true');
         }
@@ -214,7 +220,7 @@ async function main() {
                     stats.querySelectorAll('dd').length===6 && c.getBoundingClientRect().bottom<=stats.getBoundingClientRect().top &&
                     b.textContent.includes('MEJORAS PERMANENTES') && !b.querySelector('.suit-options');
             })()`));
-            assert.ok(await h.js(upgradesScroll), 'solo se desplaza el recuadro de mejoras en móvil');
+            assert.ok(await h.js(upgradesScroll), 'mejoras en dos columnas y con scroll propio en móvil');
             if (process.env.NEON_UPGRADES_PREVIEW) await h.shot(process.env.NEON_UPGRADES_PREVIEW);
             await h.js("document.querySelector('[data-panel=upgrades]').click()");
             assert.ok(!(await h.js(panelState)).open);
