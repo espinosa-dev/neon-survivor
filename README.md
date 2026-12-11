@@ -1,5 +1,7 @@
 # NEON SURVIVOR
 
+<img src="public/favicon.svg" width="92" height="92" alt="Casco azul del piloto de NEON SURVIVOR">
+
 Arcade de supervivencia espacial en pixel art. Sobrevive a las oleadas, equipa tu piloto y cruza agujeros negros para conseguir recompensas y fusionar habilidades. Juega solo, con otra persona en el mismo teclado o en una sala privada de dos pilotos por LAN o Internet.
 
 ## Jugar

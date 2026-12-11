@@ -53,6 +53,25 @@ const checkFavicon = tab => tab.js(`(() => {
         icon.src=link.href;
     });
 })()`);
+const checkWordmark = tab => tab.js(`(() => {
+    const title=document.querySelector('#gameLogo img');
+    if (!title || title.alt!=='NEON SURVIVOR') return false;
+    return title.decode().then(() => {
+        if (title.naturalWidth/title.naturalHeight<2.65) return false;
+        if (location.protocol==='file:') return true;
+        const c=document.createElement('canvas'); c.width=328; c.height=118;
+        const r=c.getContext('2d',{willReadFrequently:true});r.drawImage(title,0,0,c.width,c.height);
+        const pixels=r.getImageData(0,0,c.width,c.height).data;
+        let pale=0,aqua=0,clear=0;
+        for(let i=0;i<pixels.length;i+=4){
+            const [red,green,blue,a]=pixels.subarray(i,i+4);
+            if(a<10)clear++;
+            if(a>200&&red>175&&green>195&&blue>195)pale++;
+            if(a>200&&red<100&&green>205&&blue>140)aqua++;
+        }
+        return title.naturalWidth/title.naturalHeight>2.65 && pale>1200 && aqua>2300 && clear>6500;
+    }).catch(()=>false);
+})()`);
 async function acquireFirst(tab, pick = tab, inspect) {
     // Only the disposable test copy of game.js exposes this deterministic XP fixture.
     await tab.js("window.__smokeLevel()");
@@ -95,6 +114,7 @@ async function main() {
         }
         await h.visit(pathToFileURL(path.join(__dirname, '..', 'index.html')).href);
         assert.ok(await checkFavicon(h), 'favicon decodificable al abrir el juego sin conexión');
+        assert.ok(await checkWordmark(h),'las dos líneas del banner conservan colores y fondo transparente en local');
         assert.ok(await h.js("document.querySelector('#coverCanvas').width>=200"));
 
         if (process.env.NEON_ART_PREVIEW) {
@@ -331,6 +351,7 @@ async function main() {
         assert.equal(icon.status, 200);
         assert.equal(icon.headers.get('content-type'), 'image/svg+xml');
         assert.ok(await checkFavicon(h), 'favicon decodificable por LAN');
+        assert.ok(await checkWordmark(h),'el título del banner también se sirve por LAN');
         await h.click('networkBtn'); await h.click('netCreate');
         const code = await until(async () => { const v = await text(h, 'roomToken'); return /^[A-Z0-9]{5}$/.test(v) && v }, 'creación de sala');
         const g = await tab(port); tabs.push(g); await g.visit(base); await g.click('networkBtn');

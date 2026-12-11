@@ -478,27 +478,6 @@
     output.textContent = '+' + num(reward) + ' NEONES'
   }
   window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, suit: { ...p.suit }, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
-  const glyph = {
-    N: ['10001', '11001', '11001', '10101', '10011', '10011', '10001'],
-    E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
-    O: ['01110', '11011', '10001', '10001', '10001', '11011', '01110'],
-    S: ['01111', '11000', '10000', '01110', '00001', '00011', '11110'],
-    U: ['10001', '10001', '10001', '10001', '10001', '11011', '01110'],
-    R: ['11110', '10011', '10001', '11110', '10100', '10010', '10001'],
-    V: ['10001', '10001', '10001', '10001', '11011', '01010', '00100'],
-    I: ['11111', '00100', '00100', '00100', '00100', '00100', '11111']
-  };
-  function wordPath(word, x0, y0, scale) {
-    let d = '';[...word].forEach((letter, j) => glyph[letter].forEach((row, y) => [...row].forEach((v, x) => { if (v === '1') d += 'M' + (x0 + (j * 6 + x) * scale) + ' ' + (y0 + y * scale) + 'h' + scale + 'v' + scale + 'h-' + scale + 'Z' }))); return d
-  }
-  function makeLogo() {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 58 29'); svg.setAttribute('aria-hidden', 'true');
-    for (const [word, x, y, s, c] of [['NEON', .9, .9, 2.4, '#405478'], ['SURVIVOR', .8, 19.5, 1.2, '#275e68'], ['NEON', 0, 0, 2.4, '#f1f8ff'], ['SURVIVOR', 0, 18.7, 1.2, '#76f7dc']]) {
-      const p = document.createElementNS(svg.namespaceURI, 'path'); p.setAttribute('d', wordPath(word, x, y, s)); p.setAttribute('fill', c); svg.append(p)
-    }
-    $('gameLogo').replaceChildren(svg)
-  }
-  makeLogo(); connectStatus();
+  connectStatus();
   if (cloud()?.ready) Promise.resolve(cloud().ready()).then(() => { connectStatus(); if (panel === 'account' && !busy) render(); return refresh() }).catch(() => { });
 })();
