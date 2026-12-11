@@ -51,10 +51,12 @@
 .upgrade-purchases > :is(h3,p) { grid-column:1 / -1; margin:0; }
 .upgrade-purchases > .shop-item {
     grid-template-columns:minmax(0,1fr); grid-template-rows:1fr auto;
-    align-items:start; gap:7px; margin:0; padding:8px;
+    align-items:start; gap:4px; margin:0; padding:6px;
 }
 .upgrade-purchases > .shop-item b { font-size:clamp(10px,1vw,12px); overflow-wrap:anywhere; }
-.upgrade-purchases > .shop-item .tile-btn { justify-self:end; min-height:30px; padding:5px 7px; }
+.upgrade-purchases > .shop-item p { font-size:clamp(10px,.85vw,11px); line-height:1.2; margin:3px 0 0; }
+.upgrade-card-meta { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+.upgrade-purchases > .shop-item .tile-btn { min-height:27px; padding:3px 5px; font-size:10px; white-space:nowrap; }
 .upgrade-purchases:focus-visible { outline:1px solid var(--cyan); outline-offset:-1px; }
 .pilot-summary { padding:10px; }
 .pilot-summary .suit-canvas, .locker-preview .suit-canvas {
@@ -69,8 +71,8 @@
 .pilot-stats div { display:flex; justify-content:space-between; align-items:baseline; gap:6px; border-bottom:1px solid #293d5c; padding:2px 0; }
 .pilot-stats dt { margin:0; color:var(--muted); font-size:10px; }
 .pilot-stats dd { margin:0; color:var(--ink); text-align:right; font-size:10px; font-variant-numeric:tabular-nums; }
-.upgrade-purchases .pilot-meter { display:flex; gap:4px; line-height:1; margin-top:5px; }
-.upgrade-purchases .pilot-meter i { width:11px; height:5px; background:#202f49; display:block; }
+.upgrade-purchases .pilot-meter { display:flex; gap:2px; line-height:1; margin:0; }
+.upgrade-purchases .pilot-meter i { width:clamp(5px,.65vw,9px); height:4px; background:#294060; display:block; }
 .upgrade-purchases .pilot-meter i.filled { background:var(--cyan); }
 @media(max-width:640px) {
     .station-pane[data-module="locker"] #hangarBody > .locker-layout { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr); gap:7px; }

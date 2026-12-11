@@ -16,12 +16,12 @@
     void: { name: 'Vacío', text: 'Entrega del contrato Singularidad.', price: null }
   };
   const STATS = {
-    hp: { name: 'Casco', text: '+8 de vida máxima por nivel.' },
-    dmg: { name: 'Bláster', text: '+7 % de daño inicial de proyectil por nivel.' },
-    speed: { name: 'Propulsores', text: '+3,5 % de velocidad de movimiento por nivel.' },
-    regen: { name: 'Reparación', text: '+0,3 de vida por segundo por nivel.' },
-    armor: { name: 'Blindaje', text: 'Reduce un 4 % del daño recibido por nivel.' },
-    ability: { name: 'Circuitos de habilidad', text: 'Reduce un 5 % del tiempo de recarga por nivel.' }
+    hp: { name: 'Casco', text: '+8 HP máximos' },
+    dmg: { name: 'Bláster', text: '+7 % de daño' },
+    speed: { name: 'Propulsores', text: '+3,5 % vel.' },
+    regen: { name: 'Reparación', text: '+0,3 HP/s' },
+    armor: { name: 'Blindaje', text: '−4 % de daño recibido' },
+    ability: { name: 'Circuitos', text: '−5 % de recarga' }
   };
   const EXTENDED_STATS = ['regen', 'armor', 'ability'];
   const MISSIONS = {
@@ -146,7 +146,7 @@
         localSave()
       }
       if (type === 'buy' || type === 'equip') suitPreview = null;
-      return { buy: 'Compra completada.', equip: 'Aspecto equipado.', claim: 'Recompensa recibida.' }[type]
+      return { equip: 'Aspecto equipado.', claim: 'Recompensa recibida.' }[type]
     })
   }
   function skinItem(id, skin, action) {
@@ -155,7 +155,6 @@
     return put(elem('article', 'shop-item'),
       put(elem('div'), put(elem('b'), chip, document.createTextNode(skin.name)), elem('p', '', skin.text)), action);
   }
-  function balance(p) { return put(elem('p', 'module-caption', 'Saldo disponible: ' + num(p.neons) + ' neones '), currencyIcon()) }
   function renderShop() {
     const p = profile();
     const skins = Object.entries(SKINS).map(([id, skin]) => {
@@ -164,7 +163,7 @@
         : pricedButton(skin.price, 'Misión', mutate('buy', id), skin.price === null || p.neons < skin.price);
       return skinItem(id, skin, action);
     });
-    return [balance(p), ...skins];
+    return skins;
   }
   let suitSlot = 'set', suitPreview = null;
   const Cosmetics = window.NeonSuits;
@@ -194,7 +193,7 @@
         localSave();
       }
       suitPreview = null;
-      return action === 'buy' ? 'Pieza desbloqueada.' : 'Pieza equipada.'
+      if (action === 'equip') return 'Pieza equipada.';
     });
   }
   function suitLegend(p) {
@@ -266,12 +265,12 @@
   }
   function renderLocker() {
     const p = profile();
-    return [balance(p), put(elem('div','locker-layout'), lockerPreview(p), lockerEditor(p))];
+    return [put(elem('div','locker-layout'), lockerPreview(p), lockerEditor(p))];
   }
   function renderUpgrades() {
     const p = profile();
     const stats = put(elem('section'), elem('h3', '', 'MEJORAS PERMANENTES'),
-      elem('p', 'module-caption', 'Se aplican desde el inicio de cada partida.'));
+      elem('p', 'module-caption', 'Bonificación por nivel.'));
     if (isCloud() && !account?.hasExtendedStats) {
       stats.append(elem('p', 'module-caption', account
         ? 'Reparación, blindaje y circuitos requieren la nueva versión del servidor.'
@@ -282,11 +281,13 @@
       meter.setAttribute('aria-hidden', 'true');
       for (let i = 0; i < 5; i++) meter.append(elem('i', i < lvl ? 'filled' : ''));
       const unavailable = isCloud() && (!account || EXTENDED_STATS.includes(id) && !account.hasExtendedStats);
+      const buy = pricedButton(lvl === 5 ? null : price, 'Máximo', mutate('buy', id), unavailable || lvl === 5 || p.neons < price);
+      buy.setAttribute('aria-label', lvl === 5 ? stat.name + ' al nivel máximo' : 'Mejorar ' + stat.name + ' por ' + num(price) + ' neones');
       put(stats, put(elem('article', 'shop-item'),
-        put(elem('div'), elem('b', '', stat.name + ' · ' + lvl + '/5'), elem('p', '', stat.text), meter),
-        pricedButton(lvl === 5 ? null : price, 'Máximo', mutate('buy', id), unavailable || lvl === 5 || p.neons < price)));
+        put(elem('div'), elem('b', '', stat.name + ' · ' + lvl + '/5'), elem('p', '', stat.text)),
+        put(elem('div', 'upgrade-card-meta'), meter, buy)));
     }
-    const notices = [balance(p)];
+    const notices = [];
     if (!isCloud() && !saveOK) notices.push(elem('p', 'module-caption', 'El navegador no permite guardar las mejoras al cerrar.'));
     stats.className = 'upgrade-purchases';
     stats.tabIndex = 0;

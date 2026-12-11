@@ -33,7 +33,7 @@ function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile
     const context = createContext({ window, document: doc, CustomEvent: class {},
         localStorage: { getItem: k => values.get(k), setItem: (k, v) => values.set(k, v) } });
     for(const f of ['game/suits.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
-    return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), wallet: id('wallet'), triggers, values };
+    return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), wallet: id('wallet'), status: id('hangarMessage'), triggers, values };
 }
 const itemStarts = (view, name) => view.body.find(e => e.tag === 'article' && e.text.trimStart().startsWith(name)).find(e => e.tag === 'button');
 
@@ -65,6 +65,8 @@ test('Taquilla equips owned colors; Mejoras shows the same pilot and persists ti
     await itemStarts(view, 'Reparación').click();
     assert.equal(view.api.loadout().regen, 1);
     assert.equal(view.wallet.textContent, '300');
+    assert.equal(view.status.hidden, true, 'una compra correcta no abre aviso');
+    assert.doesNotMatch(view.body.text, /Saldo disponible/i);
     await itemStarts(view, 'Reparación').click();
     assert.equal(view.wallet.textContent, '180');
     await itemStarts(view, 'Blindaje').click();
@@ -84,7 +86,7 @@ test('online purchases use the server receipt and preserve compatibility with an
     let calls = [], pilot = { neons: 100, hp: 1 };
     const cloud = { status: () => ({ configured: true, signedIn: true }), ready: async () => {},
         profile: async () => pilot, ranking: async () => ({ time: [], score: [] }),
-        buy: async id => { calls.push(id); return pilot = { ...pilot, neons: pilot.neons - 60, [id]: 1 }; } };
+        buy: async id => { calls.push(id); if (id === 'hp') throw Error('Compra rechazada'); return pilot = { ...pilot, neons: pilot.neons - 60, [id]: 1 }; } };
     const old = hangar({}, cloud);
     await new Promise(resolve => setImmediate(resolve));
     old.triggers.upgrades.click();
@@ -98,6 +100,12 @@ test('online purchases use the server receipt and preserve compatibility with an
     assert.deepEqual(calls, ['armor']);
     assert.equal(upgraded.api.loadout().armor, 1);
     assert.equal(upgraded.wallet.textContent, '40');
+    pilot.neons = 200;
+    const retry = hangar({}, cloud); await new Promise(resolve => setImmediate(resolve));
+    retry.triggers.upgrades.click(); await itemStarts(retry, 'Casco').click();
+    assert.equal(retry.status.hidden, false);
+    assert.equal(retry.status.textContent, 'Compra rechazada');
+    assert.equal(retry.wallet.textContent, '200');
 });
 
 test('Taquilla previews, buys and equips slots separately, then resets by equipping a set', async () => {

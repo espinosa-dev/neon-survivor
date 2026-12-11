@@ -151,6 +151,7 @@ async function main() {
             const before=pilot.getBoundingClientRect().y;
             const cards=[...list.querySelectorAll('.shop-item')].map(e=>e.getBoundingClientRect());
             const paired=cards.length===6 && cards.every((r,i) => i%2 ? r.top===cards[i-1].top && r.left>cards[i-1].right : !i || r.top>cards[i-2].bottom);
+            const compact=cards.every(r=>r.height<=86) && [...list.querySelectorAll('.upgrade-card-meta')].every(e=>e.scrollWidth<=e.clientWidth+1);
             const candidate=list.lastElementChild;
             const extra=list.scrollHeight<=list.clientHeight?document.createElement('span'):null;
             if(extra){extra.style.cssText='grid-column:1/-1;height:180px';list.append(extra);}
@@ -160,7 +161,8 @@ async function main() {
             const pinned=pilot.getBoundingClientRect().y===before && b.scrollTop===0 && getComputedStyle(b).overflowY==='hidden';
             list.scrollTop=0;
             extra?.remove();
-            return paired && moved && pinned && getComputedStyle(list).overflowY==='auto' && list.tabIndex===0;
+            if (!compact || !moved || !pinned || !paired) throw Error(JSON.stringify({paired,compact,moved,pinned, heights:cards.map(r=>r.height), widths:[...list.querySelectorAll('.upgrade-card-meta')].map(e=>[e.scrollWidth,e.clientWidth])}));
+            return getComputedStyle(list).overflowY==='auto' && list.tabIndex===0;
         })()`;
         const panelState = `(() => {
             const panel=document.querySelector('#hangarPanel');
@@ -170,6 +172,7 @@ async function main() {
         for (const [module, title] of [['shop','TIENDA DE NEONES'],['locker','TAQUILLA'],['upgrades','MEJORAS'],['missions','MISIONES'],['ranking','RANKINGS'],['account','CUENTA DE PILOTO'],['settings','AJUSTES']]) {
             await h.js(`document.querySelector('[data-panel="${module}"]').click()`);
             assert.deepEqual(await h.js(panelState), { open:true, inline:true, modal:false, title });
+            assert.ok(await h.js("!/Saldo disponible/i.test(document.querySelector('#hangarBody').textContent)"));
             if (module === 'upgrades') assert.ok(await h.js(upgradesScroll), 'mejoras en dos columnas y con scroll propio en escritorio');
             assert.deepEqual(await h.js(consoleLayout), {...closedDesktop, idle:false});
             assert.equal(await h.js(`document.querySelector('[data-panel="${module}"]').getAttribute('aria-expanded')`), 'true');
