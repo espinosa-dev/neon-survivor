@@ -1,6 +1,9 @@
 (() => {
     'use strict';
     const $ = i => document.getElementById(i), cv = $('gameCanvas'), cx = cv.getContext('2d'), SC = { menu: $('menu'), game: $('game'), end: $('endScreen') }, BK = 'neonSurvivorBest', Art = window.NeonArt, World = window.NeonWorld || Art, Skills = window.NeonSkills, Foes = window.NeonEnemies, TAU = Math.PI * 2, R = Math.random, hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    // Optional exhibition setting. Remove the HTML attribute to restore the normal timer.
+    const finalOverride = Number(document.body?.dataset?.eternityStartSeconds);
+    const finalStart = Number.isInteger(finalOverride) && finalOverride > 0 ? finalOverride : Foes.finalStart;
     const RIFT_TIME = 90, RIFT_RADIUS = 620, RIFT_EVERY = 185, RIFT_MIN_GAP = 120;
     const prefs = () => window.NeonHangar?.settings?.() || {};
     const upgrades = () => window.NeonHangar?.loadout?.() || {};
@@ -286,7 +289,7 @@
         for (const p of players) if (p.hp > 0) movePlayer(dt, p, p.id ? (mode === 'local' ? keys : remoteKeys) : keys, mode === 'local' ? (p.id ? moves.p2 : moves.p1) : mapControls(!!p.id));
         P = primary;
         if (lim) { const p = players[1]; const mx = (p.x + P.x) / 2, my = (p.y + P.y) / 2; const ox = cl((p.x - P.x) / 2, -vw * .39, vw * .39), oy = cl((p.y - P.y) / 2, -vh * .36, vh * .36); p.x = mx + ox; P.x = mx - ox; p.y = my + oy; P.y = my - oy; resolveBattle(p); resolveBattle(P) }
-        if (!riftMode && !finalStarted && mainTime >= Foes.finalStart) startFinal();
+        if (!riftMode && !finalStarted && mainTime >= finalStart) startFinal();
         if (!riftMode && !finalStarted) world?.tick(dt, seed, players, { claim: (p, o) => {
             const old = p.hp; p.hp = Math.min(p.max, p.hp + o.heal); primary.xp += o.xp; score += 60;
             FT.push({ x: o.x, y: o.y - 22, t: '+' + o.xp + ' XP / +' + Math.round(p.hp - old) + ' HP', l: 1.3, c: '#a4ffcf' });

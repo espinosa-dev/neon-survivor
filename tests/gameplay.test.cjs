@@ -10,7 +10,7 @@ window.__test={start,update,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,
  get:()=>({P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
  set:o=>{if('mainTime' in o)mainTime=o.mainTime;if('t' in o)T=o.t;if('portal' in o)portal=o.portal;if('waveT' in o)waveT=o.waveT;if('spawnT' in o)spawnT=o.spawnT;}
 };})();`);
-function setup() {
+function setup(finalStart) {
     const draws = new Proxy({}, { get: (target, k) => target[k] || (() => { }), set: (t, k, v) => (t[k] = v, true) });
     const map = new Map(), reports = [], listeners = {}; let starts = 0;
     function el(id) {
@@ -20,7 +20,7 @@ function setup() {
     }
     const sandbox = {
         window: { NeonCloud: { beginRun() { starts++ } }, NeonHangar: { settings: () => ({ sound: false, graphics: 'high', shake: false, controls: 'both' }), loadout: () => ({ skin: 'ion', hp: 2, dmg: 2, speed: 2, regen: 2, armor: 2, ability: 2 }), recordRun: r => reports.push(r) }, addEventListener: (k, fn) => listeners[k] = fn },
-        document: { getElementById: el, createElement: () => el(Symbol()), addEventListener: () => { } },
+        document: { body: { dataset: { eternityStartSeconds: finalStart } }, getElementById: el, createElement: () => el(Symbol()), addEventListener: () => { } },
         requestAnimationFrame() { }, ResizeObserver: class { observe() { } }, performance: { now: () => 2000 }, setTimeout() { }, clearTimeout() { }, setInterval() { return 1 }, clearInterval() { },
         localStorage: { getItem() { return '0' }, setItem() { } }, location: { protocol: 'http:', origin: 'http://localhost:3000' }, console
     };
@@ -183,4 +183,11 @@ test('portal labels are crisp DOM text and the direction marker stays on the vie
     assert.match(marker.textContent, /^Agujero Negro [→↘] - \d+ m$/);
     g.set({ portal: { x: cam.x + 400, y: cam.y + 220, at: 240 } }); g.paintPortalMarker();
     assert.equal(marker.classList.contains('is-direction'), false); assert.equal(marker.textContent, 'AGUJERO NEGRO');
+});
+
+test('HTML exhibition override starts La Eternidad at 00:30, not earlier', () => {
+    const {g} = setup('30'); g.start('solo',17);
+    g.set({mainTime:29.9,spawnT:Infinity}); g.update(.01); assert.equal(g.get().finalStarted,false);
+    g.set({mainTime:29.995}); g.update(.01); assert.equal(g.get().finalStarted,true);
+    assert.equal(g.get().boss.nm,'LA ETERNIDAD');
 });
