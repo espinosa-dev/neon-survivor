@@ -38,6 +38,14 @@
 .suit-chip[data-colour="ion"],.suit-chip[data-colour="circuit"] { background:#92aff7; }
 .suit-chip[data-colour="void"],.suit-chip[data-colour="stars"] { background:#db91ee; }
 .suit-chip[data-colour="flare"] { background:#ffff9f; }
+.suit-chip[data-colour="aurora"] { background:#6ed8b2; }
+.suit-chip[data-colour="eclipse"] { background:#7988b7; }
+.suit-chip[data-colour="chevron"] { background:linear-gradient(135deg,#bd7559 22%,#ffdbb0 22% 43%,#bd7559 43% 65%,#ffdbb0 65% 85%,#bd7559 85%); }
+.suit-chip[data-colour="nebula"] { background:radial-gradient(circle,#e5ceff 27%,#6752ad 30% 65%,#261548 67%); }
+.suit-chip[data-colour="hazard"] { background:repeating-linear-gradient(135deg,#fbd275 0 2px,#493b38 2px 4px); }
+.suit-chip[data-colour="scout"] { clip-path:polygon(0 0,50% 35%,100% 0,80% 75%,50% 100%,20% 75%); background:#69fcdc; }
+.suit-chip[data-colour="bulwark"] { clip-path:polygon(10% 12%,90% 12%,100% 42%,80% 100%,20% 100%,0 42%); background:#c5e0e7; }
+.suit-chip[data-colour="spectre"] { clip-path:polygon(50% 0,95% 43%,100% 98%,66% 77%,37% 100%,0 98%,4% 43%); background:#ccacf6; }
 
 .upgrades-layout {
     display:grid; grid-template-columns:minmax(0,200px) minmax(0,1fr); grid-template-rows:minmax(0,1fr);

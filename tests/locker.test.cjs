@@ -23,7 +23,7 @@ class Element {
 const key = 'neon-survivor.hangar.local.v1';
 function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile })]])) {
     const ids = new Map(), id = s => ids.get(s) || ids.set(s, new Element()).get(s);
-    const triggers = Object.fromEntries(['locker', 'upgrades', 'shop', 'ranking', 'settings'].map(name => {
+    const triggers = Object.fromEntries(['locker', 'upgrades', 'shop', 'missions', 'ranking', 'settings'].map(name => {
         const b = new Element('button'); b.dataset.panel = name; return [name, b];
     }));
     const doc = { createElement: k => new Element(k), createTextNode: t => Object.assign(new Element(), { textContent: t }),
@@ -123,14 +123,14 @@ test('Taquilla previews, buys and equips slots separately, then resets by equipp
     await buyHelmet.click();
     assert.equal(view.wallet.textContent,'325');
     await buttonNamed('Equipar',rowNamed('Brasa')).click();
-    buttonNamed('Patrón').click();
+    buttonNamed('Estampado').click();
     await buttonNamed('85',rowNamed('Doble destello')).click();
     await buttonNamed('Equipar',rowNamed('Doble destello')).click();
     const saved=hangar({},null,view.values);assert.equal(saved.wallet.textContent,'240');
-    assert.deepEqual(JSON.parse(JSON.stringify(saved.api.loadout().suit)),{helmet:'ember',body:'default',boots:'default',visor:'default',pattern:'flare'});
+    assert.deepEqual(JSON.parse(JSON.stringify(saved.api.loadout().suit)),{helmet:'ember',body:'default',boots:'default',visor:'default',pattern:'flare',shape:'standard'});
     buttonNamed('Conjuntos').click();
     await buttonNamed('Equipar',rowNamed('Vacío')).click();
-    assert.deepEqual(JSON.parse(JSON.stringify(view.api.loadout().suit)),{helmet:'void',body:'void',boots:'void',visor:'void',pattern:'stars'});
+    assert.deepEqual(JSON.parse(JSON.stringify(view.api.loadout().suit)),{helmet:'void',body:'void',boots:'void',visor:'void',pattern:'stars',shape:'standard'});
     assert.equal(view.wallet.textContent,'240');
 });
 
@@ -147,4 +147,37 @@ test('switching and closing modules keeps the console inline, updates aria-expan
     assert.equal(view.pane.hidden, true);
     assert.equal(view.triggers.locker['aria-expanded'], 'false');
     assert.equal(view.triggers.locker.focused, true);
+});
+
+test('Misiones solo muestra contratos diarios y semanales; no borra recompensas anteriores', () => {
+    const view = hangar({ neons: 130, runs: 40, kills: 600, time: 6000, rifts: 5, skins: ['default','void'], claimed:['singularity'] });
+    view.triggers.missions.click();
+    assert.match(view.body.text, /DIARIAS/);
+    assert.match(view.body.text, /SEMANALES/);
+    assert.doesNotMatch(view.body.text, /PERMANENTES|PRIMER CONTACTO|CAZARRECOMPENSAS/);
+    assert.equal(view.wallet.textContent,'130');
+});
+
+test('Estampado y forma se prueban juntos gratis; comprar no equipa, y recargar conserva el traje', async () => {
+    const view = hangar({ neons: 325 });
+    const b = (s, root=view.body) => root.find(e=>e.tag==='button' && e.textContent===s);
+    const row = s => view.body.find(e=>e.tag==='article' && e.text.trimStart().startsWith(s));
+    view.triggers.locker.click();
+    b('Forma').click(); b('Probar',row('Bastión')).click();
+    b('Estampado').click(); b('Probar',row('Zona de riesgo')).click();
+    assert.match(view.body.text,/Explorador · Bastión · Zona de riesgo/);
+    assert.equal(view.wallet.textContent,'325');
+    assert.equal(view.api.loadout().suit.shape,'standard');
+    assert.equal(view.api.loadout().suit.pattern,'none');
+    await b('125',row('Zona de riesgo')).click();
+    assert.equal(view.wallet.textContent,'200');
+    assert.equal(view.api.loadout().suit.pattern,'none');
+    await b('Equipar',row('Zona de riesgo')).click();
+    b('Forma').click(); await b('160',row('Bastión')).click(); await b('Equipar',row('Bastión')).click();
+    assert.equal(view.wallet.textContent,'40');
+    assert.equal(b('190',row('Espectro')).disabled,true);
+    assert.equal(b('Probar',row('Espectro')).disabled,false);
+    const saved=hangar({},null,view.values);
+    assert.equal(saved.api.loadout().suit.shape,'bulwark');
+    assert.equal(saved.api.loadout().suit.pattern,'hazard');
 });

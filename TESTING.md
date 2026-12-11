@@ -17,10 +17,10 @@ Si PowerShell bloquea `npm.ps1`, usa `npm.cmd` en los mismos comandos. Si el nav
 
 | Comando o archivo | Cobertura |
 | --- | --- |
-| [`world.test.cjs`](tests/world.test.cjs) | Cuatro biomas y transiciones, densidad determinista de rocas, salida segura, satélites de un solo uso, captura continua y daño de soles y agujeros de gusano. |
+| [`world.test.cjs`](tests/world.test.cjs) | Cuatro biomas y transiciones, densidad determinista de rocas, salida segura, satélites de un solo uso, captura continua, rareza, atracción y daño de soles y agujeros de gusano. |
 | [`gameplay.test.cjs`](tests/gameplay.test.cjs) | Indicador de portal fuera de cámara; victoria con recogida manual de XP, elecciones y fusión; derrota que restaura la run; ranuras, cuatro rangos, recarga, ofertas ponderadas y mejoras permanentes. |
 | [`enemies.test.cjs`](tests/enemies.test.cjs) · [`sprite-art.test.cjs`](tests/sprite-art.test.cjs) | Desbloqueo, patrones, fases y minijefes; sprites, animación, caché y piezas cosméticas. Las pruebas adelantan el reloj al minuto 20/45: no sustituyen una partida humana para evaluar dificultad. |
-| [`locker.test.cjs`](tests/locker.test.cjs) · [`missions.test.cjs`](tests/missions.test.cjs) | Consola integrada, vista previa sin equipar, compras y persistencia de invitado, compatibilidad con esquemas anteriores, rotación UTC y recompensas reclamables una vez. La UI de cuenta usa un adaptador simulado. |
+| [`locker.test.cjs`](tests/locker.test.cjs) · [`missions.test.cjs`](tests/missions.test.cjs) | Consola integrada, vista previa combinable sin comprar ni equipar, compras y persistencia de invitado, compatibilidad con esquemas anteriores, rotación UTC y recompensas reclamables una vez. La UI de cuenta usa un adaptador simulado. |
 | [`config.test.cjs`](tests/config.test.cjs) · [`username.test.cjs`](tests/username.test.cjs) | Configuración publicable, validación de nombre de usuario e ID público de soporte, sin exponer direcciones de destino. |
 | [`browser-smoke.cjs`](tests/browser-smoke.cjs) | Consola de tamaño estable, cinco pestañas en una fila, saldo luminoso, Taquilla y Mejoras con desplazamiento propio, paneles sin ventana emergente y ajustes. También comprueba HUD a pantalla completa, barras HP/XP, reloj pixelado, selección de habilidades y cooperativo en el mismo teclado y en dos pestañas por LAN. |
 
@@ -42,7 +42,7 @@ Aplica en orden todas las migraciones de [`supabase/migrations/`](supabase/migra
 
 1. [`supabase-check.sql`](tests/supabase-check.sql) comprueba aislamiento, resultados idempotentes, saldo, mejoras, ranking y membresía de sala.
 2. [`supabase-missions.sql`](tests/supabase-missions.sql) comprueba rotación, progreso, caducidad y reclamación de contratos.
-3. [`supabase-suits.sql`](tests/supabase-suits.sql) comprueba compras y equipamiento por piezas, conjuntos y estampados.
+3. [`supabase-suits.sql`](tests/supabase-suits.sql) comprueba compras y equipamiento por piezas, conjuntos, estampados y formas; cubre intentos sin saldo, compras duplicadas y compatibilidad con los contratos rotatorios.
 
 Las pruebas usan usuarios sintéticos en transacciones con `ROLLBACK`. La verificación en PostgreSQL efímero con adaptadores mínimos de autenticación y Realtime comprueba el SQL, no el transporte Realtime de un servicio alojado. No ejecutes estas pruebas sobre producción.
 
@@ -51,7 +51,7 @@ Las pruebas usan usuarios sintéticos en transacciones con `ROLLBACK`. La verifi
 1. Configura un despliegue de prueba y sigue la [guía de cuentas](docs/USUARIOS_Y_SOPORTE.md). Abre la misma URL en dos perfiles y crea usuarios distintos. Confirma alias, acceso, cierre de sesión y separación de saldos.
 2. Crea una sala por **Internet** e introduce el código de seis caracteres desde el segundo perfil. Prueba movimiento, desconexión y regreso; los cuatro huecos empiezan vacíos. Recoge XP y elige una habilidad. Comprueba que cada piloto tiene su propia recarga.
 3. Entra por un agujero negro y prueba una victoria y una derrota. Comprueba la recogida del núcleo, la elección de mejora, la fusión si hay habilidades compatibles y el regreso al punto de entrada.
-4. Termina una run elegible, comprueba los neones y las tablas, reclama un contrato y compra una mejora, pieza o estampado. Equipa el traje, vuelve a desplegar y confirma que se ve también en el segundo navegador. Recarga para comprobar persistencia.
+4. Termina una run elegible, comprueba los neones y las tablas, reclama un contrato y compra una mejora, pieza, estampado o forma. Comprueba que probarlos no gasta neones y que la compra no equipa por sí sola. Equipa el traje, vuelve a desplegar y confirma que se ve también en el segundo navegador. Recarga para comprobar persistencia.
 5. Con el consentimiento del destinatario, envía una solicitud sintética desde el formulario de soporte en desarrollo. Distingue la aceptación de Formspree de la recepción efectiva en el buzón. Nunca uses contraseñas ni datos reales.
 
 Si falla el alta, revisa el hook, la confirmación de email y las migraciones. Si falla la sala, comprueba que ambos perfiles usan el mismo despliegue, que están conectados, y que funcionan el canal privado y su autorización. No desactives la seguridad para probar.

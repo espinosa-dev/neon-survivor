@@ -15,9 +15,7 @@ select set_config('request.jwt.claims','{"sub":"b27eba3a-3b59-4264-8e51-a35ca755
 do $$
 declare start_profile jsonb;
   after_run jsonb;
-  after_claims jsonb;
   receipt jsonb;
-  room jsonb;
   ticket constant uuid := 'b27eba3a-3b59-4264-8e51-a35ca755be11';
 begin
   start_profile := public.neon_profile();
@@ -56,12 +54,24 @@ begin
   if public.neon_submit_run(ticket, 8, 2000, 4, 1, 'solo') <> after_run then
     raise exception 'Se pudo modificar o cobrar dos veces la partida';
   end if;
-  perform public.neon_claim('first_run');
-  after_claims := public.neon_claim('singularity');
-  if after_claims->>'neons' <> '207' or not ((after_claims->'skins') ? 'void')
-    or public.neon_claim('singularity') <> after_claims then
-    raise exception 'No se concedieron las recompensas exactas o se duplicaron';
-  end if;
+  begin
+    perform public.neon_claim('first_run');
+    raise exception 'Se concedió una misión retirada incluso después de cumplirla';
+  exception when invalid_parameter_value then null;
+  end;
+  if public.neon_profile() is distinct from after_run then raise exception 'La misión retirada alteró el perfil'; end if;
+end;
+$$;
+
+-- Model a player who collected legacy rewards before they were retired.
+reset role;
+update neon_private.pilots set neons = 207, skins = array_append(skins,'void'), claimed = array_append(claimed,'singularity')
+where user_id = 'b27eba3a-3b59-4264-8e51-a35ca755bf01';
+set local role authenticated;
+do $$
+declare receipt jsonb;
+  room jsonb;
+begin
   perform public.neon_buy('ember');
   receipt := public.neon_buy('hp');
   if receipt->>'neons' <> '27' or receipt->>'hp' <> '1' or not ((receipt->'skins') ? 'ember') then

@@ -5,7 +5,7 @@
 - El **nombre de usuario** tiene entre 3 y 24 caracteres. Empieza por una letra ASCII o un número; el resto admite letras ASCII, números y guiones bajos. No distingue mayúsculas de minúsculas. Se usa una contraseña de al menos ocho caracteres.
 - Supabase Auth utiliza internamente un identificador de correo sintético bajo un dominio reservado. No es un buzón real ni se muestra al jugador o en el ranking. No se envían correos de alta ni enlaces nativos para recuperar la cuenta.
 - La cuenta y el invitado guardan sus datos por separado. Sin conexión de cuenta puedes jugar en solitario, en el mismo teclado o en LAN. Para Internet necesitas iniciar sesión.
-- **Taquilla** permite probar y equipar conjuntos, piezas y estampados. **Mejoras** guarda los niveles de salida comprados con neones. Al usar cuenta, ambos dependen de las migraciones de Supabase del entorno.
+- **Taquilla** permite combinar colores, estampados y formas en una vista previa gratis. Las opciones adicionales se desbloquean con neones antes de equiparlas. Los conjuntos previamente obtenidos se conservan. **Mejoras** guarda los niveles de salida comprados con neones. Al usar cuenta, ambos dependen de las migraciones de Supabase del entorno.
 
 ## Configurar acceso por usuario
 

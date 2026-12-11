@@ -51,11 +51,24 @@
         ember: { shade:'#4a2336', deep:'#241629', inset:'#723349', mid:'#af5960', metal:'#dc927b', bright:'#ffddbb', glow:'#ffc56c', light:'#fff3cb', edge:'#b65a3c', warm:'#ffc871' },
         ion: { shade:'#303462', deep:'#151a3e', inset:'#414985', mid:'#6969a7', metal:'#aaa9e8', bright:'#e8e4ff', glow:'#9cddff', light:'#eaffff', edge:'#4d75bd', warm:'#ffb9cf' },
         void: { shade:'#503354', deep:'#261830', inset:'#653f70', mid:'#94679f', metal:'#c98fc2', bright:'#f4d1f4', glow:'#e6a1ff', light:'#fff1fa', edge:'#a759be', warm:'#ff99bb' },
+        aurora: { shade:'#163f45', deep:'#10232d', inset:'#22615f', mid:'#338d79', metal:'#6ed8b2', bright:'#c5ffe1', glow:'#57ffd3', light:'#effff0', edge:'#218879', warm:'#e2cc81' },
+        eclipse: { shade:'#242e4d', deep:'#121628', inset:'#344061', mid:'#50608c', metal:'#7988b7', bright:'#d9e3ff', glow:'#ff709b', light:'#fff1f4', edge:'#b64571', warm:'#f7a576' },
         ally: { shade:'#4a354e', deep:'#271b37', inset:'#72506e', mid:'#a47492', metal:'#e0a7c7', bright:'#ffe1e7', glow:'#ff8db8', light:'#fff3f5', edge:'#b1588b', warm:'#ffd291' }
     });
     function pilot(p,parts,phase) {
         let c=parts.body;
         const {poly,line,rect,ellipse,dot}=p, a=[0,2,0,-2][phase], ink='#080e1d';
+        const shape=parts.shape, pattern=parts.pattern;
+        if(shape==='spectre') {
+            poly([[-5,-14],[5,-14],[11,-6],[13,3],[15,11],[17,20],[9,17],[7,22],[2,18],[-3,21],[-8,17],[-16,21],[-14,10],[-12,0]],ink);
+            poly([[-9,-5],[-5,-9],[-6,9],[-8,16],[-14,19],[-11,7]],c.inset);
+            poly([[5,-10],[10,-5],[12,7],[15,17],[10,15],[7,18],[7,9]],c.mid);
+            line(-11,5,-14,18,c.edge); line(11,3,14,15,c.bright);
+        }
+        if(shape==='scout') for(const x of [-1,1]) {
+            const fin=[ [11,-7],[19,-13],[18,-4],[15,3],[11,7] ].map(([a,b])=>[a*x,b]);
+            poly(fin,ink); line(12*x,-5,18*x,-11,c.metal,2); line(13*x,3,16*x,-4,c.glow);
+        }
         // Jet pack, twin valves and the deep contrast at the shoulder joints.
         poly([[-15,-4],[-14,-9],[-8,-13],[8,-13],[14,-8],[15,5],[12,11],[-12,11],[-15,7]],ink);
         for(const x of [-14,10]){
@@ -68,6 +81,10 @@
             poly([[x-1,4],[x+5,4],[x+6,10+shift],[x+4,15+shift],[x+6,18+shift],[x+6,20+shift],[x-3,20+shift],[x-4,17+shift],[x-1,13+shift]],ink);
             poly([[x,7],[x+4,7],[x+4,12+shift],[x+2,15+shift],[x-1,15+shift],[x-2,12+shift]],c.shade);
             rect(x-1,11+shift,5,4,c.mid); rect(x,11+shift,3,1,c.metal);
+            if(shape==='bulwark') {
+                poly([[x-4,14+shift],[x+5,14+shift],[x+8,18+shift],[x+7,22+shift],[x-5,22+shift],[x-6,19+shift]],ink);
+                rect(x-4,17+shift,10,4,c.mid); rect(x-4,20+shift,10,1,c.edge);
+            }
             rect(x-2,16+shift,6,3,c.inset); rect(x-2,16+shift,4,1,c.metal); rect(x-2,19+shift,7,1,c.edge); dot(x+3,17+shift,c.glow);
         }
         c=parts.body;
@@ -84,18 +101,37 @@
         rect(-3,-1,6,4,c.deep); rect(-2,-1,4,2,c.edge); rect(-1,0,2,1,c.glow); dot(1,-1,c.light);
         dot(-6,1,c.warm); dot(5,1,c.warm); dot(-2,7,c.deep); dot(2,7,c.deep);
         // Small repeated markings read clearly at both gameplay and preview scale.
-        const badge=c.light, trim=c.edge, pattern=parts.pattern;
+        const badge=c.light, trim=c.edge;
+        if(shape==='bulwark') for(const x of [-1,1]) {
+            poly([[8,-8],[13,-10],[18,-6],[18,1],[15,5],[11,4],[8,0]].map(([a,b])=>[a*x,b]),ink);
+            poly([[10,-7],[13,-8],[16,-6],[16,0],[14,2],[11,1]].map(([a,b])=>[a*x,b]),c.mid);
+            line(11*x,-6,14*x,-7,c.bright,2); dot(15*x,-1,c.glow);
+        }
+        if(pattern==='chevron') for(const y of [2,4]) {line(-6,y,-1,y+2,trim);line(1,y+2,6,y,badge);}
+        if(pattern==='nebula') for(const [x,y] of [[-11,1],[-8,4],[-5,1],[-4,3],[4,2],[6,4],[10,1],[12,6]]) dot(x,y,x%2?c.glow:c.warm);
+        if(pattern==='hazard') for(const x of [-11,-8,6,9]) {line(x,2,x+2,4,'#febf58');line(x,3,x+1,4,ink);}
+        if(pattern==='hazard') for(const [x,y] of [[-10,a],[1,-a]]) {line(x,18+y,x+2,16+y,'#febf58');dot(x+4,17+y,'#febf58');}
         if(pattern==='stripe'){line(-7,-5,-5,2,trim,2);line(7,-5,5,2,trim,2);dot(-6,-3,badge);dot(5,-3,badge);}
         if(pattern==='circuit'){line(-7,-5,-5,-3,trim);line(-5,-3,-5,0,trim);line(7,-5,5,-3,trim);line(5,-3,5,0,trim);dot(-5,0,badge);dot(5,0,badge);}
         if(pattern==='stars'){for(const [x,y] of [[-6,-4],[-5,2],[5,-4],[6,0],[7,2]]){dot(x,y,badge);dot(x+1,y+1,trim);}}
         if(pattern==='flare'){line(-8,-2,-6,0,badge);line(-6,0,-8,2,badge);line(8,-2,6,0,badge);line(6,0,8,2,badge);}
         c=parts.helmet;
+        if(shape==='scout') {
+            poly([[-10,-14],[-16,-19],[-18,-23],[-12,-22],[-7,-18],[7,-18],[12,-22],[18,-23],[16,-19],[10,-14]],ink);
+            for(const x of [-1,1]) {line(16*x,-22,9*x,-17,c.metal,2);dot(15*x,-21,c.glow);}
+        }
+        if(shape==='spectre') {
+            poly([[-15,-8],[-15,-15],[-9,-21],[-3,-24],[3,-24],[9,-21],[15,-15],[15,-8],[10,-4],[-10,-4]],ink);
+            poly([[-14,-9],[-14,-15],[-9,-20],[-2,-23],[4,-23],[11,-18],[13,-12],[10,-5],[9,-12],[4,-19],[-4,-20],[-10,-14],[-10,-6]],c.inset);
+            line(-13,-15,-6,-21,c.bright);line(8,-20,13,-15,c.mid);
+        }
         // Faceted helmet: largest highlights are turned toward the upper left.
         poly([[-12,-14],[-9,-19],[-6,-22],[5,-22],[10,-19],[12,-15],[12,-9],[9,-5],[4,-3],[-5,-3],[-10,-6],[-12,-9]],ink);
         poly([[-10,-14],[-7,-19],[-4,-21],[4,-21],[9,-18],[11,-14],[10,-9],[7,-6],[4,-5],[-4,-5],[-9,-7],[-11,-11]],c.shade);
         poly([[-10,-14],[-7,-19],[-4,-21],[4,-21],[9,-18],[10,-14],[6,-11],[-8,-11]],c.metal);
         poly([[-8,-17],[-4,-20],[4,-20],[7,-18],[5,-17],[-3,-17],[-6,-14],[-9,-14]],c.bright);
         poly([[6,-18],[9,-16],[11,-14],[10,-11],[8,-10],[5,-12]],c.mid);
+        if(pattern==='nebula') for(const [x,y] of [[-6,-18],[-3,-19],[0,-17],[3,-20],[5,-16]]) dot(x,y,c.warm);
         c=parts.visor;
         poly([[-10,-13],[-7,-15],[5,-15],[10,-13],[10,-10],[8,-8],[-6,-8],[-10,-10]],c.deep);
         poly([[-9,-12],[-7,-14],[6,-14],[9,-12],[8,-10],[-6,-10],[-9,-11]],c.edge);
@@ -137,13 +173,13 @@
     }
     function drawPilot(ctx, x, y, look='default', time=0, opts={}) {
         const catalog=window.NeonSuits;
-        const mix=look==='ally'?{helmet:'ally',body:'ally',boots:'ally',visor:'ally',pattern:'none'}
+        const mix=look==='ally'?{helmet:'ally',body:'ally',boots:'ally',visor:'ally',pattern:'none',shape:'standard'}
             :catalog?.normalize(look,typeof look==='string'?look:'default')
-                ||{helmet:'default',body:'default',boots:'default',visor:'default',pattern:'none'};
-        const {helmet,body,boots,visor,pattern}=mix;
+                ||{helmet:'default',body:'default',boots:'default',visor:'default',pattern:'none',shape:'standard'};
+        const {helmet,body,boots,visor,pattern,shape}=mix;
         const phase=opts.moving?Math.floor(Math.max(0,time)*13)%4:0;
-        const key=[helmet,body,boots,visor,pattern,phase].join(':');
-        const parts={helmet:suits[helmet],body:suits[body],boots:suits[boots],visor:suits[visor],pattern};
+        const key=[helmet,body,boots,visor,pattern,shape,phase].join(':');
+        const parts={helmet:suits[helmet],body:suits[body],boots:suits[boots],visor:suits[visor],pattern,shape};
         return blit(ctx,bake('pilot:'+key,48,p=>pilot(p,parts,phase)),x,y,opts.size||45,opts);
     }
     function drawMob(ctx,key,x,y,size,opts={}) {

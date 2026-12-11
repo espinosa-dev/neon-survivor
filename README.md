@@ -14,10 +14,10 @@ El mapa animado de fondo muestra al piloto con su traje equipado. A la derecha e
 
 | Módulo | Qué encontrarás |
 | --- | --- |
-| Tienda | Conjuntos y acceso a la taquilla para equiparlos. El saldo global de neones se ve arriba junto a la cuenta. |
-| Taquilla | Prueba el traje en la vista previa sin comprar ni equipar. Elige un conjunto completo o combina casco, peto, botas, visor y patrón. El piloto y los selectores quedan visibles mientras desplazas el catálogo. |
+| Tienda | Conjuntos y acceso a la taquilla para probártelos. El saldo global de neones se ve arriba junto a la cuenta. |
+| Taquilla | Prueba el traje en la vista previa sin comprar ni equipar. Mezcla colores de casco, peto, botas y visor con un estampado y una forma del traje. Los cambios se acumulan en la vista previa; desbloquea con neones y equipa por separado. El traje original viene incluido. El piloto y los selectores quedan visibles mientras desplazas el catálogo. |
 | Mejoras | Consulta el piloto equipado y sus estadísticas de salida. Compra niveles permanentes de vida, daño, velocidad, regeneración, armadura y recarga. Solo se desplaza la lista de mejoras. |
-| Misiones | Contratos diarios, semanales y objetivos permanentes. Reclama los neones desde el hangar. |
+| Misiones | Solo contratos diarios y semanales. Reclama los neones desde el hangar. Los premios de antiguas misiones permanecen en el perfil. |
 | Ranking | Clasificaciones separadas por tiempo y por puntuación, sin adelantos en la portada. |
 | Ajustes | Controles, sonido, calidad gráfica, vibración de cámara y pantalla completa. |
 
@@ -35,7 +35,7 @@ El disparo es automático. En cooperativo se comparten experiencia, oleadas y el
 
 ### Progresión y objetivos de una run
 
-- **Supervivencia.** El mapa sin bordes se divide en cuatro biomas cuyo color se funde al cruzar los ejes. Los meteoritos y planetas bloquean el paso; los soles y las espirales azules de gusano hacen más daño cerca del núcleo. Los agujeros de gusano no teletransportan. Hay un 50 % de probabilidad de encontrar un satélite por cuadrante, como máximo uno. Quédate dentro de su círculo 2,8 s seguidos para conseguir XP y hasta 28 HP de curación. Si te alejas, el progreso se reinicia; una vez reclamado desaparece para esa run.
+- **Supervivencia.** El mapa sin bordes se divide en cuatro biomas cuyo color se funde al cruzar los ejes. Los meteoritos y planetas bloquean el paso; los escasos soles y agujeros de gusano atraen al piloto si entra en su halo y hacen más daño cerca del núcleo. Los agujeros de gusano no teletransportan. Hay un 50 % de probabilidad de encontrar un satélite por cuadrante, como máximo uno. Quédate dentro de su círculo 2,8 s seguidos para conseguir XP y hasta 28 HP de curación. Si te alejas, el progreso se reinicia; una vez reclamado desaparece para esa run.
 - **Habilidades.** Empiezas con cuatro ranuras vacías. La primera subida de nivel permite elegir una de tres habilidades del catálogo. Las equipadas no se sustituyen. En siguientes subidas puedes obtener otra habilidad si queda hueco, subir de rango o elegir una mejora del piloto. Cada habilidad puede alcanzar el rango 4; el gris de la ranura muestra la recarga y el borde azul indica que todos sus efectos están al máximo. Una recarga nunca baja de 2 s. Los orbes orbitan al piloto también en movimiento.
 - **Rupturas.** El reloj solo cuenta tiempo activo en el mapa principal, no pausas, elecciones ni arenas. Puede aparecer un portal por el temporizador de 3:05 o antes si alcanzas el nivel requerido, respetando al menos dos minutos entre apariciones. Si queda fuera de cámara, verás una flecha con su distancia. En la arena tienes 90 s para derrotar al jefe: recoge su núcleo de XP, elige tus mejoras y vuelve al punto de entrada. Una fusión irreversible combina hasta tres efectos en una ranura, conserva sus rangos y deja libre otra. Si no vences a tiempo o cae todo el equipo, vuelves al mapa sin el botín y la run continúa.
 - **La Eternidad.** Aparece a los **20:00** del mapa principal, cambia de fase e invoca minijefes. No puede morir antes de los **45:00**. Cuando el núcleo se expone, derrótala para ganar la run.
@@ -54,12 +54,14 @@ El disparo es automático. En cooperativo se comparten experiencia, oleadas y el
 
 Prepara y prueba el flujo primero en proyectos de **desarrollo**:
 
-1. Usa un proyecto de Supabase dedicado a NEON SURVIVOR. Aplica en orden las cinco [migraciones](supabase/migrations/):
+1. Usa un proyecto de Supabase dedicado a NEON SURVIVOR. Aplica en orden las [migraciones](supabase/migrations/):
    1. [`202612100001_neon_survivor.sql`](supabase/migrations/202612100001_neon_survivor.sql): perfiles, resultados, ranking y salas privadas.
    2. [`202612100002_username_only.sql`](supabase/migrations/202612100002_username_only.sql): hook de alta e inmutabilidad del identificador. Sigue la [guía de cuentas](docs/USUARIOS_Y_SOPORTE.md) **antes** de desactivar la confirmación de correo.
    3. [`202612110001_pilot_upgrades.sql`](supabase/migrations/202612110001_pilot_upgrades.sql): mejoras permanentes ampliadas.
    4. [`202612110002_recurring_missions.sql`](supabase/migrations/202612110002_recurring_missions.sql): misiones diarias y semanales.
    5. [`202612110003_pilot_suits.sql`](supabase/migrations/202612110003_pilot_suits.sql): compras y equipamiento por piezas.
+   6. [202612110004_retire_permanent_missions.sql](supabase/migrations/202612110004_retire_permanent_missions.sql): retira los objetivos permanentes sin quitar premios previos.
+   7. [202612110005_suit_workshop.sql](supabase/migrations/202612110005_suit_workshop.sql): añade formas, estampados, colores y el conjunto Vacío a la tienda.
 2. En **Realtime Settings**, deshabilita **Allow public access** solo en el proyecto dedicado. Las salas online usan canales privados autorizados para sus dos integrantes.
 3. Importa el repositorio en Vercel o usa un despliegue de prueba. [`vercel.json`](vercel.json) usa `npm ci`, `npm run build` y publica `dist/`. Configura `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en el entorno correspondiente. Usa solo una clave publicable, nunca `service_role` ni una clave secreta.
 4. Abre el **mismo despliegue** en dos perfiles, inicia sesión con usuarios diferentes y elige **Cooperativo en red → Internet**. Comparte con el segundo piloto el enlace y el código de seis caracteres.

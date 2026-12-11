@@ -59,3 +59,13 @@ test('cosmetic parts and pattern independently alter final pilot pixels', () => 
     assert.equal(new Set(draws.slice(0,6).map(([s])=>signature(s))).size,6);
     assert.equal(draws[1][0],draws[6][0]);
 });
+
+test('premium shapes change the outline and each new pattern changes the painted suit', () => {
+    const { art, draws, ctx } = setup();
+    for(const shape of ['standard','bulwark','spectre','scout']) art.drawPilot(ctx,20,20,{shape});
+    const mask = s => [...s.colors.keys()].sort((a,b)=>a-b).join(',');
+    assert.equal(new Set(draws.map(([s])=>mask(s))).size,4);
+    for (const pattern of ['chevron','nebula','hazard']) art.drawPilot(ctx,20,20,{pattern});
+    const pixels = s => JSON.stringify([...s.colors.entries()].sort((a,b)=>a[0]-b[0]));
+    assert.equal(new Set([draws[0],...draws.slice(4)].map(([s])=>pixels(s))).size,4);
+});

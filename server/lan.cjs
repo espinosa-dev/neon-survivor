@@ -7,6 +7,7 @@ const { randomInt, randomBytes } = require('node:crypto');
 const path = require('node:path');
 const { existsSync } = require('node:fs');
 const { config, supportFormId } = require('./config.cjs');
+const cosmetics = require('../public/game/suits.js');
 const root = path.resolve(__dirname, '..');
 const envFile = path.join(root, '.env.local');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -93,13 +94,8 @@ const server = http.createServer(async (req, res) => {
                 const keys = Array.isArray(data.keys) ? data.keys.filter(k => typeof k === 'string' && /^(Key[WASD]|Arrow(Left|Right|Up|Down))$/.test(k)).slice(0, 8) : [];
                 const l = data.loadout;
                 const validLevel = n => Number.isInteger(n) && n >= 0 && n <= 5 ? n : 0;
-                const colours = ['default', 'ember', 'ion', 'void'], patterns = ['none', 'stripe', 'circuit', 'stars', 'flare'];
-                const suit = l?.suit && typeof l.suit === 'object' ? Object.fromEntries(
-                    ['helmet','body','boots','visor','pattern']
-                        .filter(slot => (slot === 'pattern' ? patterns : colours).includes(l.suit[slot]))
-                        .map(slot => [slot,l.suit[slot]])
-                ) : undefined;
-                const loadout = l && typeof l === 'object' ? { skin: colours.includes(l.skin) ? l.skin : 'default', suit, hp: validLevel(l.hp), dmg: validLevel(l.dmg), speed: validLevel(l.speed), regen: validLevel(l.regen), armor: validLevel(l.armor), ability: validLevel(l.ability) } : undefined;
+                const suit = l?.suit && typeof l.suit === 'object' ? cosmetics.normalize(l.suit, l.skin) : undefined;
+                const loadout = l && typeof l === 'object' ? { skin: Object.hasOwn(cosmetics.colours, l.skin) ? l.skin : 'default', suit, hp: validLevel(l.hp), dmg: validLevel(l.dmg), speed: validLevel(l.speed), regen: validLevel(l.regen), armor: validLevel(l.armor), ability: validLevel(l.ability) } : undefined;
                 event(room.host, 'packet', { type: 'input', keys, s0: data.s0, s1: data.s1, s2: data.s2, s3: data.s3, pick: data.pick, choice: data.choice, level: data.level, loadout })
             }
             noContent(res)

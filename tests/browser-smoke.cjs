@@ -184,6 +184,7 @@ async function main() {
             await h.js(`document.querySelector('[data-panel="${module}"]').click()`);
             assert.deepEqual(await h.js(panelState), { open:true, inline:true, modal:false, title });
             assert.ok(await h.js("!/Saldo disponible/i.test(document.querySelector('#hangarBody').textContent)"));
+            if (module === 'missions') assert.ok(await h.js("/DIARIAS.*SEMANALES/s.test(document.querySelector('#hangarBody').textContent) && !document.querySelector('#hangarBody').textContent.includes('PERMANENTES')"));
             if (module === 'upgrades') assert.ok(await h.js(upgradesScroll), 'mejoras en dos columnas y con scroll propio en escritorio');
             assert.deepEqual(await h.js(consoleLayout), {...closedDesktop, idle:false});
             assert.equal(await h.js(`document.querySelector('[data-panel="${module}"]').getAttribute('aria-expanded')`), 'true');
@@ -226,6 +227,20 @@ async function main() {
                 return read()!==before && JSON.stringify(NeonHangar.loadout().suit)===beforeState &&
                     document.querySelector('.locker-preview').textContent.includes('SIN EQUIPAR');
             })()`));
+            assert.ok(await h.js(`(() => {
+                const b=document.querySelector('#hangarBody'), wallet=document.querySelector('#wallet');
+                const tab=label=>[...b.querySelectorAll('.suit-tabs button')].find(x=>x.textContent===label).click();
+                const testItem=label=>[...b.querySelectorAll('.suit-options article')].find(x=>x.textContent.startsWith(label));
+                const proof=()=>b.querySelector('.locker-preview canvas').toDataURL();
+                tab('Forma'); const first=proof(), bastion=testItem('Bastión');
+                if(!bastion.querySelector('.neon-price').disabled) return false;
+                bastion.querySelector('button').click(); const second=proof();
+                tab('Estampado'); if(proof()!==second) return false;
+                testItem('Zona de riesgo').querySelector('button').click();
+                return first!==second && second!==proof() && wallet.textContent==='12' &&
+                    NeonHangar.loadout().suit.shape==='standard' && NeonHangar.loadout().suit.pattern==='none' &&
+                    b.querySelector('figcaption').textContent.includes('Bastión · Zona de riesgo');
+            })()`), 'forma y estampado combinables, incluso sin saldo para comprarlos');
             await h.js("document.querySelector('[data-panel=upgrades]').click()");
             assert.deepEqual(await h.js(consoleLayout), {...closedMobile, idle:false});
             assert.ok(await h.js(`(() => {
