@@ -22,3 +22,36 @@
 .neon-portal-marker.is-direction{padding:.05rem .3rem;font-size:24px;color:#e3b1ff;background:#160e2b}
 .neon-portal-marker[hidden]{display:none}
 @media(max-width:650px){.game-screen .clock-tower small{max-width:156px;white-space:normal}.game-screen .district-readout{font-size:8px}.game-screen .bars{width:26vw}.game-screen .run-strip small{display:none}.game-screen .district-readout small{display:none}.neon-skill-deck{bottom:42px}}
+
+/* Revision: position the vitals in their own pixel bars, with an unboxed pixel clock. */
+.game-screen .bars{width:clamp(115px,25vw,320px);gap:6px;border:0;background:none;padding:0;letter-spacing:.04em}
+.game-screen .bar{position:relative;height:clamp(18px,2.7vh,25px);border:2px solid #7188a5;background:#0d1628;box-shadow:2px 3px #030611}
+.game-screen .bar i{background:linear-gradient(to bottom,#88ffe2 0 15%,#208779 15% 82%,#155751 82% 100%)}
+.game-screen .bar.xp{border-color:#6f6896}
+.game-screen .bar.xp i{background:linear-gradient(to bottom,#e0a9ff 0 15%,#654a9e 15% 82%,#3e2e69 82% 100%)}
+.game-screen .bar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 6px;font:800 clamp(9px,1.3vw,13px)/1 ui-monospace,monospace;color:#f6fbff;text-shadow:1px 1px #050713,0 1px #050713;font-variant-numeric:tabular-nums}
+.game-screen .clock-tower{border:0;background:none;box-shadow:none;padding:0;color:#eafaff;min-width:0;text-shadow:2px 2px #030511}
+#clockPixels{display:block;width:auto;height:clamp(24px,5vh,42px);margin:0 auto 5px;max-width:38vw;fill:currentColor;shape-rendering:crispEdges;filter:drop-shadow(3px 4px #07111b)}
+.clock-tower .clock-meta{font-weight:800;font-size:clamp(9px,1.25vw,15px);color:#eafaff;white-space:nowrap;letter-spacing:.05em}
+.clock-meta i{font-style:normal;color:#85eede;padding:0 .2em}
+.game-screen .clock-tower #portalHint{font-size:clamp(8px,1.05vw,12px);max-width:64vw;line-height:1.15;padding-top:5px}
+.game-screen .level-banner{font-size:clamp(12px,1.8vw,22px);max-width:85vw;padding:6px 12px;border:1px solid #405876;text-shadow:2px 2px #11192f}
+.neon-portal-marker.is-direction{padding:.32rem .46rem;font-size:clamp(10px,1.3vw,14px);border:2px solid #ba83fa;box-shadow:2px 2px #10071e}
+.neon-skill.is-max{border-color:#7fcaff;box-shadow:3px 4px #020510,inset 0 0 0 2px #296bb1,0 0 9px #4598e774}
+#lvlMenu{place-content:center stretch;overflow:auto;align-items:safe center;padding:clamp(8px,2vw,20px)}
+.choice-console{width:min(100%,560px);max-height:100%;margin:auto;box-sizing:border-box;padding:clamp(10px,2.5vw,25px);background:#10182b;border:2px solid #76dfdf;box-shadow:5px 5px #020511,inset 0 0 0 3px #24364e;text-align:left}
+.choice-console header{margin:0 0 12px}
+.choice-console header span{font-size:clamp(8px,2.5vw,11px);font-weight:800;letter-spacing:.14em;color:#abc6d9}
+.choice-console h3{margin-top:5px;font-size:clamp(20px,5vw,35px)}
+.choice-rows{display:grid;gap:7px}
+#lvlMenu button.choice-row{display:grid;grid-template-columns:clamp(32px,9vw,54px) minmax(0,1fr) auto;align-items:center;text-align:left;width:100%;min-width:0;max-width:none;gap:clamp(6px,2vw,14px);padding:clamp(5px,1.6vw,11px);border:1px solid #52668d;box-shadow:2px 2px #050713;border-radius:0}
+#lvlMenu button.choice-row:is(:hover,:focus-visible){border-color:#8bfff6;background:#233b53}
+.choice-row .choice-icon{display:grid;place-items:center;aspect-ratio:1;font-size:clamp(16px,5vw,26px);background:#10182c;color:#8effe7;border:2px solid #435b7d}
+.choice-copy{display:grid;gap:3px;min-width:0}
+#lvlMenu .choice-copy b{font-size:clamp(13px,3vw,19px);color:#f5fbff;letter-spacing:.02em}
+#lvlMenu .choice-copy small{font-size:clamp(10px,2.65vw,13px);line-height:1.25;color:#cad7ec}
+.choice-pair{justify-self:start;padding:2px 5px;background:#1f4946;border:1px solid #548982;color:#b8ffdd;font:800 clamp(8px,2.5vw,11px)/1.2 ui-monospace,monospace}
+.choice-row kbd{font:bold clamp(9px,2.6vw,12px)/1 ui-monospace,monospace;padding:4px 5px;border:1px solid #627997;color:#d9ebff}
+.game-screen .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:450px){.game-screen .bars{left:8px;width:28vw}.game-screen .district-readout{font-size:7px;max-width:22vw}.clock-meta i{padding:0}}
+@media(max-height:460px){#lvlMenu{place-content:start stretch}.choice-console{margin:auto}}

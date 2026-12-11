@@ -1,6 +1,6 @@
 (() => {
     'use strict';
-    const $ = i => document.getElementById(i), cv = $('gameCanvas'), cx = cv.getContext('2d'), mc = $('mini').getContext('2d'), SC = { menu: $('menu'), game: $('game'), end: $('endScreen') }, BK = 'neonSurvivorBest', Art = window.NeonArt, World = window.NeonWorld || Art, Skills = window.NeonSkills, Foes = window.NeonEnemies, TAU = Math.PI * 2, R = Math.random, hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    const $ = i => document.getElementById(i), cv = $('gameCanvas'), cx = cv.getContext('2d'), SC = { menu: $('menu'), game: $('game'), end: $('endScreen') }, BK = 'neonSurvivorBest', Art = window.NeonArt, World = window.NeonWorld || Art, Skills = window.NeonSkills, Foes = window.NeonEnemies, TAU = Math.PI * 2, R = Math.random, hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
     const RIFT_TIME = 90, RIFT_RADIUS = 620, RIFT_EVERY = 185, RIFT_MIN_GAP = 120;
     const prefs = () => window.NeonHangar?.settings?.() || {};
     const upgrades = () => window.NeonHangar?.loadout?.() || {};
@@ -56,18 +56,25 @@
         { n: 'FUSIÓN: ORBE NOVA', d: 'Fusiona órbita y pulso: los orbes lanzan ondas al golpear', f: () => { P.orbs = Math.max(1, P.orbs); P.fusion = true } },
         { n: 'NÚCLEO DEL VACÍO', d: '+35% daño, +20 vida máxima y regeneración', f: () => { P.dmg *= 1.35; P.max += 20; P.hp = Math.min(P.max, P.hp + 20); P.regen += .75 } }
     ];
-    const equipRewards = Skills.alternatives.flatMap((ids, index) => ids.map(id => ({
-        n: Skills.catalog[id].name.toUpperCase(), d: 'Ranura ' + (index + 1) + ' · ' + Skills.catalog[id].desc,
-        allowed: p => p.slots[index]?.ids.length === 1 && p.slots[index].ids[0] !== id,
-        f: () => Skills.equip(P.slots, index, id)
-    })));
+    const skillRewards = Object.fromEntries(Object.entries(Skills.catalog).map(([id, sk]) => [id, {
+        new: { n: sk.name, icon: sk.icon, skill: id, d: 'Nueva habilidad · ' + sk.desc, f: () => Skills.acquire(P.slots, id) },
+        rank: { n: sk.name, icon: sk.icon, skill: id, describe: p => {
+            const slot = p.slots.find(s => s?.ids.includes(id)), next = Skills.rank(slot,id) + 1;
+            const before = Skills.cooldown(slot.ids, slot.ranks, p.cooldownMod), after = Skills.cooldown(slot.ids, { ...slot.ranks, [id]: next }, p.cooldownMod);
+            const power = 'Potencia +' + Math.round(100 * (Skills.power(next) / Skills.power(next - 1) - 1)) + '%';
+            return Skills.rankName(next) + ' · ' + power + (after < before ? ' · Recarga ' + before.toFixed(1) + ' → ' + after.toFixed(1) + ' s' : ' · Recarga ' + after.toFixed(1) + ' s');
+        }, f: () => Skills.upgrade(P.slots, id) }
+    }]));
+    const passiveIcons = ['◆','»','⋔','⇥','➤','⬡','⊕','✚','◎','ϟ','◇','✚'];
+    UPS.push({ n: 'BOTIQUÍN ESTELAR', d: 'Recupera 40 HP al instante.', f: () => P.hp = Math.min(P.max, P.hp + 40) });
+    UPS.forEach((o, i) => { o.icon = passiveIcons[i] });
     const fuseRewards = [];
     for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) fuseRewards.push({
         n: 'FUSIÓN ' + (a + 1) + ' + ' + (b + 1),
         describe: p => Skills.label(p.slots[a]) + ' + ' + Skills.label(p.slots[b]) + ' · irreversible; ocupa la ranura ' + (a + 1),
         allowed: p => Skills.canFuse(p.slots, a, b), f: () => Skills.fuse(P.slots, a, b)
     });
-    const rewards = [...UPS, ...RIFT_UPS, ...equipRewards, ...fuseRewards];
+    const rewards = [...UPS, ...RIFT_UPS, ...Object.values(skillRewards).flatMap(v => Object.values(v)), ...fuseRewards];
     const rewardOptions = list => list.map(o => ({ ...o, i: rewards.indexOf(o) }));
     function refreshLayers() { ['lvlMenu', 'pauseMenu', 'bossBar'].forEach(i => $(i).classList.add('hidden')); $('levelBanner').classList.remove('show') }
     function start(next = 'solo', worldSeed = (R() * 0x7fffffff) | 0, coopLoadout = {}) {
@@ -113,7 +120,7 @@
             const angle = from + i * TAU / 24, d = 365 + i % 4 * 32, x = a.x + Math.cos(angle) * d, y = a.y + Math.sin(angle) * d;
             if (World.solid(x, y, 48, seed) || World.isHazard?.(x, y, 35, seed)) continue;
             portal = { x, y, at: mainTime + 62 }; nextPortalAt = mainTime + RIFT_EVERY; portalGateAt = mainTime + RIFT_MIN_GAP; nextPortalLevel = P.lvl + 5;
-            bn('AGUJERO NEGRO DETECTADO · SIGUE LA FLECHA'); sfx('lvl'); return;
+            bn('HA APARECIDO UN AGUJERO NEGRO'); sfx('lvl'); return;
         }
         nextPortalAt = mainTime + 5; portalGateAt = nextPortalAt; nextPortalLevel = P.lvl + 1;
     }
@@ -144,8 +151,9 @@
             label.textContent = t; label.classList.remove('hidden'); return
         }
         if (!portal || !p) { label.textContent = ''; label.classList.add('hidden'); return }
-        const a = Math.atan2(portal.y - p.y, portal.x - p.x), arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'], dir = arrows[(Math.round(a / (TAU / 8)) + 8) % 8];
-        label.textContent = dir + ' AGUJERO NEGRO · ' + Math.round(hyp(portal.x - p.x, portal.y - p.y)) + ' u · ' + Math.max(0, Math.ceil(portal.at - mainTime)) + ' s'; label.classList.remove('hidden');
+        const left = Math.max(0, Math.ceil(portal.at - mainTime));
+        label.textContent = left >= 59 ? 'HA APARECIDO UN AGUJERO NEGRO' : 'AGUJERO NEGRO · ' + left + ' s';
+        label.classList.remove('hidden');
     }
     function bossAI(dt) {
         const b = boss; if (b.final) { finalAI(b, dt); return } b.t += dt; b.shot -= dt; b.tel = Math.max(0, b.tel - dt); b.flash = Math.max(0, b.flash - dt); b.oh -= dt; const ph = b.hp < b.max * .3 ? 2 : b.hp < b.max * .65 ? 1 : 0; if (ph !== b.lp) { if (b.lp !== undefined) { bn('FASE ' + (ph + 1) + ' · SOBRECARGA'); shake = 14; sfx('boom'); if (!riftMode) for (let i = 0; i < 4; i++)spawn('drone') } b.lp = ph } b.ph = ph;
@@ -194,9 +202,15 @@
     function nextWave() { wave++; waveT = 0; bn('OLEADA ' + wave) }
     function showUpgrade(options, isRift, pick) {
         const m = $('lvlMenu'), title = isRift ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + P.lvl + '!';
-        m.innerHTML = '<h3>' + title + '</h3><div>' + options.map((o, i) =>
-            '<button type="button" data-i="' + i + '"><kbd>' + (i + 1) + '</kbd><b>' + o.n + '</b><small>' + (o.describe ? o.describe(P) : o.d) + '</small></button>').join('') + '</div>';
+        const owned = Skills.idsOf(P.slots);
+        m.innerHTML = '<section class="choice-console"><header><span>◆ ' + (isRift ? 'RECOMPENSA DE RUPTURA' : 'MEJORA DE COMBATE') + '</span><h3 id="choiceTitle">' + title + '</h3></header><div class="choice-rows">' + options.map((o, i) => {
+            const pair = o.skill && owned.find(id => Skills.related(id, o.skill));
+            return '<button type="button" class="choice-row" data-i="' + i + '"><span class="choice-icon" aria-hidden="true">' + (o.icon || (isRift ? '◈' : '◆')) + '</span><span class="choice-copy">' +
+                (pair ? '<span class="choice-pair">Favorable con ' + Skills.catalog[pair].name + '</span>' : '') +
+                '<b>' + o.n + '</b><small>' + (o.describe ? o.describe(P) : o.d) + '</small></span><kbd>' + (i + 1) + '</kbd></button>';
+        }).join('') + '</div></section>';
         m.classList.remove('hidden');
+        m.querySelector?.('button')?.focus({ preventScroll: true });
         m.onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.i) };
     }
     function openLvl(fromRift = false) {
@@ -209,17 +223,16 @@
         } else {
             const pool = rewardOptions(UPS);
             for (let i = pool.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]] }
-            const eligible = equipRewards.filter(o => o.allowed(P));
-            opts = pool.slice(0, eligible.length ? 2 : 3);
-            if (eligible.length) opts.push(...rewardOptions([eligible[(R() * eligible.length) | 0]]));
+            const offers = Skills.offer(P.slots, R).map(o => skillRewards[o.id][o.type]);
+            opts = [...rewardOptions(offers), ...pool.slice(0, 3 - offers.length)];
         }
         showUpgrade(opts, fromRift, pickLv);
     }
     function pickLv(i) {
         if (st !== 'levelup' || !Number.isInteger(i) || i < 0 || i > 2 || !opts[i]) return;
         const wasReward = rewarding, primary = P;
-        for (const p of players) { P = p; const down = P.hp <= 0; opts[i].f(); if (down) P.hp = 0; else if (!wasReward) P.hp = Math.min(P.max, P.hp + 10) }
-        P = primary; $('lvlMenu').classList.add('hidden'); st = 'playing'; rewarding = false; last = performance.now();
+        for (const p of players) { P = p; const down = P.hp <= 0; opts[i].f(); if (down) P.hp = 0 }
+        P = primary; $('lvlMenu').classList.add('hidden'); cv.focus?.({ preventScroll: true }); st = 'playing'; rewarding = false; last = performance.now();
         if (wasReward) { returnFromRift(true); return }
         if (P.xp >= P.next) lvUp();
         else if (riftPhase === 'upgrades') openLvl(true);
@@ -227,7 +240,7 @@
     function lvUp() { P.xp -= P.next; P.lvl++; P.next = Math.round(P.next * 1.21 + 3); openLvl() }
     function movePlayer(dt, p, k, list) {
         P = p; P.inv -= dt; P.dash -= dt; Skills.tick(P.slots, dt); P.shieldTime = Math.max(0, P.shieldTime - dt);
-        if (P.phaseTime > 0) { P.phaseTime -= dt; if (P.phaseTime <= 0 && P.phaseBurst) { P.phaseBurst = false; blast(P, 195, 13, '#8bb7ff'); } } P.shoot -= dt; P.orbA += dt * 2.6; P.hp = Math.min(P.max, P.hp + P.regen * dt);
+        if (P.phaseTime > 0) { P.phaseTime -= dt; if (P.phaseTime <= 0 && P.phaseBurst) { blast(P, 195, 13 * P.phaseBurst, '#8bb7ff'); P.phaseBurst = false; } } P.shoot -= dt; P.orbA += dt * 2.6; P.hp = Math.min(P.max, P.hp + P.regen * dt);
         const ax = (k[list[0]] || k[list[1]] ? 1 : 0) - (k[list[2]] || k[list[3]] ? 1 : 0), ay = (k[list[4]] || k[list[5]] ? 1 : 0) - (k[list[6]] || k[list[7]] ? 1 : 0), m = hyp(ax, ay) || 1, sp = P.speed * (P.dash > 0 ? 3 : 1);
         P.moving = !!(ax || ay); if (ax || ay) { P.dirX = ax / m; P.dirY = ay / m }
         P.x += (P.dash > 0 ? P.dirX : ax / m) * sp * dt; P.y += (P.dash > 0 ? P.dirY : ay / m) * sp * dt; if (riftMode) boundArena(P); else World.resolve(P, seed);
@@ -389,37 +402,42 @@
         cx.globalAlpha = 1; cx.restore();
         if (hurtF > 0) { cx.fillStyle = 'rgba(255,46,117,' + (hurtF * .22) + ')'; cx.fillRect(0, 0, vw, vh) }
     }
-    function minimap() {
-        const size = 200, s = size / 1800, ox = cam.x + vw / 2, oy = cam.y + vh / 2, tx = x => 100 + (x - ox) * s, ty = y => 100 + (y - oy) * s;
-        mc.fillStyle = '#0a111e'; mc.fillRect(0, 0, size, size);
-        for (let y = -4; y <= 4; y++)for (let x = -4; x <= 4; x++) {
-            const px = (Math.floor(ox / 240) + x) * 240, py = (Math.floor(oy / 240) + y) * 240;
-            mc.fillStyle = riftMode ? '#392448' : World.district(px, py, seed).edge; mc.fillRect(tx(px) + 2, ty(py) + 2, 240 * s - 4, 240 * s - 4)
+    const clockNumbers = [
+        [14,17,19,21,25,17,14], [4,12,4,4,4,4,14], [14,17,1,2,4,8,31], [30,1,1,14,1,1,30],
+        [2,6,10,18,31,2,2], [31,16,16,30,1,1,30], [14,16,16,30,17,17,14], [31,1,2,4,8,8,8],
+        [14,17,17,14,17,17,14], [14,17,17,15,1,1,14]
+    ];
+    function paintClock() {
+        const secs = Math.floor(mainTime);
+        const time = String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
+        const label = $('runClock'); if (label.textContent === time) return;
+        label.textContent = time;
+        let x = 0, path = '';
+        for (const digit of time) {
+            if (digit === ':') { path += 'M' + x + ' 2h1v1h-1zM' + x + ' 4h1v1h-1z'; x += 2; continue }
+            clockNumbers[Number(digit)].forEach((row,y) => {
+                for (let b = 0; b < 5; b++) if (row & (16 >> b)) path += 'M' + (x + b) + ' ' + y + 'h1v1h-1z';
+            });
+            x += 6;
         }
-        if (!riftMode) for (const o of world?.points({ x: ox - 900, y: oy - 900 }, 1800, 1800, seed) || []) {
-            mc.fillStyle = o.type === 'sun' ? '#ff9257' : '#a4ffcf'; mc.fillRect(tx(o.x) - 2, ty(o.y) - 2, 4, 4);
-        }
-        mc.fillStyle = '#ff667d'; for (const e of E) mc.fillRect(tx(e.x) - 1, ty(e.y) - 1, 2, 2);
-        if (portal) { mc.fillStyle = '#db9dff'; mc.fillRect(cl(tx(portal.x), 3, 194) - 3, cl(ty(portal.y), 3, 194) - 3, 6, 6) }
-        if (boss) { mc.fillStyle = '#ffb85b'; mc.fillRect(tx(boss.x) - 3, ty(boss.y) - 3, 6, 6) }
-        for (const p of players) { mc.fillStyle = p.hp > 0 ? RIM[p.id] : '#78728d'; mc.fillRect(tx(p.x) - 2, ty(p.y) - 2, 5, 5) }
-        mc.strokeStyle = '#d3faff88'; mc.strokeRect(tx(cam.x), ty(cam.y), vw * s, vh * s);
-        mc.strokeStyle = '#64728a55'; mc.beginPath(); mc.moveTo(100, 0); mc.lineTo(100, 200); mc.moveTo(0, 100); mc.lineTo(200, 100); mc.stroke();
+        $('clockPixels').setAttribute('viewBox', '0 0 ' + (x - 1) + ' 7');
+        $('clockGlyphs').setAttribute('d', path);
     }
     function hud() {
         if (fr++ % 5) return;
         const p = actor() || P, ally = players.find(a => a !== p); paintSkillDeck(p);
         $('hpFill').style.width = p.hp / p.max * 100 + '%'; $('xpFill').style.width = cl(P.xp / P.next, 0, 1) * 100 + '%';
-        const secs = mainTime | 0; const time = (secs / 60 | 0) + ':' + String(secs % 60).padStart(2, '0'); $('tTime').textContent = time; if ($('runClock')) $('runClock').textContent = time; syncPortalHint();
-        $('tWave').textContent = riftMode ? 'AGUJERO NEGRO · JEFE' : 'OLEADA ' + wave; $('tEn').textContent = 'Enemigos: ' + E.length;
-        $('sHp').textContent = Math.ceil(p.hp) + '/' + p.max; $('sLvl').textContent = P.lvl; $('sScore').textContent = score;
+        paintClock(); syncPortalHint();
+        $('sHp').textContent = Math.ceil(p.hp) + '/' + p.max;
+        $('sXp').textContent = P.xp + '/' + P.next;
+        $('sLvl').textContent = P.lvl; $('sScore').textContent = score;
         if (ally) {
             $('allyState').textContent = ally.hp > 0 ? 'P' + (ally.id + 1) + ' · ' + Math.ceil(ally.hp) + '/' + ally.max + ' HP' : 'P' + (ally.id + 1) + ' CAÍDO · ACÉRCATE';
             $('allyFill').style.width = (ally.hp > 0 ? 100 * ally.hp / ally.max : 50 * ally.revive) + '%';
             $('allyAbilities').textContent = ally.hp > 0 ? ally.slots.filter(s => s && !s.left).length + ' HABILIDADES LISTAS' : 'REANIMACIÓN · ' + Math.round(ally.revive * 50) + '%';
         }
         if (boss) $('bossFill').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
-        $('sectorXY').textContent = Math.floor(p.x / World.CELL) + ' : ' + Math.floor(p.y / World.CELL); minimap()
+        $('sectorXY').textContent = Math.floor(p.x / World.CELL) + ' : ' + Math.floor(p.y / World.CELL)
     }
     // Keep network simulation running if the host browser is in a background tab.
     function stopHostClock() { if (hostTimer) { clearInterval(hostTimer); hostTimer = 0 } }
@@ -449,20 +467,21 @@
             dmg(e, damage * p.dmg * (e === boss ? 1.65 : 1)); if (slow && e !== boss) e.slow = Math.max(slow, e.slow || 0);
         }
     }
-    function skillEffect(p, id) {
+    function skillEffect(p, id, rank) {
+        const power = Skills.power(rank);
         const color = Skills.catalog[id].color, target = nearest(p.x, p.y, 750);
         const aim = target ? Math.atan2(target.y - p.y, target.x - p.x) : p.aim;
-        const shot = (a, v, power, pi = 0, hm = 0) => {
-            if (B.length < 380) B.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: hm ? 6 : 4, life: hm ? 2.7 : 1.2, d: power * p.dmg, pi, hm, c: color });
+        const shot = (a, v, strength, pi = 0, hm = 0) => {
+            if (B.length < 380) B.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: hm ? 6 : 4, life: hm ? 2.7 : 1.2, d: strength * power * p.dmg, pi, hm, c: color });
         };
         switch (id) {
-            case 'dash': p.dash = .19; p.inv = Math.max(p.inv, .38); fx(p.x, p.y, color, 18, 140); break;
+            case 'dash': p.dash = .19 + .025 * (rank - 1); p.inv = Math.max(p.inv, .38 + .08 * (rank - 1)); blast(p, 60, 4 * power, color); fx(p.x, p.y, color, 18, 140); break;
             case 'nova':
-                blast(p, 315, 11, color);
+                blast(p, 315, 11 * power, color);
                 for (let i = EB.length - 1; i >= 0; i--) if (hyp(EB[i].x - p.x, EB[i].y - p.y) < 330) EB.splice(i, 1);
                 shake = 12; break;
             case 'missiles': for (let i = -2; i <= 2; i++) shot(aim + i * .42, 320, 6, 0, 1); break;
-            case 'mend': p.hp = Math.min(p.max, p.hp + Math.max(12, p.max * .22)); fx(p.x, p.y, color, 24, 155); break;
+            case 'mend': p.hp = Math.min(p.max, p.hp + Math.max(12, p.max * .22) * power); fx(p.x, p.y, color, 24, 155); break;
             case 'blink': {
                 const x = p.x, y = p.y;
                 for (let i = 0; i < 13; i++) {
@@ -470,33 +489,33 @@
                     if (riftMode && hyp(nx, ny) > RIFT_RADIUS - p.r || !riftMode && World.solid(nx, ny, p.r, seed)) break;
                     p.x = nx; p.y = ny;
                 }
-                for (const e of [...E, boss]) if (e && segHit(x, y, p.x, p.y, e.x, e.y, e.r + 26)) dmg(e, 16 * p.dmg);
+                for (const e of [...E, boss]) if (e && segHit(x, y, p.x, p.y, e.x, e.y, e.r + 26)) dmg(e, 16 * p.dmg * power);
                 p.inv = Math.max(p.inv, .45); fx(x, y, color, 18, 100); fx(p.x, p.y, color, 22, 130); break;
             }
-            case 'cryo': blast(p, 232, 9, color, 3.2); break;
+            case 'cryo': blast(p, 232, 9 * power, color, 3.2 + .4 * (rank - 1)); break;
             case 'rail': {
                 const dx = Math.cos(aim), dy = Math.sin(aim);
-                for (const e of [...E, boss]) if (e && segHit(p.x, p.y, p.x + dx * 715, p.y + dy * 715, e.x, e.y, e.r + 12)) dmg(e, 22 * p.dmg);
+                for (const e of [...E, boss]) if (e && segHit(p.x, p.y, p.x + dx * 715, p.y + dy * 715, e.x, e.y, e.r + 12)) dmg(e, 22 * p.dmg * power);
                 for (let i = 12; i < 715; i += 23) fx(p.x + dx * i, p.y + dy * i, color, 2, 18);
                 break;
             }
-            case 'aegis': p.shield = 18 + p.max * .22; p.shieldTime = 6; blast(p, 112, 6, color); break;
+            case 'aegis': p.shield = (18 + p.max * .22) * power; p.shieldTime = 6; blast(p, 112, 6 * power, color); break;
             case 'surge': {
                 const near = [...E, boss].filter(e => e?.hp > 0 && hyp(e.x - p.x, e.y - p.y) < 460 + e.r).sort((a, b) => hyp(a.x - p.x, a.y - p.y) - hyp(b.x - p.x, b.y - p.y)).slice(0, 7);
                 let x = p.x, y = p.y;
-                for (const e of near) { dmg(e, 17 * p.dmg); for (let j = 0; j < 5; j++) fx(x + (e.x - x) * j / 5, y + (e.y - y) * j / 5, color, 2, 18); x = e.x; y = e.y }
+                for (const e of near) { dmg(e, 17 * p.dmg * power); for (let j = 0; j < 5; j++) fx(x + (e.x - x) * j / 5, y + (e.y - y) * j / 5, color, 2, 18); x = e.x; y = e.y }
                 break;
             }
             case 'vortex':
                 for (const e of E) { const d = hyp(e.x - p.x, e.y - p.y); if (d > 135 && d < 380) { e.x += (p.x - e.x) * .23; e.y += (p.y - e.y) * .23; if (!riftMode) World.resolve(e, seed) } }
-                blast(p, 310, 10, color, 1.7); break;
+                blast(p, 310, 10 * power, color, 1.7); break;
             case 'barrage': for (let i = -4; i <= 4; i++) shot(aim + i * .145, 700, 4.8, 3); break;
-            case 'warp': p.phaseTime = 2.2; p.phaseBurst = true; p.inv = Math.max(p.inv, p.phaseTime); fx(p.x, p.y, color, 25, 115); break;
+            case 'warp': p.phaseTime = 2.2; p.phaseBurst = power; p.inv = Math.max(p.inv, p.phaseTime); fx(p.x, p.y, color, 25, 115); break;
         }
     }
     function activate(p, index) {
         if (!p || p.hp <= 0 || st !== 'playing' || paused) return false;
-        const ok = Skills.use(p.slots, index, p.cooldownMod, id => skillEffect(p, id));
+        const ok = Skills.use(p.slots, index, p.cooldownMod, (id, rank) => skillEffect(p, id, rank));
         if (ok) { if (p === actor()) tone(280 + index * 90, .14, 'triangle', .05); return true }
         return false;
     }
@@ -522,13 +541,14 @@
         if (!deck || !p?.slots) return;
         for (let i = 0; i < 4; i++) {
             const slot = p.slots[i], b = deck.children[i], icons = slot?.ids.map(id => Skills.catalog[id].icon).join('') || '–', cooling = (slot?.left || 0) > 0;
-            b.classList.toggle('is-cooling', cooling); b.classList.toggle('is-empty', !slot);
+            b.classList.toggle('is-cooling', cooling); b.classList.toggle('is-empty', !slot); b.classList.toggle('is-max', Skills.maxed(slot));
             b.setAttribute('aria-disabled', String(!slot || cooling)); b.setAttribute('aria-label', (i + 1) + '. ' + Skills.label(slot) + (cooling ? ', recargando' : ''));
             b.title = Skills.label(slot); b.style.setProperty('--skill-tint', slot ? Skills.catalog[slot.ids[0]].color : '#8690a9');
             b.style.setProperty('--charge', (slot ? cooling ? cl(1 - slot.left / slot.total, 0, 1) * 100 : 100 : 0) + '%');
-            b.children[2].textContent = icons; b.children[3].textContent = cooling ? Math.ceil(slot.left) + 's' : '';
+            b.children[2].textContent = icons; b.children[3].textContent = cooling ? Math.ceil(slot.left) + 's' : slot ? (Skills.maxed(slot) ? 'MÁX.' : slot.ids.map(id => Skills.rank(slot,id)).join('·')) : '';
         }
     }
+    const direction = angle => ['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(angle / (TAU / 8)) + 8) % 8];
     function paintPortalMarker() {
         if (!marker) return;
         const core = riftPhase === 'loot' ? G.find(g => g.core) : null, target = portal || core;
@@ -537,10 +557,12 @@
         const outside = x < 42 || x > vw - 42 || y < 54 || y > vh - 52;
         marker.classList.toggle('is-direction', outside);
         if (!outside) { marker.style.left = x + 'px'; marker.style.top = y - (core ? 28 : 51) + 'px'; marker.textContent = core ? 'NÚCLEO · XP' : 'AGUJERO NEGRO'; return }
-        const t = Math.min(1, Math.max(0, vw / 2 - 38) / (Math.abs(dx) || 1), Math.max(0, vh / 2 - 52) / (Math.abs(dy) || 1));
+        const p = actor() || P;
+        const text = (core ? 'Núcleo' : 'Agujero Negro') + ' ' + direction(Math.atan2(dy, dx)) + ' - ' + Math.round(hyp(target.x - p.x, target.y - p.y)) + ' m';
+        if (marker.textContent !== text) marker.textContent = text;
+        const marginX = Math.min(vw * .46, (marker.offsetWidth || 140) / 2 + 9), marginY = Math.min(vh * .43, 74);
+        const t = Math.min(1, (vw / 2 - marginX) / (Math.abs(dx) || 1), (vh / 2 - marginY) / (Math.abs(dy) || 1));
         marker.style.left = (vw / 2 + dx * t) + 'px'; marker.style.top = (vh / 2 + dy * t) + 'px';
-        const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
-        marker.textContent = arrows[(Math.round(Math.atan2(dy, dx) / (TAU / 8)) + 8) % 8];
     }
     const emptyActions = () => ({ s0: 0, s1: 0, s2: 0, s3: 0, pick: 0 });
     let net = null, netGuestLoadout = {}, guestActions = emptyActions(), hostActions = emptyActions();
@@ -655,16 +677,16 @@
         st = s.st; paused = s.paused;
         if (st === 'levelup') {
             if (!old || old.st !== 'levelup' || old.pickSerial !== pickSerial) guestUpgrade(s.opts)
-        } else $('lvlMenu').classList.add('hidden');
+        } else { if (old?.st === 'levelup') cv.focus?.({ preventScroll: true }); $('lvlMenu').classList.add('hidden') }
         remoteBrief = { wave, paused: s.paused, hp: actor().hp, pickSerial, rift: riftMode, portal: !!portal, wins: riftWins, st };
         hurtF = Math.max(0, hurtF - .11); shake = Math.max(0, shake - 1.6);
     }
     window.addEventListener('keydown', e => {
         if (st === 'menu' || st === 'ended' || e.target?.matches?.('input,textarea')) return;
-        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) || (e.code === 'Enter' && mode === 'local' && st === 'playing')) e.preventDefault();
+        if (st === 'playing' && (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) || (e.code === 'Enter' && mode === 'local'))) e.preventDefault();
         keys[e.code] = true;
         if (e.code === 'Escape' && st === 'playing' && !e.repeat) { if (guests()) { bn('SOLO EL ANFITRIÓN PUEDE PAUSAR'); return } setPause(!paused); return }
-        if (st === 'levelup' && /^Digit[1-3]$/.test(e.code)) { const i = +e.code[5] - 1; if (guests()) pickRemote(i); else pickLv(i); return }
+        if (st === 'levelup' && !e.repeat && /^Digit[1-3]$/.test(e.code)) { const i = +e.code[5] - 1; if (guests()) pickRemote(i); else pickLv(i); return }
         if (st !== 'playing' || paused || e.repeat) return;
         const p1 = e.code === 'Space' ? 0 : e.code === 'KeyX' ? 1 : /^Digit[1-4]$/.test(e.code) ? Number(e.code[5]) - 1 : -1;
         if (guests()) { const allowed = mapControls().filter(Boolean); if (p1 >= 0) triggerSlot(p1); else if (allowed.includes(e.code)) sendInput(); return }

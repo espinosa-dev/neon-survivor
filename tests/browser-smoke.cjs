@@ -43,11 +43,28 @@ async function tab(port) {
 }
 const cooling = (tab, slot) => tab.js('document.querySelectorAll(".neon-skill")[' + slot + '].classList.contains("is-cooling")');
 const text = (tab, id) => tab.js("document.getElementById(" + JSON.stringify(id) + ").textContent");
+async function acquireFirst(tab, pick = tab, inspect) {
+    // Only the disposable test copy of game.js exposes this deterministic XP fixture.
+    await tab.js("window.__smokeLevel()");
+    await until(() => tab.js("!document.querySelector('#lvlMenu').classList.contains('hidden')"), 'primera mejora por XP', 40000);
+    assert.equal(await tab.js("document.querySelectorAll('#lvlMenu .choice-row').length"), 3);
+    if (inspect) await inspect(tab);
+    if (pick !== tab) await until(() => pick.js("!document.querySelector('#lvlMenu').classList.contains('hidden')"), 'elecciones compartidas en LAN');
+    await pick.key('Digit1', true); await pick.key('Digit1', false);
+    for (const client of new Set([tab,pick])) await until(() => client.js("document.querySelector('#lvlMenu').classList.contains('hidden') && !document.querySelector('.neon-skill').classList.contains('is-empty')"), 'habilidad adjudicada');
+}
 async function main() {
     const exe = apps.find(p => p && existsSync(p)); if (!exe) throw Error('Chrome/Edge no encontrado. Define CHROME_PATH.');
     const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'neon-smoke-')); let browser, server; const tabs = [];
     try {
-        server = spawn(process.execPath, ['server/lan.cjs'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: '0', HOST: '127.0.0.1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
+        const original = path.join(__dirname, '..'), fixture = path.join(profile, 'game-fixture');
+        await fs.cp(path.join(original, 'public'), path.join(fixture, 'public'), { recursive: true });
+        await fs.cp(path.join(original, 'server'), path.join(fixture, 'server'), { recursive: true });
+        const gameFile = path.join(fixture, 'public', 'game', 'game.js');
+        const game = await fs.readFile(gameFile,'utf8');
+        assert.match(game, /\}\)\(\);\s*$/);
+        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; P.xp = P.next; lvUp(); };})();"));
+        server = spawn(process.execPath, ['server/lan.cjs'], { cwd: fixture, env: { ...process.env, PORT: '0', HOST: '127.0.0.1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
         let captured = ''; server.stdout.on('data', d => captured += d.toString());
         const serverPort = await until(() => captured.match(/localhost:(\d+)/)?.[1], 'arranque del servidor');
         browser = spawn(exe, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--disable-background-networking', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--window-size=1240,805', 'about:blank'], { windowsHide: true, stdio: 'ignore' });
@@ -105,22 +122,46 @@ async function main() {
             console.log('OK: vista previa de los 20 sprites.');
             return;
         }
+        // Exercise the real entry point before using the disposable fixture for controlled late-game state.
+        await h.click('startBtn'); await until(() => h.js("document.querySelectorAll('.neon-skill.is-empty').length===4"), 'run real sin habilidades');
+        await h.visit(pathToFileURL(path.join(fixture,'public','index.html')).href);
         if (process.argv.includes('--preview')) await h.shot('preview-menu.png');
         await h.click('startBtn'); await until(() => text(h, 'district'), 'distrito inicial');
         assert.equal(await text(h, 'runMode'), 'EN SOLITARIO');
-        await until(() => h.js('document.querySelectorAll(".neon-skill").length===4'), 'cuatro habilidades');
+        await until(() => h.js('document.querySelectorAll(".neon-skill.is-empty").length===4'), 'cuatro habilidades');
+        assert.equal(await h.js("document.querySelectorAll('.neon-skill.is-empty').length"), 4);
+        assert.equal(await h.js("document.querySelectorAll('#mini,#tTime,.game-screen>.side').length"), 0);
+        await until(() => h.js("!!document.querySelector('#clockGlyphs').getAttribute('d')"), 'reloj de píxeles');
+        assert.equal(await text(h, 'sHp'), '100/100');
+        assert.equal(await text(h, 'sXp'), '0/6');
         await h.key('Digit1', true); await h.key('Digit1', false);
-        await until(() => cooling(h, 0), 'recarga de impulso');
+        assert.equal(await cooling(h, 0), false);
+        await acquireFirst(h, h, async t => {
+            if (process.env.NEON_HUD_PREVIEW) await t.shot(process.env.NEON_HUD_PREVIEW);
+            await t.viewport(390, 720);
+            try {
+                assert.ok(await t.js(`(() => {
+                    const choices=[...document.querySelectorAll('.choice-row')].map(e=>e.getBoundingClientRect());
+                    return choices.every((r,i) => r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && (!i || choices[i-1].bottom < r.top));
+                })()`), 'las tres cartas forman filas completas en móvil');
+                assert.equal(await t.js("getComputedStyle(document.querySelector('.clock-tower')).backgroundColor"), 'rgba(0, 0, 0, 0)');
+            } finally { await t.viewport(1240,805) }
+        });
+        await h.key('Digit1', true); await h.key('Digit1', false);
+        await until(() => cooling(h, 0), 'recarga de la primera habilidad');
         assert.ok(await h.js("(()=>{const r=document.querySelector('#gameCanvas').getBoundingClientRect();return Math.abs(r.width-innerWidth)<=1&&Math.abs(r.height-innerHeight)<=1})()"), 'Canvas ocupa todo el viewport');
         await until(async () => (await h.js("(()=>{const c=document.querySelector('#gameCanvas');const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return new Set(Array.from({length:500},(_,i)=>a[(i*251*4)%a.length])).size})()")) > 8, 'primer fotograma con el mapa dibujado');
         await h.key('KeyA', true); await until(async () => Number((await text(h, 'sectorXY')).split(':')[0]) < 0, 'cruzar origen hacia coordenadas negativas', 6500); await h.key('KeyA', false);
         if (process.argv.includes('--preview')) await h.shot('preview-game.png');
-        await h.visit(pathToFileURL(path.join(__dirname, '..', 'public', 'index.html')).href);
+        await h.visit(pathToFileURL(path.join(fixture,'public','index.html')).href);
         await h.click('localBtn'); assert.equal(await text(h, 'runMode'), 'COOPERATIVO LOCAL');
         await until(async () => /P2.*100\/100/.test(await text(h, 'allyState')), 'HUD local');
-        await h.key('ArrowDown', true); await h.key('Enter', true); await h.key('Enter', false); await delay(230); await h.key('ArrowDown', false);
-        await until(async () => /3 HABILIDADES LISTAS/.test(await text(h, 'allyAbilities')), 'Nova de P2 en el mismo teclado');
-        assert.equal(await cooling(h, 1), false, 'La Nova de P2 no consume la de P1');
+        await until(async () => (await text(h,'allyAbilities')) === '0 HABILIDADES LISTAS', 'P2 arranca sin habilidades');
+        await acquireFirst(h);
+        await until(async () => /1 HABILIDADES LISTAS/.test(await text(h, 'allyAbilities')), 'habilidad disponible para ambos pilotos');
+        await h.key('Digit7', true); await h.key('Digit7', false);
+        await until(async () => /0 HABILIDADES LISTAS/.test(await text(h, 'allyAbilities')), 'habilidad de P2 en el mismo teclado');
+        assert.equal(await cooling(h, 0), false, 'La habilidad de P2 no consume la de P1');
         console.log('OK: modo individual sin servidor, mapa con coordenadas negativas y cooperativo local.');
 
         const base = 'http://127.0.0.1:' + serverPort + '/';
@@ -134,10 +175,11 @@ async function main() {
         await until(async () => /P1.+HP/.test(await text(g, 'allyState')), 'HUD de invitado');
         const initial = await text(g, 'sectorXY'); await g.key('KeyD', true);
         await until(async () => (await text(g, 'sectorXY')) !== initial, 'movimiento del invitado transmitido', 6000); await g.key('KeyD', false);
-        await g.key('Digit2', true); await g.key('Digit2', false);
-        await until(async () => await cooling(g, 1), 'Nova del invitado transmitida');
-        assert.equal(await cooling(h, 1), false, 'Las recargas son independientes en red');
-        const started = await text(g, 'tTime'); await until(async () => (await text(g, 'tTime')) !== started, 'reloj sincronizado');
+        await acquireFirst(h, g);
+        await g.key('Digit1', true); await g.key('Digit1', false);
+        await until(async () => await cooling(g, 0), 'habilidad del invitado transmitida');
+        assert.equal(await cooling(h, 0), false, 'Las recargas son independientes en red');
+        const started = await text(g, 'runClock'); await until(async () => (await text(g, 'runClock')) !== started, 'reloj sincronizado');
         await g.click('leaveNet');
         await until(() => h.js("!document.querySelector('#pauseMenu').classList.contains('hidden')"), 'pausa al salir el compañero');
         await g.click('networkBtn');
@@ -146,7 +188,7 @@ async function main() {
         await h.click('quitBtn');
         await until(async () => /ANFITRIÓN DESCONECTADO/.test(await text(g, 'levelBanner')), 'aviso cuando sale el anfitrión');
         assert.deepEqual(errors, [], 'No hay excepciones JavaScript');
-        console.log('OK: sala de dos plazas, sincronización entre pestañas, movimiento, Nova, reconexión y cierre de sala.');
+        console.log('OK: sala de dos plazas, sincronización entre pestañas, movimiento, habilidad, reconexión y cierre de sala.');
     } finally {
         for (const t of tabs) t.close(); browser?.kill(); server?.kill(); await delay(450); await fs.rm(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 120 }).catch(() => { })
     }

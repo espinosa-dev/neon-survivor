@@ -44,13 +44,17 @@
 
 		<section id="game" class="screen game-screen hidden">
 			<div class="canvas-wrap">
-				<canvas id="gameCanvas" aria-label="Campo de juego de Neon Survivor"></canvas>
-				<div class="bars"><span>INTEGRIDAD</span>
-					<div class="bar hp"><i id="hpFill"></i></div>
-					<div class="bar xp"><i id="xpFill"></i></div>
+				<canvas id="gameCanvas" tabindex="-1" aria-label="Campo de juego de Neon Survivor"></canvas>
+				<div class="bars">
+					<div class="bar hp"><i id="hpFill"></i><span>HP <b id="sHp">100/100</b></span></div>
+					<div class="bar xp"><i id="xpFill"></i><span>XP <b id="sXp">0/6</b></span></div>
 				</div>
-				<div class="clock-tower"><span>TIEMPO DE RUN</span><strong id="runClock">0:00</strong><small
-						id="portalHint" class="hidden"></small></div>
+				<div class="clock-tower">
+					<span class="visually-hidden">Tiempo de partida</span><strong id="runClock" class="visually-hidden">0:00</strong>
+					<svg id="clockPixels" viewBox="0 0 23 7" aria-hidden="true"><path id="clockGlyphs"/></svg>
+					<span class="clock-meta">NV. <b id="sLvl">1</b> <i>·</i> <b id="sScore">0</b> PTS</span>
+					<small id="portalHint" class="hidden"></small>
+				</div>
 				<div class="district-readout"><b id="district">SECTOR EXTERIOR</b><small>CUADRANTE <span id="sectorXY">0
 							:
 							0</span></small></div>
@@ -66,8 +70,8 @@
 				<div id="bossBar" class="bossbar hidden"><span id="bossName"></span>
 					<div><i id="bossFill"></i></div>
 				</div>
-				<div id="levelBanner" class="level-banner"></div>
-				<div id="lvlMenu" class="upgrade hidden"></div>
+				<div id="levelBanner" class="level-banner" role="status"></div>
+				<div id="lvlMenu" class="upgrade hidden" role="dialog" aria-modal="true" aria-labelledby="choiceTitle"></div>
 				<div id="pauseMenu" class="upgrade hidden">
 					<h3>PAUSA</h3>
 					<div><button id="resumeBtn" type="button"><b>CONTINUAR</b><small>ESC</small></button><button
@@ -75,22 +79,6 @@
 					</div>
 				</div>
 			</div>
-			<aside class="side" aria-label="Datos de la run">
-				<div class="panel">
-					<h4>TELEMETRÍA</h4><b id="tTime" class="side-time">0:00</b>
-					<div id="tWave">OLEADA 1</div><small id="tEn">Enemigos: 0</small>
-				</div>
-				<div class="panel stats-panel">
-					<h4>PILOTO</h4>
-					<div><small>HP</small><b id="sHp" class="red">100/100</b></div>
-					<div><small>NIVEL</small><b id="sLvl" class="pink">1</b></div>
-					<div><small>PUNTOS</small><b id="sScore" class="green">0</b></div>
-				</div>
-				<div class="panel map-panel">
-					<h4>RADAR</h4><canvas id="mini" width="200" height="200"></canvas>
-				</div>
-				<small class="esc">ESC · PAUSA</small>
-			</aside>
 		</section>
 
 		<section id="endScreen" class="screen end-screen hidden">

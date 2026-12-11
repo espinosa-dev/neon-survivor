@@ -14,15 +14,34 @@
         barrage: { name: 'Abanico', icon: '⋈', color: '#ffac77', time: 6, desc: 'Dispara un abanico de proyectiles perforantes.' },
         warp: { name: 'Fase espectral', icon: '◇', color: '#8bb7ff', time: 18, desc: 'Te protege brevemente y golpea al reaparecer.' }
     });
-    const base = Object.freeze(['dash', 'nova', 'missiles', 'mend']);
-    const alternatives = Object.freeze([['blink', 'surge'], ['cryo', 'vortex'], ['rail', 'barrage'], ['aegis', 'warp']]);
-    function create() { return base.map(id => ({ ids: [id], left: 0, total: 0 })) }
-    function clone(slots) { return slots.map(s => s && { ...s, ids: [...s.ids] }) }
+    const MAX = 4;
+    const pairs = [
+        ['dash','nova','warp'], ['vortex','nova','cryo','surge'],
+        ['rail','cryo','barrage'], ['mend','aegis','warp'], ['blink','nova','aegis'],
+        ['barrage','missiles','vortex']
+    ];
+    const related = (a,b) => a !== b && pairs.some(group => group.includes(a) && group.includes(b));
+    function create() { return Array(4).fill(null) }
+    function clone(slots) { return slots.map(s => s && { ...s, ids: [...s.ids], ranks: { ...s.ranks } }) }
     function tick(slots, dt) { for (const s of slots) if (s) s.left = Math.max(0, s.left - dt) }
-    function equip(slots, index, id) {
-        const s = slots[index];
-        if (!s || s.ids.length !== 1 || s.ids[0] === id || ![base[index], ...alternatives[index]].includes(id)) return false;
-        slots[index] = { ...s, ids: [id] }; return true;
+    const idsOf = slots => slots.flatMap(s => s?.ids || []);
+    const rank = (slot, id) => slot?.ranks?.[id] || 1;
+    const maxed = slot => !!slot && slot.ids.every(id => rank(slot,id) === MAX);
+    function acquire(slots, id) {
+        const i = slots.indexOf(null);
+        if (i < 0 || !Object.hasOwn(catalog, id) || idsOf(slots).includes(id)) return false;
+        slots[i] = { ids: [id], ranks: { [id]: 1 }, left: 0, total: 0 };
+        return true;
+    }
+    function upgrade(slots, id) {
+        const slot = slots.find(s => s?.ids.includes(id));
+        if (!slot || rank(slot,id) >= MAX) return false;
+        slot.ranks[id]++;
+        return true;
+    }
+    const power = lvl => 1 + .26 * (lvl - 1);
+    function cooldown(ids, ranks, modifier = 1) {
+        return Math.max(2, Math.max(...ids.map(id => catalog[id].time * (1 - .16 * ((ranks[id] || 1) - 1)))) * (1 + (ids.length - 1) * .15) * modifier);
     }
     function canFuse(slots, a, b) {
         return a !== b && !!slots[a] && !!slots[b] && slots[a].ids.length + slots[b].ids.length <= 3;
@@ -30,17 +49,34 @@
     function fuse(slots, a, b) {
         if (!canFuse(slots, a, b)) return false;
         const x = slots[a], y = slots[b], slow = x.left >= y.left ? x : y;
-        slots[a] = { ids: [...x.ids, ...y.ids], left: slow.left, total: slow.total };
+        slots[a] = { ids: [...x.ids, ...y.ids], ranks: { ...x.ranks, ...y.ranks }, left: slow.left, total: slow.total };
         slots[b] = null; return true;
     }
     function use(slots, index, modifier, effect) {
         const s = slots[index];
         if (!s || s.left > 0) return false;
-        // A fused slot uses its slowest cooldown, plus a small fusion surcharge.
-        s.left = s.total = Math.max(...s.ids.map(id => catalog[id].time)) * (1 + (s.ids.length - 1) * .15) * modifier;
-        for (const id of s.ids) effect(id);
+        s.left = s.total = cooldown(s.ids, s.ranks, modifier);
+        for (const id of s.ids) effect(id, rank(s,id));
         return true;
     }
-    const label = slot => slot?.ids.map(id => catalog[id].name).join(' + ') || 'Hueco fusionado';
-    window.NeonSkills = { catalog, base, alternatives, create, clone, tick, equip, canFuse, fuse, use, label };
+    // With four occupied slots only one rank offer can roll, and higher ranks are rarer.
+    function offer(slots, random = Math.random) {
+        const owned = idsOf(slots), vacant = slots.includes(null);
+        const pool = Object.keys(catalog).filter(id => !owned.includes(id));
+        const sample = a => a.splice(Math.floor(random() * a.length), 1)[0];
+        if (!owned.length) return Array.from({length: 3}, () => ({ id: sample(pool), type: 'new' }));
+        const items = [];
+        if (vacant && pool.length) items.push({ id: sample(pool), type: 'new' });
+        const upgrades = owned.map(id => ({ id, rank: rank(slots.find(s => s?.ids.includes(id)), id) }))
+            .filter(x => x.rank < MAX);
+        if (upgrades.length) {
+            const candidate = sample(upgrades);
+            const chance = (vacant ? [.8,.52,.33] : [.32,.18,.09])[candidate.rank - 1];
+            if (random() < chance) items.push({ id: candidate.id, type: 'rank' });
+        }
+        return items;
+    }
+    const rankName = n => n >= MAX ? 'MÁX.' : 'NV. ' + n;
+    const label = slot => slot?.ids.map(id => catalog[id].name + ' · ' + rankName(rank(slot,id))).join(' + ') || 'Hueco vacío';
+    window.NeonSkills = { catalog, MAX, create, clone, tick, acquire, upgrade, canFuse, fuse, use, label, rank, maxed, power, cooldown, idsOf, related, offer, rankName };
 })();

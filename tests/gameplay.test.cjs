@@ -6,7 +6,7 @@ const here = path.join(__dirname, '..', 'public', 'game');
 const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
 const libs = ['world.js', 'enemies.js', 'skills.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
-window.__test={start,update,hurt,finish,orbits,pickLv,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
+window.__test={start,update,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
  get:()=>({P,players,portal,arena,riftMode,riftWins,mainTime,T,wave,score,boss,E,G,B,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
  set:o=>{if('mainTime' in o)mainTime=o.mainTime;if('t' in o)T=o.t;if('portal' in o)portal=o.portal;if('waveT' in o)waveT=o.waveT;if('spawnT' in o)spawnT=o.spawnT;}
 };})();`);
@@ -25,7 +25,7 @@ function setup() {
         localStorage: { getItem() { return '0' }, setItem() { } }, location: { protocol: 'http:', origin: 'http://localhost:3000' }, console
     };
     vm.createContext(sandbox); vm.runInContext(art, sandbox); libs.forEach(code => vm.runInContext(code, sandbox)); vm.runInContext(game, sandbox);
-    return { g: sandbox.window.__test, art: sandbox.window.NeonArt, world: sandbox.window.NeonWorld, el, reports, starts: () => starts };
+    return { g: sandbox.window.__test, skills: sandbox.window.NeonSkills, art: sandbox.window.NeonArt, world: sandbox.window.NeonWorld, el, reports, starts: () => starts };
 }
 function launchRift(g) {
     g.set({ mainTime: 186, spawnT: Infinity }); g.update(1 / 60);
@@ -55,7 +55,9 @@ test('black hole direction then defeat restores run coordinates, HP, rewards and
     state = g.get(); assert.equal(state.st, 'playing'); assert.equal(state.riftMode, false); assert.equal(state.riftWins, 0); assert.equal(state.P.x, portal.x); assert.ok(Math.abs(state.P.hp - 51) < .05); assert.equal(state.score, 0); assert.equal(reports.length, 0);
 });
 test('rift completion waits for manual loot, XP upgrades, and irreversible skill fusion', () => {
-    const { g, starts, reports } = setup(); g.start('solo', 70); launchRift(g);
+    const { g, starts, reports, skills } = setup(); g.start('solo', 70);
+    for (const id of ['dash','nova','cryo','aegis']) skills.acquire(g.get().P.slots, id);
+    launchRift(g);
     assert.equal(starts(), 1);
     // Keep loot outside the short pickup radius.
     g.get().boss.x = 0; g.get().boss.y = -220; g.get().boss.hp = 0; g.update(1 / 60);
@@ -85,7 +87,13 @@ test('survival continues above wave five and cooperative portal restores both pl
 });
 
 test('numbered skill slots apply effects with cooldown and permanent improvements', () => {
-    const { g } = setup(); g.start('solo', 42);
+    const { g, skills } = setup(); g.start('solo', 42);
+    assert.ok(g.get().P.slots.every(s => s === null));
+    g.get().P.xp = g.get().P.next; g.lvUp();
+    assert.equal(g.get().opts.length, 3); assert.ok(g.get().opts.every(o => o.d.startsWith('Nueva habilidad')));
+    g.pickLv(0); assert.equal(skills.idsOf(g.get().P.slots).length, 1);
+    g.get().P.slots = skills.create();
+    for (const id of ['dash','nova','missiles','mend']) skills.acquire(g.get().P.slots, id);
     const p = g.get().P; assert.equal(p.max, 116); assert.equal(p.regen, .6); assert.equal(p.armor, .08); assert.equal(p.cooldownMod, .9);
     assert.equal(g.activate(p, 0), true); assert.ok(p.dash > 0);
     assert.equal(g.activate(p, 0), false); assert.equal(g.activate(p, 2), true); assert.equal(g.get().B.length, 5);
@@ -103,25 +111,49 @@ test('final boss spawns at minute 20, calls minibosses, and cannot die until min
     g.set({ mainTime: 2700 }); g.dmg(b, 10000000); g.update(1 / 60);
     assert.equal(g.get().st, 'ended'); assert.equal(reports[0].time, 2700);
 });
-test('skill combinations enforce a maximum of three effects and never reopen absorbed slots', () => {
-    const vmContext = { window: {} }; vm.runInNewContext(libs[2], vmContext);
-    const sk = vmContext.window.NeonSkills, slots = sk.create(), casts = [];
+test('four ranks alter the power and cooldown; fused ranks survive, max locks slots and fallback rewards work', () => {
+    const {g, skills: sk} = setup(); g.start('solo', 10);
+    const slots = g.get().P.slots, casts = [];
     assert.equal(Object.keys(sk.catalog).length, 12);
-    assert.equal(sk.fuse(slots, 0, 1), true); assert.equal(sk.fuse(slots, 0, 2), true);
-    assert.equal(sk.fuse(slots, 0, 3), false);
-    assert.equal(sk.equip(slots, 0, 'blink'), false);
-    assert.equal(sk.equip(slots, 1, 'cryo'), false);
-    assert.equal(sk.use(slots, 0, .9, id => casts.push(id)), true);
-    assert.deepEqual(casts, ['dash','nova','missiles']);
-    assert.ok(slots[0].left > 8); assert.equal(sk.use(slots, 0, .9, () => {}), false);
-    sk.tick(slots, 20); assert.equal(slots[0].left, 0);
+    for (const id of ['dash','nova','missiles','mend']) assert.ok(sk.acquire(slots, id));
+    assert.equal(sk.acquire(slots, 'blink'), false);
+    assert.ok(sk.use(slots, 0, .75, (id,r) => casts.push([id,r])));
+    const baseTime = slots[0].total;
+    sk.tick(slots, 50);
+    for (let i=0;i<3;i++) assert.ok(sk.upgrade(slots,'dash'));
+    assert.equal(sk.upgrade(slots,'dash'), false);
+    assert.ok(sk.maxed(slots[0])); assert.ok(sk.power(4) > sk.power(1));
+    assert.ok(sk.use(slots, 0, .75, (id,r) => casts.push([id,r])));
+    assert.equal(slots[0].total, 2); assert.ok(baseTime > 2);
+    assert.ok(sk.fuse(slots,0,1)); assert.ok(sk.fuse(slots,0,2)); assert.equal(sk.fuse(slots,0,3), false);
+    assert.ok(sk.acquire(slots,'blink')); assert.equal(sk.acquire(slots,'nova'), false);
+    assert.equal(sk.rank(slots[0], 'dash'), 4);
+    assert.ok(sk.acquire(slots,'aegis')); assert.equal(sk.acquire(slots,'warp'), false);
+    for (const id of sk.idsOf(slots)) while (sk.upgrade(slots,id)) {}
+    assert.ok(slots.every(sk.maxed));
+    g.get().P.xp = g.get().P.next;
+    g.lvUp();
+    assert.equal(g.get().opts.length,3); assert.ok(g.get().opts.every(o => !o.skill));
+    assert.deepEqual(casts, [['dash',1],['dash',4]]);
+});
+test('higher ranks and a full deck make rank offers less frequent', () => {
+    const {skills:sk} = setup();
+    const s = sk.create(); sk.acquire(s,'nova');
+    const roll = () => .35;
+    assert.ok(sk.offer(s, roll).some(o=>o.type==='rank'));
+    for (const id of ['rail','mend','dash']) sk.acquire(s,id);
+    assert.equal(sk.offer(s,roll).length,0);
+    assert.equal(sk.offer(s,()=>.22)[0].type,'rank');
+    for (const id of sk.idsOf(s)) sk.upgrade(s,id);
+    assert.equal(sk.offer(s,()=>.22).length,0);
 });
 test('portal labels are crisp DOM text and the direction marker stays on the viewport edge', () => {
     const { g } = setup(); g.start('solo', 56);
     const { cam, marker } = g.get();
     g.set({ portal: { x: cam.x + 1800, y: cam.y + 250, at: 240 } }); g.paintPortalMarker();
     assert.equal(marker.hidden, false); assert.ok(marker.classList.contains('is-direction'));
-    assert.equal(parseFloat(marker.style.left), 962);
+    assert.equal(parseFloat(marker.style.left), 921);
+    assert.match(marker.textContent, /^Agujero Negro [→↘] - \d+ m$/);
     g.set({ portal: { x: cam.x + 400, y: cam.y + 220, at: 240 } }); g.paintPortalMarker();
     assert.equal(marker.classList.contains('is-direction'), false); assert.equal(marker.textContent, 'AGUJERO NEGRO');
 });
