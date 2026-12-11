@@ -43,7 +43,7 @@
         const d = 13 + ((t * 74 + i * 24) % 95);
         fill(i % 2 ? '#6cb4df' : '#a9ffe5', px + face * d, py - 1 + i * 2, i % 2 ? 3 : 5, 1);
       }
-      const skin = window.NeonHangar?.loadout?.().skin || 'default'; if (!window.NeonSpriteArt?.drawPilot(ctx, px, py, skin, t, { size: 40, flip: face < 0, bob: Math.sin(t * 11) * 1.8, moving: true })) art.sprite(ctx, 'player', px, py, 2, palettes[window.NeonHangar?.loadout?.().skin] || palettes.default, { flip: face < 0, bob: Math.sin(t * 11) * 1.8 });
+      const loadout = window.NeonHangar?.loadout?.(); const skin = loadout?.skin || 'default'; if (!window.NeonSpriteArt?.drawPilot(ctx, px, py, loadout?.suit || skin, t, { size: 40, flip: face < 0, bob: Math.sin(t * 11) * 1.8, moving: true })) art.sprite(ctx, 'player', px, py, 2, palettes[window.NeonHangar?.loadout?.().skin] || palettes.default, { flip: face < 0, bob: Math.sin(t * 11) * 1.8 });
     }
     function resize() {
       const rect = canvas.getBoundingClientRect();

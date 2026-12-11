@@ -16,7 +16,7 @@ function setup() {
         canvas.getContext = () => ctx; return canvas;
     }};
     const c = vm.createContext({window,document});
-    for (const file of ['mob-art.js','boss-art.js','sprite-art.js']) vm.runInContext(fs.readFileSync(path.join(dir,file),'utf8'),c);
+    for (const file of ['mob-art.js','boss-art.js','suits.js','sprite-art.js']) vm.runInContext(fs.readFileSync(path.join(dir,file),'utf8'),c);
     const draws = [];
     const ctx = { globalAlpha: 1, save() {}, restore() {}, translate() {}, scale() {}, drawImage: (...args) => draws.push(args) };
     return { art: window.NeonSpriteArt, draws, ctx, baked: () => bakes };
@@ -47,4 +47,15 @@ test('sprites reuse baked surfaces and the pilot stride changes frame', () =>{
     art.drawBoss(ctx,'guardian',50,50,110,{flash:true});
     assert.equal(baked(),4); assert.equal(draws[4][0],draws[6][0]);
     assert.equal(art.drawMob(ctx,'unknown',0,0,10),false);
+});
+
+test('cosmetic parts and pattern independently alter final pilot pixels', () => {
+    const { art, draws, ctx } = setup();
+    const base={helmet:'default',body:'default',boots:'default',visor:'default',pattern:'none'};
+    art.drawPilot(ctx,20,20,base);
+    for(const slot of ['helmet','body','boots','visor','pattern']) art.drawPilot(ctx,20,20,{...base,[slot]:slot==='pattern'?'flare':'ember'});
+    art.drawPilot(ctx,20,20,{...base,helmet:'ember'},0);
+    const signature=source=>JSON.stringify([...source.colors.entries()].sort((a,b)=>a[0]-b[0]));
+    assert.equal(new Set(draws.slice(0,6).map(([s])=>signature(s))).size,6);
+    assert.equal(draws[1][0],draws[6][0]);
 });

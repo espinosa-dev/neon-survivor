@@ -16,7 +16,7 @@
     const actor = () => players[guests() ? 1 : 0];
     const active = () => players.filter(p => p.hp > 0);
     function closestPlayer(x, y) { let chosen = null, d = Infinity; for (const p of players) if (p.hp > 0) { const q = (p.x - x) ** 2 + (p.y - y) ** 2; if (q < d) { d = q; chosen = p } } return chosen }
-    function makePlayer(id, provided = {}) { const lvl = k => cl(Math.floor(Number(provided[k]) || 0), 0, 5), hp = 100 + lvl('hp') * 8; return { id, skin: ['default', 'ember', 'ion', 'void'].includes(provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp, max: hp, speed: 215 * (1 + .035 * lvl('speed')), lvl: 1, xp: 0, next: 6, inv: 0, dash: 0, slots: Skills.create(), cooldownMod: 1 - .05 * lvl('ability'), armor: .04 * lvl('armor'), shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, dmg: 1 + .07 * lvl('dmg'), rate: 1, multi: 1, pierce: 0, mag: 95, regen: .3 * lvl('regen'), orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
+    function makePlayer(id, provided = {}) { const lvl = k => cl(Math.floor(Number(provided[k]) || 0), 0, 5), hp = 100 + lvl('hp') * 8; return { id, suit: window.NeonSuits?.normalize(provided.suit, provided.skin), skin: ['default', 'ember', 'ion', 'void'].includes(provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp, max: hp, speed: 215 * (1 + .035 * lvl('speed')), lvl: 1, xp: 0, next: 6, inv: 0, dash: 0, slots: Skills.create(), cooldownMod: 1 - .05 * lvl('ability'), armor: .04 * lvl('armor'), shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, dmg: 1 + .07 * lvl('dmg'), rate: 1, multi: 1, pierce: 0, mag: 95, regen: .3 * lvl('regen'), orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
     const moves = {
         solo: ['KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft', 'KeyS', 'ArrowDown', 'KeyW', 'ArrowUp'],
         p1: ['KeyD', null, 'KeyA', null, 'KeyS', null, 'KeyW', null],
@@ -348,7 +348,7 @@
             orbits(p, (ox, oy) => { block(ox - 6, oy - 6, 12, 12, p.fusion ? '#7835a1' : '#402429'); block(ox - 4, oy - 4, 8, 8, p.fusion ? '#e293ff' : '#ffb25e'); block(ox - 2, oy - 2, 4, 4, '#fff5b4') });
             const moving = p.moving || p.dash > 0, bob = moving ? -Math.round(Math.abs(Math.sin(T * 21 + p.id)) * 3) : 0;
             if (p.inv > 0 && (T * 20 | 0) % 2) cx.globalAlpha = .55;
-            if (!window.NeonSpriteArt?.drawPilot(cx, x, y, p.skin === 'default' && p.id ? 'ally' : p.skin, T, { flip: Math.cos(p.aim) < 0, bob, moving })) Art.sprite(cx, 'player', x, y, 2, outfits[p.skin] || COLOR[p.id], { flip: Math.cos(p.aim) < 0, bob });
+            if (!window.NeonSpriteArt?.drawPilot(cx, x, y, p.suit || (p.skin === 'default' && p.id ? 'ally' : p.skin), T, { flip: Math.cos(p.aim) < 0, bob, moving })) Art.sprite(cx, 'player', x, y, 2, outfits[p.skin] || COLOR[p.id], { flip: Math.cos(p.aim) < 0, bob });
             const dx = Math.cos(p.aim), dy = Math.sin(p.aim);
             for (let a = 10; a <= 17; a += 2) { block(x + dx * a - 2, y + dy * a + bob + 2, 4, 4, '#141727'); if (a > 12) block(x + dx * a - 1, y + dy * a + bob + 2, 3, 2, c) }
             cx.globalAlpha = 1;
@@ -651,7 +651,7 @@
         if (s.type === 'input' && net.isHost) {
             if (s.loadout && typeof s.loadout === 'object') {
                 netGuestLoadout = s.loadout;
-                if (hosting() && T < 2 && players[1]) { const p = players[1], set = makePlayer(1, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod }) }
+                if (hosting() && T < 2 && players[1]) { const p = players[1], set = makePlayer(1, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod }) }
             }
             if (!hosting()) return;
             remoteKeys = {}; for (const k of Array.isArray(s.keys) ? s.keys : []) if (actionCodes.includes(k)) remoteKeys[k] = true;

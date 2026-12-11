@@ -2,7 +2,7 @@
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const assert = require('node:assert/strict');
-const { runInNewContext } = require('node:vm');
+const { createContext, runInContext } = require('node:vm');
 const { test } = require('node:test');
 const source = name => readFileSync(join(__dirname, '../public', name), 'utf8');
 
@@ -28,8 +28,9 @@ function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile
         getElementById: id, querySelectorAll: () => Object.values(triggers), addEventListener() {},
         createElementNS: (namespaceURI, tag) => Object.assign(new Element(tag), { namespaceURI }) };
     const window = { NeonCloud: cloud, dispatchEvent() {}, addEventListener() {} };
-    runInNewContext(source('ui/hangar.js'), { window, document: doc, CustomEvent: class {},
+    const context = createContext({ window, document: doc, CustomEvent: class {},
         localStorage: { getItem: k => values.get(k), setItem: (k, v) => values.set(k, v) } });
+    for(const f of ['game/suits.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
     return { api: window.NeonHangar, body: id('hangarBody'), wallet: id('wallet'), triggers, values };
 }
 const itemStarts = (view, name) => view.body.find(e => e.tag === 'article' && e.text.trimStart().startsWith(name)).find(e => e.tag === 'button');
@@ -47,9 +48,9 @@ test('Taquilla equips owned colors and persists tiered permanent upgrade purchas
     view.triggers.shop.click();
     assert.doesNotMatch(view.body.text, /MEJORAS PERMANENTES/);
     view.triggers.locker.click();
-    assert.doesNotMatch(view.body.text, /Brasa|Vacío/);
+    assert.match(view.body.text, /TRAJE EQUIPADO|PERSONALIZAR TRAJE/);
     assert.match(view.body.text, /MEJORAS PERMANENTES/);
-    await itemStarts(view, 'Ion').click();
+    await view.body.find(e => e.tag==='article' && e.text.trimStart().startsWith('Ion')).find(e => e.tag==='button' && e.textContent==='Equipar').click();
     assert.equal(view.api.loadout().skin, 'ion');
     await itemStarts(view, 'Reparación').click();
     assert.equal(view.api.loadout().regen, 1);
@@ -87,4 +88,27 @@ test('online purchases use the server receipt and preserve compatibility with an
     assert.deepEqual(calls, ['armor']);
     assert.equal(upgraded.api.loadout().armor, 1);
     assert.equal(upgraded.wallet.textContent, '40');
+});
+
+test('Taquilla previews, buys and equips separate slots, then resets by equipping a set', async () => {
+    const view = hangar({ neons: 360, skins: ['default','void'] });
+    const buttonNamed = (name, root = view.body) => root.find(e => e.tag === 'button' && e.textContent === name);
+    const rowNamed = name => view.body.find(e => e.tag === 'article' && e.text.trimStart().startsWith(name));
+    view.triggers.locker.click();
+    buttonNamed('Casco').click();
+    buttonNamed('Probar', rowNamed('Brasa')).click();
+    assert.match(view.body.text,/VISTA PREVIA · SIN EQUIPAR/);
+    assert.equal(view.api.loadout().suit.helmet,'default');
+    await buttonNamed('35 ◆',rowNamed('Brasa')).click();
+    assert.equal(view.wallet.textContent,'325');
+    await buttonNamed('Equipar',rowNamed('Brasa')).click();
+    buttonNamed('Patrón').click();
+    await buttonNamed('85 ◆',rowNamed('Doble destello')).click();
+    await buttonNamed('Equipar',rowNamed('Doble destello')).click();
+    const saved=hangar({},null,view.values);assert.equal(saved.wallet.textContent,'240');
+    assert.deepEqual(JSON.parse(JSON.stringify(saved.api.loadout().suit)),{helmet:'ember',body:'default',boots:'default',visor:'default',pattern:'flare'});
+    buttonNamed('Conjuntos').click();
+    await buttonNamed('Equipar',rowNamed('Vacío')).click();
+    assert.deepEqual(JSON.parse(JSON.stringify(view.api.loadout().suit)),{helmet:'void',body:'void',boots:'void',visor:'void',pattern:'stars'});
+    assert.equal(view.wallet.textContent,'240');
 });

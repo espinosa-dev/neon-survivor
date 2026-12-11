@@ -15,11 +15,11 @@ npm run test:browser
 
 ### Qué comprueban las pruebas
 
-- Mundo determinista: cuatro cuadrantes y mezcla de color, menos obstáculos, área inicial segura, satélites con tiempo continuo (reinicio, recompensa única y replicación), y daño térmico por proximidad.
+- Mundo determinista: cuatro cuadrantes, aparición del 50 % y como máximo un satélite por cuadrante, cuenta de captura continua, y daño por proximidad de soles y agujeros de gusano.
 - Rupturas: marcador fuera de cámara, vuelta sin perder la run al caer, y regreso solo después del núcleo de XP y las elecciones al vencer.
-- Habilidades: efectos, recarga, mejoras iniciales y fusiones irreversibles de hasta tres efectos. Los orbes se mantienen pegados al piloto en movimiento.
+- Habilidades: inicio sin equipar, adquisición sin reemplazo, cuatro rangos, opciones ponderadas, recarga mínima de 2 s y fusión irreversible con hasta tres efectos conservando sus niveles. Los orbes siguen al piloto en movimiento.
 - Oleadas sin límite fijo; jefe a los 20:00, invocación de minijefes y bloqueo hasta 45:00. El test adelanta el reloj; no sustituye una sesión humana de 45 minutos para afinar la dificultad.
-- Chrome: viewport completo, mapa y coordenadas negativas, habilidades y recargas separadas en el mismo teclado y en dos clientes LAN; sala de dos plazas, reloj, reconexión y cierre.
+- Chrome: viewport completo, barras HP/XP, reloj pixelado y arranque con huecos vacíos. Una copia temporal del juego recibe XP de prueba para comprobar la elección y activación en solitario, teclado compartido y LAN (la compilación del juego no tiene ese acceso). También se comprueban sala, reloj, reconexión y cierre.
 - Hangar: animación y movimiento reducido, paneles, color equipado, compras, moneda, ranking y sonido persistente. El progreso de cuenta se verifica con adaptador simulado.
 
 Para exportar la lámina del bestiario (20 sprites), ejecuta desde PowerShell:
@@ -39,12 +39,12 @@ La migración y el archivo `tests/supabase-check.sql` se probaron en PostgreSQL 
 
 ## Prueba manual de aceptación online
 
-Aplica las tres migraciones en orden en el proyecto de prueba antes de abrir el preview.
+Aplica en orden todas las migraciones de `supabase/migrations/` en el proyecto de prueba antes de abrir el preview. Ejecuta las comprobaciones SQL `supabase-check.sql`, `supabase-missions.sql` y `supabase-suits.sql` en desarrollo, no en producción.
 
 1. Abre el mismo preview en dos perfiles de navegador diferentes. Crea dos nombres de usuario de prueba e inicia sesión. Confirma alias, cierre de sesión y que uno no ve el hangar del otro.
-2. Crea una sala por Internet, entra con el código de seis caracteres desde el segundo perfil e inicia. Prueba movimiento, las cuatro habilidades, caída y reanimación en ambos equipos.
+2. Crea una sala por Internet, entra con el código de seis caracteres desde el segundo perfil e inicia. Prueba movimiento, confirma las cuatro ranuras vacías y recoge XP para adquirir la primera habilidad. Comprueba caída, reanimación y recargas independientes en cada equipo.
 3. Entra por el agujero negro y prueba una victoria y una derrota. Comprueba el traslado, la cuenta atrás, núcleo de XP, mejoras y fusión y la vuelta a la posición de entrada.
-4. Termina una run elegible, comprueba los neones y las tablas, reclama una misión y compra un aspecto o una mejora. Recarga para comprobar persistencia.
+4. Termina una run elegible, comprueba neones y tablas, reclama un contrato diario o semanal y compra un conjunto, una pieza o un estampado. Equipa la combinación y comprueba el aspecto en la siguiente run y en el otro cliente. Recarga para comprobar persistencia.
 5. Si falla el alta, comprueba que el hook esté activo y que el proyecto de prueba permita alta sin confirmar correo. Si falla la sala, comprueba configuración pública, migración, canal privado y autorización Realtime. No desactives la seguridad para probar.
 
 **Estado:** se verificaron los modos locales, la migración en PostgreSQL efímero y la UI de cuenta con un adaptador simulado. La prueba completa del servicio alojado requiere un proyecto independiente de Supabase accesible.

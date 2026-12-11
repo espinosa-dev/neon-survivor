@@ -3,6 +3,8 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const FORMAT = new Intl.NumberFormat('es-ES');
+  const Missions = window.NeonMissions;
+  const DEADLINE_FORMAT = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
   const num = n => FORMAT.format(n);
   const timer = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
   const cap = (n, limit = 1e9) => Math.min(limit, Math.max(0, Math.floor(Number(n) || 0)));
@@ -34,7 +36,7 @@
   function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true } catch { return false } }
   function cleanProfile(o = {}) {
     const x = o && typeof o === 'object' ? o : {}, skins = Array.isArray(x.skins) ? [...new Set(['default', ...x.skins.filter(s => Object.hasOwn(SKINS, s))])] : ['default'];
-    return { neons: cap(x.neons), skins, skin: skins.includes(x.skin) ? x.skin : 'default', ...Object.fromEntries(Object.keys(STATS).map(id => [id, cap(x[id], 5)])), hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), claimed: Array.isArray(x.claimed) ? [...new Set(x.claimed.filter(m => Object.hasOwn(MISSIONS, m)))] : [] }
+    return { neons: cap(x.neons), skins, skin: skins.includes(x.skin) ? x.skin : 'default', ...Object.fromEntries(Object.keys(STATS).map(id => [id, cap(x[id], 5)])), hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), claimed: Array.isArray(x.claimed) ? [...new Set(x.claimed.filter(m => Object.hasOwn(MISSIONS, m)))] : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 4) : null }
   }
   function cleanResult(x = {}) { return { time: cap(x.time, 86400), score: cap(x.score, 1e8), kills: cap(x.kills, 100000), rifts: cap(x.rifts, 100), mode: MODES.has(x.mode) ? x.mode : 'solo' } }
   function cleanRow(o) { return { ...cleanResult(o), name: (typeof o.name === 'string' ? o.name : 'Piloto').slice(0, 24) } }
@@ -49,6 +51,7 @@
   function localSave() { saveOK = save(LOCAL_KEY, { profile: local, rows: localRows }) }
   const isCloud = () => cloudStatus().signedIn;
   const profile = () => isCloud() ? account || cleanProfile() : local;
+  const recurring = p => isCloud() ? Missions.remote(p.recurring) : Missions.view(p.missionLedger);
   function localRank() {
     const time = [...localRows].sort((a, b) => b.time - a.time || b.score - a.score).slice(0, 10), score = [...localRows].sort((a, b) => b.score - a.score || b.time - a.time).slice(0, 10);
     return { time, score }
@@ -66,12 +69,14 @@
   function drawHeader() {
     const me = cloudStatus(), p = profile();
     $('wallet').textContent = num(p.neons);
-    const complete = Object.entries(MISSIONS).filter(([id, m]) => p[m.metric] >= m.goal && !p.claimed.includes(id)).length;
+    const complete = Object.entries(MISSIONS).filter(([id, m]) => p[m.metric] >= m.goal && !p.claimed.includes(id)).length + recurring(p).filter(m => !m.claimed && m.progress >= m.goal).length;
     $('missionBadge').textContent = complete ? '! ' + complete : '';
     $('pilotBtn').textContent = me.signedIn ? (me.name || 'CUENTA') : 'PILOTO INVITADO';
-    if (displayedSkin !== p.skin) {
-      displayedSkin = p.skin;
-      window.dispatchEvent(new CustomEvent('neon:loadout', { detail: { skin: p.skin } }));
+    const look = JSON.stringify(p.suit);
+    if (displayedSkin !== look) {
+      displayedSkin = look;
+      paintAvatar($('lockerAvatar'), p.suit, 34);
+      window.dispatchEvent(new CustomEvent('neon:loadout', { detail: { skin: p.skin, suit: p.suit } }));
     }
   }
   async function refresh(redraw = true) {
@@ -99,9 +104,8 @@
     return doAction(async () => {
       if (isCloud()) {
         if (type === 'buy' && EXTENDED_STATS.includes(item) && !account?.hasExtendedStats) throw Error('La mejora todavía no está disponible en este servidor.');
-        const api = cloud(), res = await api[type](item);
-        if (res && typeof res.neons === 'number') account = cleanProfile(res);
-        else account = cleanProfile(await api.profile());
+        const api = cloud(); await api[type](item);
+        account = cleanProfile(await api.profile());
       } else {
         if (type === 'buy') {
           if (Object.hasOwn(SKINS, item)) {
@@ -115,13 +119,22 @@
           } else throw Error('Artículo desconocido.');
         } else if (type === 'equip') {
           if (!local.skins.includes(item)) throw Error('Primero desbloquea este aspecto.');
-          local.skin = item;
+          local.skin = item; local.suit = window.NeonSuits.fullSet(item);
         } else if (type === 'claim') {
+          if (item.startsWith('daily:') || item.startsWith('weekly:')) {
+            const latest = read(LOCAL_KEY)?.profile;
+            if (latest) local = cleanProfile(latest);
+            const gained = Missions.claim(local.missionLedger, item);
+            if (!gained) throw Error('Este contrato ya se cobró, caducó o no se ha completado.');
+            local.neons += gained; localSave();
+            return 'Recompensa recibida: +' + num(gained) + ' neones.';
+          }
           const m = MISSIONS[item]; if (!m || local.claimed.includes(item) || local[m.metric] < m.goal) throw Error('Recompensa no disponible.');
           local.neons += m.neons; local.claimed.push(item); if (m.skin && !local.skins.includes(m.skin)) local.skins.push(m.skin);
         }
         localSave()
       }
+      if (type === 'buy' || type === 'equip') suitPreview = null;
       return { buy: 'Compra completada.', equip: 'Aspecto equipado.', claim: 'Recompensa recibida.' }[type]
     })
   }
@@ -143,11 +156,83 @@
     });
     return [balance(p), ...skins];
   }
+  let suitSlot = 'set', suitPreview = null;
+  const Cosmetics = window.NeonSuits;
+  function paintAvatar(c, suit, size) {
+    const ctx = c?.getContext?.('2d'); if (!ctx) return;
+    ctx.clearRect(0, 0, c.width, c.height);
+    window.NeonSpriteArt?.drawPilot(ctx, c.width / 2, c.height / 2, suit, 0, { size });
+  }
+  function sameSuit(a, b) { return Object.keys(Cosmetics.slots).every(k => a[k] === b[k]); }
+  function previewSuit(p, next) {
+    suitPreview = sameSuit(p.suit, next) ? null : next;
+    render();
+  }
+  function suitMutation(action, slot, id) {
+    return doAction(async () => {
+      const current = profile(), price = Cosmetics.price(slot, id), owns = Cosmetics.owns(current, slot, id);
+      if (action === 'equip' ? !owns : owns || price === null || price <= 0) throw Error('Esta pieza no está disponible.');
+      if (action === 'buy' && current.neons < price) throw Error('No tienes suficientes neones.');
+      if (isCloud()) {
+        if (!account?.hasSuit) throw Error('La personalización requiere la nueva versión del servidor.');
+        const api = cloud();
+        await api[action === 'buy' ? 'buySuit' : 'equipSuit'](slot, id);
+        account = cleanProfile(await api.profile());
+      } else {
+        if (action === 'buy') { local.neons -= price; local.suitParts.push(Cosmetics.token(slot, id)); }
+        else local.suit = { ...local.suit, [slot]: id };
+        localSave();
+      }
+      suitPreview = null;
+      return action === 'buy' ? 'Pieza desbloqueada.' : 'Pieza equipada.'
+    });
+  }
+  function lockerPreview(p) {
+    const suit = suitPreview || p.suit, c = elem('canvas', 'suit-canvas');
+    c.width = c.height = 96;c.setAttribute('aria-hidden', 'true');
+    const wrap = put(elem('figure', 'suit-preview'), c);
+    const legend = Object.entries(Cosmetics.slots).map(([slot, label]) => {
+      const catalog = slot === 'pattern' ? Cosmetics.patterns : Cosmetics.colours;
+      return label + ': ' + catalog[suit[slot]].name;
+    }).join(' · ');
+    const title = put(elem('div'), elem('b', suitPreview ? 'suit-try' : '', suitPreview ? 'VISTA PREVIA · SIN EQUIPAR' : 'TRAJE EQUIPADO'), elem('small', '', legend));
+    if (suitPreview) title.append(button('Volver al equipado', () => { suitPreview = null; render(); }));
+    wrap.append(title);paintAvatar(c, suit, 90);return wrap;
+  }
+  function lockerEditor(p) {
+    const card = put(elem('section','suit-editor'), elem('h3','','PERSONALIZAR TRAJE'));
+    const tabs = elem('div', 'suit-tabs');
+    for (const [id,label] of [['set','Conjuntos'],...Object.entries(Cosmetics.slots)]) {
+      const tab = button(label, () => { suitSlot = id; suitPreview = null; render(); });
+      tab.setAttribute('aria-pressed', String(suitSlot === id));tabs.append(tab)
+    }
+    card.append(tabs);
+    if (suitSlot === 'set') {
+      card.append(elem('p','module-caption','Los conjuntos incluyen todos sus colores y el patrón asociado. También puedes combinar piezas.'));
+      for (const [id, skin] of Object.entries(SKINS)) {
+        const own = p.skins.includes(id), next = Cosmetics.fullSet(id), equipped = sameSuit(p.suit,next);
+        const equip = own ? button(equipped ? 'Equipado' : 'Equipar', mutate('equip',id),'tile-btn',equipped)
+          : button(skin.price === null ? 'Misión' : skin.price + ' ◆', mutate('buy',id),'tile-btn',skin.price === null || p.neons < skin.price);
+        const actions = put(elem('div','suit-actions'), button('Probar', () => previewSuit(p,next),'tile-btn',equipped),equip);
+        card.append(skinItem(id,skin,actions));
+      }
+    } else {
+      const slot = suitSlot, catalog = slot === 'pattern' ? Cosmetics.patterns : Cosmetics.colours;
+      if (isCloud() && !account?.hasSuit) card.append(elem('p','module-caption','El servidor todavía no admite guardar piezas por separado.'));
+      for (const [id, item] of Object.entries(catalog)) {
+        const next = { ...p.suit, [slot]:id }, own = Cosmetics.owns(p,slot,id), cost = Cosmetics.price(slot,id), equipped = p.suit[slot] === id;
+        const chip = elem('span','suit-chip');chip.dataset.colour=id;chip.setAttribute('aria-hidden','true');
+        const title = put(elem('b'),chip,document.createTextNode(item.name));
+        const disabled = isCloud() && !account?.hasSuit;
+        const action = own ? button(equipped ? 'Equipado' : 'Equipar', suitMutation('equip',slot,id),'tile-btn',equipped || disabled)
+          : button(cost === null ? 'Misión' : cost + ' ◆', suitMutation('buy',slot,id),'tile-btn',cost === null || p.neons < cost || disabled);
+        card.append(put(elem('article','shop-item'),title,put(elem('div','suit-actions'),button('Probar', () => previewSuit(p,next),'tile-btn',equipped),action)));
+      }
+    }
+    return card
+  }
   function renderLocker() {
-    const p = profile(), owned = Object.entries(SKINS).filter(([id]) => p.skins.includes(id));
-    const skins = put(elem('section'), elem('h3', '', 'COLORES DEL PILOTO'),
-      elem('p', 'module-caption', 'Equipa los aspectos que has comprado o ganado en misiones.'),
-      ...owned.map(([id, skin]) => skinItem(id, skin, button(p.skin === id ? 'Equipado' : 'Equipar', mutate('equip', id), 'tile-btn', p.skin === id))));
+    const p = profile();
     const stats = put(elem('section'), elem('h3', '', 'MEJORAS PERMANENTES'),
       elem('p', 'module-caption', 'Se aplican desde el inicio de cada partida.'));
     if (isCloud() && !account?.hasExtendedStats) {
@@ -166,15 +251,38 @@
     }
     const notices = [balance(p)];
     if (!isCloud() && !saveOK) notices.push(elem('p', 'module-caption', 'El navegador no permite guardar las mejoras al cerrar.'));
-    return [...notices, put(elem('div', 'pane-columns pilot-loadout'), skins, stats)];
+    return [...notices, put(elem('div','locker-layout'), lockerPreview(p), put(elem('div','locker-controls'), lockerEditor(p), stats))];
   }
+  const MISSION_TITLES = { kills: 'LIMPIEZA ORBITAL', rifts: 'SALTO A LA SINGULARIDAD', time: 'RESISTENCIA ESTELAR', runs: 'PATRULLA DEL VACÍO' };
   function renderMissions() {
     const p = profile();
-    return [elem('p', 'module-caption', 'Los contratos se completan entre partidas. Reclama aquí los premios.'), ...Object.entries(MISSIONS).map(([id, m]) => {
-      const progress = elem('progress'); progress.max = m.goal; progress.value = Math.min(m.goal, p[m.metric]); progress.setAttribute('aria-label', m.name);
-      const completed = p.claimed.includes(id), pct = Math.min(m.goal, p[m.metric]);
-      return put(elem('article', 'mission'), put(elem('div'), elem('b', '', m.name), elem('p', '', m.text), elem('em', '', num(m.neons) + ' neones' + (m.skin ? ' + aspecto Vacío' : ''))), button(completed ? 'Reclamada' : pct >= m.goal ? 'Reclamar' : pct + '/' + m.goal, mutate('claim', id), 'tile-btn', completed || pct < m.goal), progress)
-    })]
+    function missionCard(id, name, details, goal, earned, reward, taken) {
+      const meter = elem('progress'); meter.max = goal; meter.value = Math.min(goal, earned); meter.setAttribute('aria-label', name);
+      return put(elem('article', 'mission'), put(elem('div'), elem('b', '', name), elem('p', '', details),
+        elem('em', '', reward)), button(taken ? 'Reclamada' : earned >= goal ? 'Reclamar' : earned + '/' + goal,
+        mutate('claim', id), 'tile-btn', taken || earned < goal), meter);
+    }
+    const cards = recurring(p);
+    const periods = [['daily', 'DIARIAS'], ['weekly', 'SEMANALES']].map(([key, title]) => {
+      const group = put(elem('section', 'rank-pane'), elem('h3', '', title));
+      const rows = cards.filter(m => m.period === key);
+      if (!rows.length) return put(group, elem('p', '', 'Sin contratos sincronizados para este período.'));
+      put(group, elem('p', 'module-caption', 'Se renuevan: ' + DEADLINE_FORMAT.format(new Date(rows[0].ends))));
+      for (const m of rows) {
+        const description = { kills: 'Elimina ' + m.goal + ' enemigos', rifts: m.goal === 1 ? 'Vence a un jefe en un agujero negro' : 'Vence a ' + m.goal + ' jefes en agujeros negros',
+          time: 'Sobrevive ' + timer(m.goal) + ' en total', runs: 'Termina ' + m.goal + ' runs' }[m.metric];
+        const shown = m.metric === 'time' ? timer(m.progress) + ' / ' + timer(m.goal) : m.progress + ' / ' + m.goal;
+        put(group, missionCard(m.id, MISSION_TITLES[m.metric], description + ' · ' + shown,
+          m.goal, m.progress, num(m.reward) + ' neones', m.claimed));
+      }
+      return group;
+    });
+    const lasting = put(elem('section', 'rank-pane'), elem('h3', '', 'PERMANENTES'));
+    for (const [id, m] of Object.entries(MISSIONS)) {
+      put(lasting, missionCard(id, m.name, m.text, m.goal, p[m.metric], num(m.neons) + ' neones' + (m.skin ? ' + aspecto Vacío' : ''), p.claimed.includes(id)));
+    }
+    return [elem('p', 'module-caption', 'El progreso se suma al terminar cada run. Reclama los contratos antes de que se renueven.'),
+      put(elem('div', 'pane-columns'), ...periods), lasting];
   }
   function renderRanking() {
     const r = currentRank();
@@ -250,12 +358,15 @@
   const PANELS = { locker: ['02 / INVENTARIO', 'TAQUILLA', renderLocker], shop: ['01 / EQUIPAMIENTO', 'TIENDA DE NEONES', renderShop], missions: ['03 / CONTRATOS', 'MISIONES', renderMissions], ranking: ['04 / TELEMETRÍA', 'RANKINGS', renderRanking], settings: ['06 / CONFIGURACIÓN', 'AJUSTES', renderSettings], account: ['05 / IDENTIFICACIÓN', 'CUENTA DE PILOTO', renderAccount] };
   function render() {
     const p = PANELS[panel]; if (!p) return;
+    $('hangarDialog').setAttribute('data-module',panel);
     $('hangarKicker').textContent = p[0]; $('hangarTitle').textContent = p[1]; $('hangarBody').replaceChildren(...p[2]())
   }
   function open(which) {
-    if (!Object.hasOwn(PANELS, which)) return; panel = which; message(''); render();
+    if (!Object.hasOwn(PANELS, which)) return;
+    if (panel !== which) suitPreview = null;
+    panel = which; message(''); render();
     if (!$('hangarDialog').open) $('hangarDialog').showModal();
-    if (which === 'ranking') void refresh()
+    if (which === 'ranking' || (which === 'missions' && isCloud())) void refresh()
   }
   async function toggleFullscreen() {
     try {
@@ -276,9 +387,10 @@
   }
   document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => open(b.dataset.panel));
   $('hangarClose').onclick = () => $('hangarDialog').close();
-  $('hangarDialog').addEventListener('close', () => { panel = ''; message('') });
+  $('hangarDialog').addEventListener('close', () => { if (!$('hangarDialog').open) { panel = ''; suitPreview = null; message('') } });
   for (const k of ['gameFullscreenBtn']) $(k).onclick = toggleFullscreen;
   document.addEventListener('fullscreenchange', updateFullButton);
+  window.addEventListener('focus', () => { if (!busy) { drawHeader(); if (panel === 'missions') { render(); if (isCloud()) void refresh(); } } });
   window.addEventListener('neon:account', () => { connectStatus(); if (panel === 'account' && !busy) render(); void refresh() });
   async function recordRun(result) {
     const x = cleanResult(result), reward = Math.min(250, Math.floor(x.time / 8) + Math.floor(x.kills / 4) + x.rifts * 30);
@@ -291,13 +403,14 @@
       return
     }
     local.neons += reward; local.runs++; local.kills += x.kills; local.rifts += x.rifts; local.time += x.time;
+    local.missionLedger = Missions.addRun(local.missionLedger, x);
     const candidates = [...localRows, { ...x, name: 'Invitado' }];
     const byTime = [...candidates].sort((a, b) => b.time - a.time || b.score - a.score).slice(0, 10);
     const byScore = [...candidates].sort((a, b) => b.score - a.score || b.time - a.time).slice(0, 10);
     localRows = [...new Set([...byTime, ...byScore])]; localSave(); drawHeader();
     output.textContent = '+' + num(reward) + ' NEONES ◆'
   }
-  window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
+  window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, suit: { ...p.suit }, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
   const glyph = {
     N: ['10001', '11001', '11001', '10101', '10011', '10011', '10001'],
     E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
