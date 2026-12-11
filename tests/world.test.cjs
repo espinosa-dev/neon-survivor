@@ -6,6 +6,13 @@ const path = require('node:path');
 const vm = require('node:vm');
 const world = require('../public/game/world.js');
 const seed = 41;
+const getSatellite = (api, s) => {
+  for (let q = 0; q < 4; q++) {
+    const slot = api.satelliteCell(q, s);
+    if (slot) return api.objectAt(slot.gx, slot.gy, s);
+  }
+  throw Error('Expected at least one satellite for this test seed');
+};
 const makePlayer = (x, y, id = 0, hp = 40) => ({ id, x, y, hp, max: 100, r: 13 });
 const steps = (state, n, players, effects) => {
   for (let i = 0; i < n; i++) state.tick(1 / 60, seed, players, effects);
@@ -39,8 +46,35 @@ test('rock density is reduced, deterministic, and the pilots have a safe launch'
   const p = makePlayer(rock.x, rock.y); world.resolve(p, seed);
   assert.ok(Math.hypot(p.x - rock.x, p.y - rock.y) + 1e-8 >= p.r + rock.r);
 });
+test('each biome rolls independently for at most one satellite, far from the others', () => {
+  const count = [0, 0, 0, 0], seen = new Set(), samples = 2048;
+  for (let s = 0; s < samples; s++) {
+    let mask = 0;
+    for (let q = 0; q < 4; q++) {
+      const slot = world.satelliteCell(q, s);
+      assert.deepEqual(slot, world.satelliteCell(q, s));
+      if (slot) { count[q]++; mask |= 1 << q }
+    }
+    seen.add(mask);
+  }
+  assert.equal(seen.size, 16, 'all four quadrants can succeed or fail independently');
+  for (const n of count) assert.ok(n > samples * .45 && n < samples * .55, 'about half of seeds should spawn a satellite in each quadrant');
+  for (const s of [0, 41, 762, 1575]) {
+    const satellites = [];
+    for (let y = -24; y < 24; y++) for (let x = -24; x < 24; x++) {
+      const o = world.objectAt(x, y, s);
+      if (o?.type === 'satellite') satellites.push(o);
+    }
+    const quadrants = new Set(satellites.map(o => world.district(o.x, o.y).name));
+    assert.equal(quadrants.size, satellites.length);
+    assert.equal(satellites.length, [0, 1, 2, 3].filter(q => world.satelliteCell(q, s)).length);
+    for (const a of satellites) for (const b of satellites) if (a !== b) {
+      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 1200, 'quadrants give satellites enough separation');
+    }
+  }
+});
 test('satellite dwell is uninterrupted, rewarded once, removed, and replicated', () => {
-  const satellite = world.objectAt(1, 0, seed), state = world.createRun(), guest = world.createRun();
+  const satellite = getSatellite(world, seed), state = world.createRun(), guest = world.createRun();
   assert.equal(satellite.type, 'satellite');
   const p = makePlayer(satellite.x, satellite.y), rewards = [];
   const cb = { claim: (player, item) => {
@@ -60,7 +94,7 @@ test('satellite dwell is uninterrupted, rewarded once, removed, and replicated',
   steps(state, clearSteps * 2, [p], cb); assert.equal(rewards.length, 1);
 });
 test('co-op players cannot pass progress to each other or double-claim a satellite', () => {
-  const o = world.objectAt(1, 0, seed), s = world.createRun(), a = makePlayer(o.x, o.y, 0), b = makePlayer(o.x + 200, o.y, 1), paid = [];
+  const o = getSatellite(world, seed), s = world.createRun(), a = makePlayer(o.x, o.y, 0), b = makePlayer(o.x + 200, o.y, 1), paid = [];
   const cb = { claim: p => paid.push(p.id) };
   steps(s, 150, [a, b], cb); a.x += 200; b.x -= 200;
   steps(s, 30, [a, b], cb); assert.deepEqual(paid, []);
@@ -77,6 +111,18 @@ test('sun damage is proximity-only and rises toward the core', () => {
   p.x = o.x; state.tick(1 / 60, seed, [p], cb);
   assert.deepEqual(h, [3, 14]); assert.equal(world.isHazard(o.x, o.y, 10, seed), true);
 });
+test('wormhole has a distinct warning field and proximity damage without a collision', () => {
+  const o = world.objectAt(-2, 1, seed), state = world.createRun(), h = [];
+  assert.equal(o.type, 'wormhole');
+  assert.equal(world.solid(o.x, o.y, 13, seed), false);
+  assert.equal(world.isHazard(o.x, o.y, 0, seed), true);
+  assert.equal(world.isHazard(o.x + o.reach + 1, o.y, 0, seed), false);
+  const p = makePlayer(o.x + o.reach + 1, o.y), cb = { hurt: (_, damage) => h.push(damage) };
+  steps(state, 1, [p], cb); assert.deepEqual(h, []);
+  p.x -= 2; steps(state, 1, [p], cb);
+  p.x = o.x; steps(state, 1, [p], cb); assert.deepEqual(h, [3, 17]);
+  assert.ok(state.points({ x: o.x - 100, y: o.y - 100 }, 200, 200, seed).some(p => p.type === 'wormhole'));
+});
 test('browser global renders transition tile buffers and satellite progress into the viewport', () => {
   let created = 0, images = 0, labels = 0, stops = 0;
   const fake = () => ({
@@ -91,7 +137,7 @@ test('browser global renders transition tile buffers and satellite progress into
   browser.drawWorld(c, cam, 1300, 900, seed);
   assert.ok(created > 0 && images === created && stops > 0);
   const cacheCount = created; browser.drawWorld(c, cam, 1300, 900, seed); assert.equal(created, cacheCount);
-  const o = browser.objectAt(1, 0, seed), live = browser.createRun();
+  const o = getSatellite(browser, seed), live = browser.createRun();
   live.tick(1 / 60, seed, [makePlayer(o.x, o.y)]);
-  live.draw(c, cam, 1300, 900, seed, 4); assert.equal(labels, 1);
+  live.draw(c, { x: o.x - 80, y: o.y - 80 }, 160, 160, seed, 4); assert.equal(labels, 1);
 });

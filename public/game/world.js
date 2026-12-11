@@ -26,15 +26,28 @@
     });
   }
   const tileCache = new Map(), rgb = c => 'rgb(' + c.map(Math.round).join(',') + ')';
+  // One independent 50% roll per quadrant; reflected cells keep them away from shared borders.
+  function satelliteCell(q, seed) {
+    if (hash(q, 83, seed ^ 0x47c09f5b) % 2 !== 0) return null;
+    const gx = 2 + hash(q, 91, seed ^ 0x5d1f1082) % 4;
+    const gy = 2 + hash(q, 97, seed ^ 0x12bac34f) % 4;
+    return { gx: q & 1 ? -1 - gx : gx, gy: q & 2 ? -1 - gy : gy };
+  }
+  const hazard = o => o.type === 'sun' || o.type === 'wormhole';
   function objectAt(gx, gy, seed) {
     const h = hash(gx, gy, seed ^ 0x9de8d1), id = gx + ':' + gy, pick = h % 100;
     if (gx === 0 && gy === 0 || gx === -1 && gy === 0 || gx === 0 && Math.abs(gy) === 1) return null;
-    const type = gx === 1 && gy === 0 ? 'satellite' : gx === -2 && gy === -1 ? 'sun' :
-      pick < 6 ? 'satellite' : pick < 9 ? 'sun' : pick < 35 ? 'rock' : null;
+    const ax = gx < 0 ? -1 - gx : gx, ay = gy < 0 ? -1 - gy : gy;
+    const slot = ax >= 2 && ax <= 5 && ay >= 2 && ay <= 5 ?
+      satelliteCell((gx < 0 ? 1 : 0) + (gy < 0 ? 2 : 0), seed) : null;
+    const type = slot?.gx === gx && slot?.gy === gy ? 'satellite' :
+      gx === -2 && gy === -1 ? 'sun' : gx === -2 && gy === 1 ? 'wormhole' :
+      pick < 3 ? 'sun' : pick < 5 ? 'wormhole' : pick < 31 ? 'rock' : null;
     if (!type) return null;
     const x = gx * CELL + 104 + ((h >>> 9) % 72), y = gy * CELL + 104 + ((h >>> 19) % 72);
     if (type === 'satellite') return { id, type, x, y, r: 18, h, xp: 7 + (h >>> 15) % 5, heal: HEAL };
     if (type === 'sun') return { id, type, x, y, r: 32, reach: 116 + ((h >>> 17) % 10), h };
+    if (type === 'wormhole') return { id, type, x, y, r: 33, reach: 98 + (h >>> 17) % 9, h };
     const planet = (h >>> 8) % 8 === 0;
     return { id, type, x, y, r: planet ? 44 + (h >>> 14) % 15 : 17 + (h >>> 14) % 20, planet, h };
   }
@@ -62,7 +75,7 @@
   }
   function isHazard(x, y, r, seed) {
     let inside = false;
-    near(x, y, r + 128, seed, o => { if (o.type === 'sun' && (x - o.x) ** 2 + (y - o.y) ** 2 < (r + o.reach) ** 2) inside = true });
+    near(x, y, r + 128, seed, o => { if (hazard(o) && (x - o.x) ** 2 + (y - o.y) ** 2 < (r + o.reach) ** 2) inside = true });
     return inside;
   }
   function rect(c, col, x, y, w, h) { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h) }
@@ -149,6 +162,28 @@
       rect(c, i % 2 ? '#ffa843' : '#fff3aa', x + dx, y + dy, 3 + h % 5, 3);
     }
   }
+  function drawWormhole(c, o, t) {
+    const { x, y, reach } = o, spin = t * .8 + o.h % 7;
+    const aura = c.createRadialGradient(x, y, 10, x, y, reach);
+    aura.addColorStop(0, '#648bff44'); aura.addColorStop(.58, '#435bdb30'); aura.addColorStop(1, '#4b40db00');
+    rect(c, aura, x - reach, y - reach, reach * 2, reach * 2);
+    c.strokeStyle = '#9b8cff99'; c.lineWidth = 2;
+    for (let i = 0; i < 10; i++) {
+      const a = i * TAU / 10 + spin * .14;
+      c.beginPath(); c.arc(x, y, reach - 1, a, a + .31); c.stroke();
+    }
+    pixelDisc(c, '#271d5d', x, y, o.r + 5);
+    pixelDisc(c, '#151030', x, y, o.r - 3);
+    for (let arm = 0; arm < 3; arm++) {
+      for (let i = 0; i < 22; i++) {
+        const a = spin + i * .23 + arm * TAU / 3, d = 43 - i * 1.53;
+        const size = i > 14 ? 3 : 5, xp = x + Math.cos(a) * d, yp = y + Math.sin(a) * d;
+        rect(c, ['#615deb', '#4bc8ff', '#d2acff'][arm], xp - size / 2, yp - size / 2, size, size);
+        if (i % 5 === 0) rect(c, '#d6f1ff', xp, yp, 2, 2);
+      }
+    }
+    pixelDisc(c, '#09091a', x, y, 9);
+  }
   function drawSatellite(c, o, t, charge) {
     const { x, y } = o;
     if (charge > 0) {
@@ -181,18 +216,18 @@
       const candidates = new Map();
       for (const p of players) {
         if (p.hp <= 0) continue;
-        let sun = 0;
+        let damage = 0;
         near(p.x, p.y, 128, seed, o => {
           const d2 = dist2(p, o);
-          if (o.type === 'sun' && d2 < o.reach ** 2) {
+          if (hazard(o) && d2 < o.reach ** 2) {
             const ratio = clamp((o.reach - Math.sqrt(d2)) / (o.reach - o.r), 0, 1);
-            sun = Math.max(sun, 3 + Math.round(ratio * 11));
+            damage = Math.max(damage, 3 + Math.round(ratio * (o.type === 'sun' ? 11 : 14)));
           } else if (o.type === 'satellite' && !claimed.has(o.id) && d2 <= REACH ** 2) {
             if (!candidates.has(o.id)) candidates.set(o.id, { o, players: [] });
             candidates.get(o.id).players.push(p);
           }
         });
-        if (sun) hurt(p, sun);
+        if (damage) hurt(p, damage);
       }
       for (const [id, { o, players: nearby }] of candidates) {
         const entries = new Map();
@@ -221,6 +256,7 @@
       c.save();
       for (const o of points(cam, w, h, seed)) {
         if (o.type === 'sun') drawSun(c, o, t);
+        else if (o.type === 'wormhole') drawWormhole(c, o, t);
         else drawSatellite(c, o, t, Math.max(0, ...(charges.get(o.id)?.values() || [])) / HOLD);
       }
       c.restore();
@@ -241,7 +277,7 @@
     }
     return { tick, draw, points, snapshot, restore };
   }
-  const api = { CELL, HOLD, REACH, district, backgroundColor, objectAt, solid, resolve, isHazard, drawWorld, createRun };
+  const api = { CELL, HOLD, REACH, district, backgroundColor, satelliteCell, objectAt, solid, resolve, isHazard, drawWorld, createRun };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.NeonWorld = api;
 })();
