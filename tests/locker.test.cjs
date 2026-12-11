@@ -181,3 +181,26 @@ test('Estampado y forma se prueban juntos gratis; comprar no equipa, y recargar 
     assert.equal(saved.api.loadout().suit.shape,'bulwark');
     assert.equal(saved.api.loadout().suit.pattern,'hazard');
 });
+
+test('Nochebuena appears in Tienda for 2.000 neons, previews for free and persists after separate equip', async () => {
+    const view = hangar({ neons: 2101 });
+    const find = (label,root=view.body) => root.find(e=>e.tag==='button' && e.textContent===label);
+    const row = () => view.body.find(e=>e.tag==='article' && e.text.trimStart().startsWith('Nochebuena'));
+    view.triggers.shop.click();
+    assert.match(row().text,/ESPECIAL DE NAVIDAD/);
+    assert.match(row().text,/2\.000 neones/);
+    find('Ver y probar',row()).click();
+    assert.equal(view.pane['aria-label'],'TAQUILLA');
+    assert.match(view.body.text,/VISTA PREVIA · SIN EQUIPAR/);
+    assert.equal(view.api.loadout().suit.helmet,'default');
+    assert.equal(view.wallet.textContent,'2.101');
+    await find('2.000',row()).click();
+    assert.equal(view.wallet.textContent,'101');
+    assert.equal(view.api.loadout().suit.helmet,'default');
+    await find('Equipar',row()).click();
+    assert.equal(hangar({},null,view.values).api.loadout().suit.helmet,'holiday');
+    const empty=hangar({neons:1999}); empty.triggers.shop.click();
+    empty.body.find(e=>e.tag==='article' && e.text.trimStart().startsWith('Nochebuena')).find(e=>e.tag==='button').click();
+    assert.equal(find('2.000',empty.body).disabled,true);
+    assert.match(empty.body.text,/VISTA PREVIA/);
+});

@@ -69,3 +69,13 @@ test('premium shapes change the outline and each new pattern changes the painted
     const pixels = s => JSON.stringify([...s.colors.entries()].sort((a,b)=>a[0]-b[0]));
     assert.equal(new Set([draws[0],...draws.slice(4)].map(([s])=>pixels(s))).size,4);
 });
+
+test('Nochebuena draws an original red hat above the standard helmet and a green uniform detail', () => {
+    const { art, draws, ctx } = setup();
+    art.drawPilot(ctx,40,40,'default'); art.drawPilot(ctx,40,40,'holiday');
+    const [regular,festive]=draws.map(([s])=>s);
+    const minY=s=>Math.min(...Array.from(s.colors.keys(),k=>Math.floor(k/s.width) - s.height/2));
+    assert.ok(minY(festive) < minY(regular)-3);
+    const palette=new Set(festive.colors.values());
+    assert.ok(palette.has('#cf3e4c') && palette.has('#4aa575') && palette.has('#fff6da'));
+});

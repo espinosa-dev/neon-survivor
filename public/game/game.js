@@ -16,7 +16,7 @@
     const actor = () => players[guests() ? 1 : 0];
     const active = () => players.filter(p => p.hp > 0);
     function closestPlayer(x, y) { let chosen = null, d = Infinity; for (const p of players) if (p.hp > 0) { const q = (p.x - x) ** 2 + (p.y - y) ** 2; if (q < d) { d = q; chosen = p } } return chosen }
-    function makePlayer(id, provided = {}) { const spec = window.NeonSuits.startingStats(provided); return { id, ...spec, suit: window.NeonSuits?.normalize(provided.suit, provided.skin), skin: ['default', 'ember', 'ion', 'void'].includes(provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp: spec.max, lvl: 1, xp: 0, next: 6, inv: 0, dash: 0, slots: Skills.create(), shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, rate: 1, multi: 1, pierce: 0, mag: 95, orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
+    function makePlayer(id, provided = {}) { const spec = window.NeonSuits.startingStats(provided); return { id, ...spec, suit: window.NeonSuits?.normalize(provided.suit, provided.skin), skin: Object.hasOwn(window.NeonSuits.colours, provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp: spec.max, lvl: 1, xp: 0, next: 6, inv: 0, dash: 0, slots: Skills.create(), shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, rate: 1, multi: 1, pierce: 0, mag: 95, orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
     const moves = {
         solo: ['KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft', 'KeyS', 'ArrowDown', 'KeyW', 'ArrowUp'],
         p1: ['KeyD', null, 'KeyA', null, 'KeyS', null, 'KeyW', null],

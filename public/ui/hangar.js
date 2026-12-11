@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const FORMAT = new Intl.NumberFormat('es-ES');
+  const FORMAT = new Intl.NumberFormat('es-ES',{ useGrouping:'always' });
   const Missions = window.NeonMissions;
   const DEADLINE_FORMAT = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
   const num = n => FORMAT.format(n);
@@ -13,7 +13,8 @@
     default: { name: 'Explorador', text: 'Fuselaje original del escuadrón.', price: 0 },
     ember: { name: 'Brasa', text: 'Cobre y rojo de una estrella moribunda.', price: 120 },
     ion: { name: 'Ion', text: 'Azul eléctrico para destacar entre las estrellas.', price: 220 },
-    void: { name: 'Vacío', text: 'Aleación violeta y mapa de estrellas.', price: 340 }
+    void: { name: 'Vacío', text: 'Aleación violeta y mapa de estrellas.', price: 340 },
+    holiday: { name: 'Nochebuena', text: 'Gorro de piloto, peto con abeto y visor verde menta.', price: 2000, festive: true }
   };
   const STATS = {
     hp: { name: 'Casco', text: '+8 HP máximos' },
@@ -30,7 +31,7 @@
   function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true } catch { return false } }
   function cleanProfile(o = {}) {
     const x = o && typeof o === 'object' ? o : {}, skins = Array.isArray(x.skins) ? [...new Set(['default', ...x.skins.filter(s => Object.hasOwn(SKINS, s))])] : ['default'];
-    return { neons: cap(x.neons), skins, skin: skins.includes(x.skin) ? x.skin : 'default', ...Object.fromEntries(Object.keys(STATS).map(id => [id, cap(x[id], 5)])), hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 2), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 4) : null }
+    return { neons: cap(x.neons), skins, skin: skins.includes(x.skin) ? x.skin : 'default', ...Object.fromEntries(Object.keys(STATS).map(id => [id, cap(x[id], 5)])), hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 3), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 4) : null }
   }
   function cleanResult(x = {}) { return { time: cap(x.time, 86400), score: cap(x.score, 1e8), kills: cap(x.kills, 100000), rifts: cap(x.rifts, 100), mode: MODES.has(x.mode) ? x.mode : 'solo' } }
   function cleanRow(o) { return { ...cleanResult(o), name: (typeof o.name === 'string' ? o.name : 'Piloto').slice(0, 24) } }
@@ -142,20 +143,31 @@
   function skinItem(id, skin, action) {
     const chip = elem('i', 'actor-chip');
     chip.dataset.skin = id; chip.setAttribute('aria-hidden', 'true');
-    return put(elem('article', 'shop-item'),
-      put(elem('div'), put(elem('b'), chip, document.createTextNode(skin.name)), elem('p', '', skin.text)), action);
+    const copy = put(elem('div'), put(elem('b'), chip, document.createTextNode(skin.name)), elem('p', '', skin.text));
+    if (skin.festive) copy.append(elem('span','seasonal-tag','ESPECIAL DE NAVIDAD'));
+    return put(elem('article', skin.festive ? 'shop-item seasonal-suit' : 'shop-item'), copy, action);
   }
   function renderShop() {
-    return Object.entries(SKINS).map(([id, skin]) => skinItem(id, skin, button('Ver y probar', () => {
-      suitSlot = 'set'; open('locker'); previewSuit(profile(), Cosmetics.fullSet(id));
-    })));
+    const p = profile();
+    return ['holiday', ...Object.keys(SKINS).filter(id=>id !== 'holiday')].map(id => {
+      const skin=SKINS[id], action=button('Ver y probar', () => {
+        suitSlot = 'set'; open('locker'); previewSuit(profile(), Cosmetics.fullSet(id));
+      });
+      if (!skin.festive) return skinItem(id, skin, action);
+      const c=elem('canvas','seasonal-avatar'); c.width=c.height=64;
+      c.setAttribute('aria-hidden','true'); paintAvatar(c,Cosmetics.fullSet(id),52);
+      const price=p.skins.includes(id) ? elem('span','seasonal-price','Desbloqueado')
+        : put(elem('span','seasonal-price',num(skin.price)+' neones'),currencyIcon());
+      return skinItem(id, skin, put(elem('div','seasonal-actions'),c,price,action));
+    });
   }
   let suitSlot = 'set', suitPreview = null;
   const Cosmetics = window.NeonSuits;
   function paintAvatar(c, suit, size) {
     const ctx = c?.getContext?.('2d'); if (!ctx) return;
     ctx.clearRect(0, 0, c.width, c.height);
-    window.NeonSpriteArt?.drawPilot(ctx, c.width / 2, c.height / 2, suit, 0, { size });
+    const portraitSize = suit.helmet === 'holiday' ? Math.min(size, Math.floor(c.height * .84)) : size;
+    window.NeonSpriteArt?.drawPilot(ctx, c.width / 2, c.height / 2, suit, 0, { size: portraitSize });
   }
   function sameSuit(a, b) { return Object.keys(Cosmetics.slots).every(k => a[k] === b[k]); }
   function previewSuit(p, next) {
@@ -232,7 +244,7 @@
       for (const [id, skin] of Object.entries(SKINS)) {
         const own = p.skins.includes(id), next = Cosmetics.fullSet(id), equipped = sameSuit(p.suit,next);
         const equip = own ? button(equipped ? 'Equipado' : 'Equipar', mutate('equip',id),'tile-btn',equipped)
-          : pricedButton(skin.price, 'Misión', mutate('buy',id),p.neons < skin.price || (isCloud() && id === 'void' && p.suitVersion < 2));
+          : pricedButton(skin.price, 'Misión', mutate('buy',id),p.neons < skin.price || (isCloud() && ((id === 'void' && p.suitVersion < 2) || (id === 'holiday' && p.suitVersion < 3))));
         items.append(skinItem(id,skin,put(elem('div','suit-actions'),button('Probar', () => previewSuit(p,next),'tile-btn',equipped),equip)));
       }
     } else {
@@ -245,9 +257,9 @@
         const title = put(elem('b'),chip,document.createTextNode(item.name));
         const finishedTitle = item.text ? put(elem('div'), title, elem('p','',item.text)) : title;
         const needsNewCatalog = slot === 'shape' || ['aurora','eclipse','chevron','nebula','hazard'].includes(id) || (!own && id === 'void');
-        const disabled = isCloud() && (!p.hasSuit || (needsNewCatalog && p.suitVersion < 2));
+        const disabled = isCloud() && (!p.hasSuit || (needsNewCatalog && p.suitVersion < 2) || (id === 'holiday' && p.suitVersion < 3));
         const action = own ? button(equipped ? 'Equipado' : 'Equipar', suitMutation('equip',slot,id),'tile-btn',equipped || disabled)
-          : pricedButton(cost, 'Misión', suitMutation('buy',slot,id), cost === null || p.neons < cost || disabled);
+          : pricedButton(cost, 'Conjunto', suitMutation('buy',slot,id), cost === null || p.neons < cost || disabled);
         items.append(put(elem('article','shop-item'),finishedTitle,put(elem('div','suit-actions'),button('Probar', () => previewSuit(p,next),'tile-btn',sameSuit(next,suitPreview || p.suit)),action)));
       }
     }

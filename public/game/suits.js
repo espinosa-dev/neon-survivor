@@ -8,7 +8,8 @@
         ion: { name: 'Ion', hex: '#aaa9e8' },
         void: { name: 'Vacío', hex: '#c98fc2' },
         aurora: { name: 'Aurora', hex: '#6ed8b2' },
-        eclipse: { name: 'Eclipse', hex: '#7988b7' }
+        eclipse: { name: 'Eclipse', hex: '#7988b7' },
+        holiday: { name: 'Nochebuena', hex: '#df524f' }
     });
     const patterns = Object.freeze({
         none: { name: 'Liso', price: 0 },
@@ -47,7 +48,7 @@
         if (!Object.hasOwn(slots, slot)) return null;
         const catalog = catalogFor(slot);
         if (!Object.hasOwn(catalog, id)) return null;
-        return slot === 'pattern' || slot === 'shape' ? catalog[id].price : colourPrices[id];
+        return slot === 'pattern' || slot === 'shape' ? catalog[id].price : colourPrices[id] ?? null;
     }
     const token = (slot, id) => slot + ':' + id;
     function owns(profile, slot, id) {

@@ -14,7 +14,7 @@ El mapa animado de fondo muestra al piloto con su traje equipado. A la derecha e
 
 | Módulo | Qué encontrarás |
 | --- | --- |
-| Tienda | Conjuntos y acceso a la taquilla para probártelos. El saldo global de neones se ve arriba junto a la cuenta. |
+| Tienda | Conjuntos y acceso a la taquilla para probártelos. El especial **Nochebuena** se desbloquea por **2.000 neones**. El saldo global de neones se ve arriba junto a la cuenta. |
 | Taquilla | Prueba el traje en la vista previa sin comprar ni equipar. Mezcla colores de casco, peto, botas y visor con un estampado y una forma del traje. Los cambios se acumulan en la vista previa; desbloquea con neones y equipa por separado. El traje original viene incluido. El piloto y los selectores quedan visibles mientras desplazas el catálogo. |
 | Mejoras | Consulta el piloto equipado y sus estadísticas de salida. Compra niveles permanentes de vida, daño, velocidad, regeneración, armadura y recarga. Solo se desplaza la lista de mejoras. |
 | Misiones | Solo contratos diarios y semanales. Reclama los neones desde el hangar. Los premios de antiguas misiones permanecen en el perfil. |
@@ -62,6 +62,7 @@ Prepara y prueba el flujo primero en proyectos de **desarrollo**:
    5. [`202612110003_pilot_suits.sql`](supabase/migrations/202612110003_pilot_suits.sql): compras y equipamiento por piezas.
    6. [202612110004_retire_permanent_missions.sql](supabase/migrations/202612110004_retire_permanent_missions.sql): retira los objetivos permanentes sin quitar premios previos.
    7. [202612110005_suit_workshop.sql](supabase/migrations/202612110005_suit_workshop.sql): añade formas, estampados, colores y el conjunto Vacío a la tienda.
+   8. [`202612110006_holiday_suit.sql`](supabase/migrations/202612110006_holiday_suit.sql): conjunto Nochebuena por 2.000 neones.
 2. En **Realtime Settings**, deshabilita **Allow public access** solo en el proyecto dedicado. Las salas online usan canales privados autorizados para sus dos integrantes.
 3. Importa el repositorio en Vercel o usa un despliegue de prueba. [`vercel.json`](vercel.json) usa `npm ci`, `npm run build` y publica `dist/`. Configura `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en el entorno correspondiente. Usa solo una clave publicable, nunca `service_role` ni una clave secreta.
 4. Abre el **mismo despliegue** en dos perfiles, inicia sesión con usuarios diferentes y elige **Cooperativo en red → Internet**. Comparte con el segundo piloto el enlace y el código de seis caracteres.

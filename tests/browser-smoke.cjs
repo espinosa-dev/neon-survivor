@@ -193,6 +193,16 @@ async function main() {
         await h.js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))");
         assert.ok(!(await h.js(panelState)).open);
         assert.equal(await h.js('document.activeElement.id'), 'settingsBtn');
+        await h.js("document.querySelector('[data-panel=shop]').click()");
+        assert.ok(await h.js(`(() => {
+            const card=document.querySelector('#hangarBody .seasonal-suit'), c=card?.querySelector('canvas');
+            if (!c || !card.innerText.includes('2.000 neones') || !c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)) return false;
+            card.querySelector('button').click();
+            const b=document.querySelector('#hangarBody'), preview=b.querySelector('.locker-preview');
+            return preview?.textContent.includes('Nochebuena') && preview.textContent.includes('SIN EQUIPAR') &&
+                b.querySelector('.seasonal-suit .neon-price').disabled && NeonHangar.loadout().suit.helmet==='default';
+        })()`), 'Nochebuena se dibuja y deja probar el conjunto sin saldo');
+        await h.js("document.querySelector('[data-panel=locker]').click()");
         if (process.env.NEON_LOCKER_DESKTOP || process.env.NEON_UPGRADES_DESKTOP) {
             await h.js("document.querySelector('[data-panel=locker]').click()");
             if (process.env.NEON_LOCKER_DESKTOP) await h.shot(process.env.NEON_LOCKER_DESKTOP);

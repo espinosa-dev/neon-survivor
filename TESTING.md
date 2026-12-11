@@ -42,7 +42,7 @@ Aplica en orden todas las migraciones de [`supabase/migrations/`](supabase/migra
 
 1. [`supabase-check.sql`](tests/supabase-check.sql) comprueba aislamiento, resultados idempotentes, saldo, mejoras, ranking y membresía de sala.
 2. [`supabase-missions.sql`](tests/supabase-missions.sql) comprueba rotación, progreso, caducidad y reclamación de contratos.
-3. [`supabase-suits.sql`](tests/supabase-suits.sql) comprueba compras y equipamiento por piezas, conjuntos, estampados y formas; cubre intentos sin saldo, compras duplicadas y compatibilidad con los contratos rotatorios.
+3. [`supabase-suits.sql`](tests/supabase-suits.sql) comprueba compras y equipamiento por piezas, conjuntos, estampados y formas; cubre intentos sin saldo, compras duplicadas compatibilidad con los contratos rotatorios y compra del conjunto Nochebuena por exactamente 2.000 neones.
 
 Las pruebas usan usuarios sintéticos en transacciones con `ROLLBACK`. La verificación en PostgreSQL efímero con adaptadores mínimos de autenticación y Realtime comprueba el SQL, no el transporte Realtime de un servicio alojado. No ejecutes estas pruebas sobre producción.
 

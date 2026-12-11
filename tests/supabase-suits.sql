@@ -39,7 +39,7 @@ begin
   if public.neon_suit_buy('visor','ion') is distinct from receipt or public.neon_suit_buy('pattern','circuit') is distinct from receipt
     then raise exception 'Full set should own its colours and pattern'; end if;
   if public.neon_suit_equip('helmet','ember')->'suit'->>'helmet' is distinct from 'ember' then raise exception 'Former piece ownership was lost'; end if;
-  if public.neon_profile()->>'suitVersion' is distinct from '2' then raise exception 'Missing catalog version'; end if;
+  if public.neon_profile()->>'suitVersion' is distinct from '3' then raise exception 'Missing catalog version'; end if;
   if jsonb_array_length(public.neon_profile()->'recurring') <> 4 then raise exception 'Recurring missions lost'; end if;
   before_change := public.neon_profile();
   begin
@@ -79,6 +79,31 @@ begin
   exception when invalid_parameter_value then null;
   end;
   if public.neon_profile()->>'neons' is distinct from '0' then raise exception 'Failed purchase changed balance'; end if;
+end;
+$$;
+reset role;
+update neon_private.pilots set neons=2250 where user_id='074e8be4-b1c1-499a-9589-6afb8134d201';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','074e8be4-b1c1-499a-9589-6afb8134d201',true);
+select set_config('request.jwt.claims','{"sub":"074e8be4-b1c1-499a-9589-6afb8134d201","role":"authenticated"}',true);
+do $$
+declare receipt jsonb;
+begin
+  begin
+    perform public.neon_suit_buy('helmet','holiday'); raise exception 'Christmas helmet sold separately';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.neon_suit_equip('helmet','holiday'); raise exception 'Unowned Christmas helmet equipped';
+  exception when invalid_parameter_value then null;
+  end;
+  receipt:=public.neon_buy('holiday');
+  if receipt->>'neons' <> '250' or not (receipt->'skins' ? 'holiday') or receipt->>'skin' = 'holiday' then
+    raise exception 'Christmas set was incorrectly priced or auto-equipped: %', receipt;
+  end if;
+  if public.neon_buy('holiday') is distinct from receipt then raise exception 'Christmas set bought twice'; end if;
+  if public.neon_equip('holiday')->>'skin' <> 'holiday' then raise exception 'Could not equip Christmas set'; end if;
+  if public.neon_suit_equip('helmet','holiday')->'suit'->>'helmet' <> 'holiday' then raise exception 'Owned Christmas piece not equippable'; end if;
 end;
 $$;
 reset role;

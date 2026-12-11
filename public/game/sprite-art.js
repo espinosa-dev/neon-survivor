@@ -53,6 +53,7 @@
         void: { shade:'#503354', deep:'#261830', inset:'#653f70', mid:'#94679f', metal:'#c98fc2', bright:'#f4d1f4', glow:'#e6a1ff', light:'#fff1fa', edge:'#a759be', warm:'#ff99bb' },
         aurora: { shade:'#163f45', deep:'#10232d', inset:'#22615f', mid:'#338d79', metal:'#6ed8b2', bright:'#c5ffe1', glow:'#57ffd3', light:'#effff0', edge:'#218879', warm:'#e2cc81' },
         eclipse: { shade:'#242e4d', deep:'#121628', inset:'#344061', mid:'#50608c', metal:'#7988b7', bright:'#d9e3ff', glow:'#ff709b', light:'#fff1f4', edge:'#b64571', warm:'#f7a576' },
+        holiday: { festive:true, shade:'#462237', deep:'#1e1f31', inset:'#296246', mid:'#963244', metal:'#cf3e4c', bright:'#ff7a69', glow:'#7bffb0', light:'#fff6da', edge:'#257654', warm:'#ffd36d' },
         ally: { shade:'#4a354e', deep:'#271b37', inset:'#72506e', mid:'#a47492', metal:'#e0a7c7', bright:'#ffe1e7', glow:'#ff8db8', light:'#fff3f5', edge:'#b1588b', warm:'#ffd291' }
     });
     function pilot(p,parts,phase) {
@@ -115,6 +116,11 @@
         if(pattern==='circuit'){line(-7,-5,-5,-3,trim);line(-5,-3,-5,0,trim);line(7,-5,5,-3,trim);line(5,-3,5,0,trim);dot(-5,0,badge);dot(5,0,badge);}
         if(pattern==='stars'){for(const [x,y] of [[-6,-4],[-5,2],[5,-4],[6,0],[7,2]]){dot(x,y,badge);dot(x+1,y+1,trim);}}
         if(pattern==='flare'){line(-8,-2,-6,0,badge);line(-6,0,-8,2,badge);line(8,-2,6,0,badge);line(6,0,8,2,badge);}
+        if(c.festive){
+            rect(-7,4,14,2,'#28334a'); rect(-2,4,4,3,c.warm); rect(-1,5,2,1,'#543b3d');
+            poly([[0,-5],[-4,1],[-2,1],[-5,4],[5,4],[2,1],[4,1]],'#4aa575');
+            dot(0,-5,c.warm); dot(-2,2,c.light); dot(2,1,c.warm); dot(1,3,c.light);
+        }
         c=parts.helmet;
         if(shape==='scout') {
             poly([[-10,-14],[-16,-19],[-18,-23],[-12,-22],[-7,-18],[7,-18],[12,-22],[18,-23],[16,-19],[10,-14]],ink);
@@ -131,6 +137,14 @@
         poly([[-10,-14],[-7,-19],[-4,-21],[4,-21],[9,-18],[10,-14],[6,-11],[-8,-11]],c.metal);
         poly([[-8,-17],[-4,-20],[4,-20],[7,-18],[5,-17],[-3,-17],[-6,-14],[-9,-14]],c.bright);
         poly([[6,-18],[9,-16],[11,-14],[10,-11],[8,-10],[5,-12]],c.mid);
+        if(c.festive){
+            poly([[-12,-17],[-9,-22],[-4,-27],[1,-28],[7,-26],[12,-22],[15,-21],[16,-17],[11,-16],[7,-18],[-11,-14]],ink);
+            poly([[-10,-18],[-7,-23],[-3,-26],[1,-27],[6,-25],[9,-22],[12,-21],[11,-18],[6,-20],[-1,-17]],c.metal);
+            line(-7,-22,0,-26,c.bright,2); line(3,-26,8,-23,c.mid);
+            poly([[-11,-17],[-7,-19],[1,-20],[7,-20],[9,-17],[7,-15],[-1,-16],[-10,-14],[-12,-15]],'#e3d8c6');
+            line(-10,-16,-2,-18,c.light,2); line(-1,-18,6,-19,c.light,2);
+            ellipse(14,-19,3,3,ink); ellipse(14,-19,2,2,'#e3d8c6'); dot(13,-20,c.light);
+        }
         if(pattern==='nebula') for(const [x,y] of [[-6,-18],[-3,-19],[0,-17],[3,-20],[5,-16]]) dot(x,y,c.warm);
         c=parts.visor;
         poly([[-10,-13],[-7,-15],[5,-15],[10,-13],[10,-10],[8,-8],[-6,-8],[-10,-10]],c.deep);
@@ -180,7 +194,7 @@
         const phase=opts.moving?Math.floor(Math.max(0,time)*13)%4:0;
         const key=[helmet,body,boots,visor,pattern,shape,phase].join(':');
         const parts={helmet:suits[helmet],body:suits[body],boots:suits[boots],visor:suits[visor],pattern,shape};
-        return blit(ctx,bake('pilot:'+key,48,p=>pilot(p,parts,phase)),x,y,opts.size||45,opts);
+        return blit(ctx,bake('pilot:'+key,helmet==='holiday'?56:48,p=>pilot(p,parts,phase)),x,y,(opts.size||45)*(helmet==='holiday'?56/48:1),opts);
     }
     function drawMob(ctx,key,x,y,size,opts={}) {
         const fn=window.NeonMobArt?.[key]; if(typeof fn!=='function')return false;
