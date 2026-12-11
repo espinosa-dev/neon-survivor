@@ -1,0 +1,97 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const world = require('../public/game/world.js');
+const seed = 41;
+const makePlayer = (x, y, id = 0, hp = 40) => ({ id, x, y, hp, max: 100, r: 13 });
+const steps = (state, n, players, effects) => {
+  for (let i = 0; i < n; i++) state.tick(1 / 60, seed, players, effects);
+};
+const channels = (a, b) => a.map((n, i) => Math.abs(n - b[i]));
+
+test('four fixed quadrants blend on both axes with full colors away from boundary', () => {
+  const corner = world.CELL * 4;
+  const centers = [[corner, corner], [-corner, corner], [-corner, -corner], [corner, -corner]];
+  assert.equal(new Set(centers.map(([x, y]) => world.district(x, y).name)).size, 4);
+  for (const [x, y] of centers) assert.deepEqual(world.backgroundColor(x, y), world.district(x, y).deep);
+  for (const n of [-corner, -280, -1, 0, 1, 280, corner]) {
+    assert.ok(channels(world.backgroundColor(-1, n), world.backgroundColor(1, n)).every(d => d < .15));
+    assert.ok(channels(world.backgroundColor(n, -1), world.backgroundColor(n, 1)).every(d => d < .15));
+  }
+  for (const c of [[-1, 0], [1, 0], [0, -1], [0, 1]]) assert.notDeepEqual(world.backgroundColor(...c), world.district(...c).deep);
+});
+test('rock density is reduced, deterministic, and the pilots have a safe launch', () => {
+  let total = 0, rock;
+  for (let y = -25; y < 25; y++) for (let x = -25; x < 25; x++) {
+    const o = world.objectAt(x, y, seed);
+    assert.deepEqual(o, world.objectAt(x, y, seed));
+    if (o?.type === 'rock') { total++; rock = o }
+  }
+  assert.ok(total > 500 && total < 850, 'solid geometry should occupy roughly a quarter of tiles');
+  for (const x of [96, 140]) {
+    assert.equal(world.solid(x, 96, 13, seed), false);
+    assert.equal(world.isHazard(x, 96, 13, seed), false);
+  }
+  assert.equal(world.solid(rock.x, rock.y, 13, seed), true);
+  const p = makePlayer(rock.x, rock.y); world.resolve(p, seed);
+  assert.ok(Math.hypot(p.x - rock.x, p.y - rock.y) + 1e-8 >= p.r + rock.r);
+});
+test('satellite dwell is uninterrupted, rewarded once, removed, and replicated', () => {
+  const satellite = world.objectAt(1, 0, seed), state = world.createRun(), guest = world.createRun();
+  assert.equal(satellite.type, 'satellite');
+  const p = makePlayer(satellite.x, satellite.y), rewards = [];
+  const cb = { claim: (player, item) => {
+    player.hp = Math.min(player.max, player.hp + item.heal);
+    rewards.push({ id: player.id, xp: item.xp });
+  } };
+  assert.ok(state.points({ x: satellite.x - 100, y: satellite.y - 100 }, 200, 200, seed).some(o => o.id === satellite.id));
+  const clearSteps = Math.round(world.HOLD * 60);
+  steps(state, clearSteps - 1, [p], cb); assert.equal(rewards.length, 0);
+  guest.restore(JSON.parse(JSON.stringify(state.snapshot())));
+  assert.deepEqual(guest.snapshot(), state.snapshot());
+  p.x += world.REACH + 1; steps(state, 1, [p], cb); assert.deepEqual(state.snapshot().charges, []);
+  p.x = satellite.x; steps(state, clearSteps - 1, [p], cb); assert.equal(rewards.length, 0);
+  steps(state, 1, [p], cb); assert.deepEqual(rewards, [{ id: 0, xp: satellite.xp }]); assert.equal(p.hp, 68);
+  guest.restore(JSON.parse(JSON.stringify(state.snapshot())));
+  assert.ok(!guest.points({ x: satellite.x - 100, y: satellite.y - 100 }, 200, 200, seed).some(o => o.id === satellite.id));
+  steps(state, clearSteps * 2, [p], cb); assert.equal(rewards.length, 1);
+});
+test('co-op players cannot pass progress to each other or double-claim a satellite', () => {
+  const o = world.objectAt(1, 0, seed), s = world.createRun(), a = makePlayer(o.x, o.y, 0), b = makePlayer(o.x + 200, o.y, 1), paid = [];
+  const cb = { claim: p => paid.push(p.id) };
+  steps(s, 150, [a, b], cb); a.x += 200; b.x -= 200;
+  steps(s, 30, [a, b], cb); assert.deepEqual(paid, []);
+  steps(s, 150, [a, b], cb); assert.deepEqual(paid, [1]);
+  a.x = o.x; steps(s, 180, [a, b], cb); assert.deepEqual(paid, [1]);
+});
+test('sun damage is proximity-only and rises toward the core', () => {
+  const o = world.objectAt(-2, -1, seed), state = world.createRun(), h = [];
+  assert.equal(o.type, 'sun');
+  assert.equal(world.solid(o.x, o.y, 13, seed), false);
+  const p = makePlayer(o.x + o.reach + 1, o.y), cb = { hurt: (_, damage) => h.push(damage) };
+  state.tick(1 / 60, seed, [p], cb); assert.deepEqual(h, []);
+  p.x -= 2; state.tick(1 / 60, seed, [p], cb);
+  p.x = o.x; state.tick(1 / 60, seed, [p], cb);
+  assert.deepEqual(h, [3, 14]); assert.equal(world.isHazard(o.x, o.y, 10, seed), true);
+});
+test('browser global renders transition tile buffers and satellite progress into the viewport', () => {
+  let created = 0, images = 0, labels = 0, stops = 0;
+  const fake = () => ({
+    createLinearGradient: () => ({ addColorStop: () => stops++ }), createRadialGradient: () => ({ addColorStop() {} }),
+    drawImage() { images++ }, fillRect() {}, beginPath() {}, arc() {}, stroke() {},
+    save() {}, restore() {}, translate() {}, rotate() {}, ellipse() {}, strokeText() {}, fillText() { labels++ }
+  });
+  const sandbox = { window: {}, document: { createElement: () => { created++; return { getContext: fake } } } };
+  const src = fs.readFileSync(path.join(__dirname, '../public/game/world.js'), 'utf8');
+  vm.runInNewContext(src, sandbox);
+  const browser = sandbox.window.NeonWorld, c = fake(), cam = { x: -650, y: -430 };
+  browser.drawWorld(c, cam, 1300, 900, seed);
+  assert.ok(created > 0 && images === created && stops > 0);
+  const cacheCount = created; browser.drawWorld(c, cam, 1300, 900, seed); assert.equal(created, cacheCount);
+  const o = browser.objectAt(1, 0, seed), live = browser.createRun();
+  live.tick(1 / 60, seed, [makePlayer(o.x, o.y)]);
+  live.draw(c, cam, 1300, 900, seed, 4); assert.equal(labels, 1);
+});

@@ -1,0 +1,247 @@
+/* Infinite pixel-art quadrants and host-authoritative space encounters. */
+(() => {
+  'use strict';
+  const CELL = 280, FADE = 360, HOLD = 2.8, REACH = 64, HEAL = 28, TAU = Math.PI * 2;
+  const sectors = [
+    { name: 'ÓRBITA CERO', deep: [8, 14, 33], edge: '#263e61', light: '#7cf7e4' },
+    { name: 'NEBULOSA VIOLETA', deep: [30, 11, 42], edge: '#644182', light: '#d7a4ff' },
+    { name: 'ANILLOS DE ÍO', deep: [36, 16, 27], edge: '#784948', light: '#ffd481' },
+    { name: 'CINTURÓN ESMERALDA', deep: [6, 32, 29], edge: '#356356', light: '#a1f4ad' }
+  ];
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+  const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+  function hash(x, y, seed = 0) {
+    let a = (Math.imul(x, 0x45d9f3b) ^ Math.imul(y, 0x119de1f3) ^ seed) | 0;
+    a = Math.imul(a ^ (a >>> 16), 0x7feb352d); a = Math.imul(a ^ (a >>> 15), 0x846ca68b);
+    return (a ^ (a >>> 16)) >>> 0;
+  }
+  function district(x, y) { return sectors[(x < 0 ? 1 : 0) + (y < 0 ? 2 : 0)] }
+  function blendWeight(n) { const t = clamp((n + FADE) / (FADE * 2), 0, 1); return t * t * (3 - 2 * t) }
+  function backgroundColor(x, y) {
+    const a = blendWeight(x), b = blendWeight(y);
+    return sectors[0].deep.map((_, i) => {
+      const bottom = sectors[1].deep[i] * (1 - a) + sectors[0].deep[i] * a;
+      const top = sectors[3].deep[i] * (1 - a) + sectors[2].deep[i] * a;
+      return top * (1 - b) + bottom * b;
+    });
+  }
+  const tileCache = new Map(), rgb = c => 'rgb(' + c.map(Math.round).join(',') + ')';
+  function objectAt(gx, gy, seed) {
+    const h = hash(gx, gy, seed ^ 0x9de8d1), id = gx + ':' + gy, pick = h % 100;
+    if (gx === 0 && gy === 0 || gx === -1 && gy === 0 || gx === 0 && Math.abs(gy) === 1) return null;
+    const type = gx === 1 && gy === 0 ? 'satellite' : gx === -2 && gy === -1 ? 'sun' :
+      pick < 6 ? 'satellite' : pick < 9 ? 'sun' : pick < 35 ? 'rock' : null;
+    if (!type) return null;
+    const x = gx * CELL + 104 + ((h >>> 9) % 72), y = gy * CELL + 104 + ((h >>> 19) % 72);
+    if (type === 'satellite') return { id, type, x, y, r: 18, h, xp: 7 + (h >>> 15) % 5, heal: HEAL };
+    if (type === 'sun') return { id, type, x, y, r: 32, reach: 116 + ((h >>> 17) % 10), h };
+    const planet = (h >>> 8) % 8 === 0;
+    return { id, type, x, y, r: planet ? 44 + (h >>> 14) % 15 : 17 + (h >>> 14) % 20, planet, h };
+  }
+  function visit(x1, y1, x2, y2, seed, fn) {
+    for (let gy = Math.floor(y1 / CELL); gy <= Math.floor(y2 / CELL); gy++) {
+      for (let gx = Math.floor(x1 / CELL); gx <= Math.floor(x2 / CELL); gx++) {
+        const o = objectAt(gx, gy, seed); if (o) fn(o);
+      }
+    }
+  }
+  function near(x, y, pad, seed, fn) { visit(x - pad, y - pad, x + pad, y + pad, seed, fn) }
+  function solid(x, y, r, seed) {
+    let blocked = false;
+    near(x, y, r + 60, seed, o => { if (o.type === 'rock' && (x - o.x) ** 2 + (y - o.y) ** 2 < (r + o.r) ** 2) blocked = true });
+    return blocked;
+  }
+  function resolve(p, seed) {
+    near(p.x, p.y, p.r + 60, seed, o => {
+      if (o.type !== 'rock') return;
+      const dx = p.x - o.x, dy = p.y - o.y, r = p.r + o.r, d2 = dx * dx + dy * dy;
+      if (d2 >= r * r) return;
+      if (d2 < .0001) { p.x = o.x + r; return }
+      const d = Math.sqrt(d2); p.x = o.x + dx / d * r; p.y = o.y + dy / d * r;
+    });
+  }
+  function isHazard(x, y, r, seed) {
+    let inside = false;
+    near(x, y, r + 128, seed, o => { if (o.type === 'sun' && (x - o.x) ** 2 + (y - o.y) ** 2 < (r + o.reach) ** 2) inside = true });
+    return inside;
+  }
+  function rect(c, col, x, y, w, h) { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h) }
+  function pixelDisc(c, col, x, y, r, step = 3) {
+    for (let dy = -r; dy < r; dy += step) {
+      const q = Math.floor(Math.sqrt(Math.max(0, r * r - (dy + step / 2) ** 2)) / step) * step;
+      if (q) rect(c, col, x - q, y + dy, q * 2, step)
+    }
+  }
+  function rock(c, o, x, y) {
+    const { r, h } = o, p = district(o.x, o.y), size = o.planet ? 3 : 4;
+    pixelDisc(c, '#060a1488', x + 4, y + 5, r + size, size);
+    for (let dy = -r; dy < r; dy += size) {
+      const h1 = hash(h, dy, 71), limit = Math.floor(Math.sqrt(Math.max(0, r * r - (dy + size / 2) ** 2)) / size) * size;
+      const q = o.planet ? limit : Math.max(0, limit - h1 % 3 * size);
+      if (!q) continue;
+      rect(c, p.edge, x - q, y + dy, q * 2, size);
+      if (q > 5) rect(c, o.planet && h1 % 5 === 0 ? '#a695a4' : '#8291a3', x - q, y + dy, Math.max(2, q - h1 % 6), size);
+      if (q > 14 && h1 % 3 === 0) rect(c, '#c7ccd5', x - q + 2, y + dy, 6 + h1 % 8, size);
+    }
+    if (o.planet) {
+      c.save(); c.translate(x, y); c.rotate(-.27); c.strokeStyle = p.edge; c.lineWidth = 6;
+      c.beginPath(); c.ellipse(0, 0, r * 1.28, r * .38, 0, 0, Math.PI); c.stroke();
+      c.strokeStyle = p.light; c.globalAlpha = .55; c.lineWidth = 2;
+      c.beginPath(); c.ellipse(0, 0, r * 1.32, r * .39, 0, 0, Math.PI); c.stroke(); c.restore();
+    }
+  }
+  function drawBackground(c, x0, y0) {
+    const plainX = x0 >= FADE || x0 + CELL <= -FADE;
+    const plainY = y0 >= FADE || y0 + CELL <= -FADE;
+    if (plainX && plainY) { rect(c, rgb(backgroundColor(x0, y0)), 0, 0, CELL, CELL); return }
+    const step = plainY ? CELL : 7;
+    const samples = plainX ? [0, CELL] : Array.from({ length: 11 }, (_, i) => i * CELL / 10);
+    for (let y = 0; y < CELL; y += step) {
+      if (plainX) rect(c, rgb(backgroundColor(x0, y0 + y + step / 2)), 0, y, CELL, Math.min(step, CELL - y));
+      else {
+        const g = c.createLinearGradient(0, y, CELL, y);
+        for (const x of samples) g.addColorStop(x / CELL, rgb(backgroundColor(x0 + x, y0 + y + step / 2)));
+        rect(c, g, 0, y, CELL, Math.min(step, CELL - y));
+      }
+    }
+  }
+  function tile(c, gx, gy, seed) {
+    const x0 = gx * CELL, y0 = gy * CELL;
+    drawBackground(c, x0, y0);
+    for (let i = 0; i < 48; i++) {
+      const h = hash(gx * 53 + i, gy, seed ^ 231), x = 4 + h % (CELL - 8), y = 4 + (h >>> 13) % (CELL - 8);
+      const p = district(x0 + x, y0 + y);
+      rect(c, i % 7 ? '#9bb3d44a' : p.edge, x, y, 1 + (i % 9 === 0), 1 + (i % 11 === 0));
+      if (i % 17 === 0) {
+        rect(c, p.edge, x - 3, y, 7, 1); rect(c, p.edge, x, y - 3, 1, 7);
+        rect(c, i % 2 ? '#f5fbff' : p.light, x, y, 2, 2);
+      }
+    }
+    const o = objectAt(gx, gy, seed); if (o?.type === 'rock') rock(c, o, o.x - x0, o.y - y0);
+  }
+  function drawWorld(c, cam, w, h, seed) {
+    const px = Math.round(cam.x), py = Math.round(cam.y);
+    for (let y = Math.floor(py / CELL); y <= Math.floor((py + h) / CELL); y++) {
+      for (let x = Math.floor(px / CELL); x <= Math.floor((px + w) / CELL); x++) {
+        const key = seed + ':' + x + ':' + y;
+        let t = tileCache.get(key);
+        if (t) tileCache.delete(key);
+        else { t = document.createElement('canvas'); t.width = t.height = CELL; tile(t.getContext('2d'), x, y, seed) }
+        tileCache.set(key, t); if (tileCache.size > 96) tileCache.delete(tileCache.keys().next().value);
+        c.drawImage(t, x * CELL - px, y * CELL - py);
+      }
+    }
+  }
+  function drawSun(c, o, t) {
+    const { x, y, r, reach } = o, wobble = Math.sin(t * 2 + o.h % 11);
+    const aura = c.createRadialGradient(x, y, r * .45, x, y, reach);
+    aura.addColorStop(0, '#ff751660'); aura.addColorStop(.7, '#ec4d2030'); aura.addColorStop(1, '#eb3b1a00');
+    rect(c, aura, x - reach, y - reach, reach * 2, reach * 2);
+    c.strokeStyle = '#ff714966'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, reach - 1, 0, TAU); c.stroke();
+    for (let i = 0; i < 10; i++) {
+      const a = i * TAU / 10 + t * .1, d = r + 3 + (i % 2) * 7 + wobble * 3;
+      rect(c, i % 2 ? '#d84636' : '#ffae4a', x + Math.cos(a) * d - 2, y + Math.sin(a) * d - 2, 6, 6);
+    }
+    pixelDisc(c, '#9b2b32', x, y, r + 4); pixelDisc(c, '#f76c31', x, y, r);
+    pixelDisc(c, '#ffbc55', x - 4, y - 3, r - 6); pixelDisc(c, '#ffe894', x - 8, y - 7, r - 13);
+    for (let i = 0; i < 6; i++) {
+      const h = hash(o.h, i), dx = (h % 24) - 12, dy = (h >>> 13) % 26 - 13;
+      rect(c, i % 2 ? '#ffa843' : '#fff3aa', x + dx, y + dy, 3 + h % 5, 3);
+    }
+  }
+  function drawSatellite(c, o, t, charge) {
+    const { x, y } = o;
+    if (charge > 0) {
+      c.lineWidth = 2; c.strokeStyle = '#86bcc16c'; c.beginPath(); c.arc(x, y, REACH, 0, TAU); c.stroke();
+      c.lineWidth = 6; c.strokeStyle = '#a4ffcf'; c.beginPath(); c.arc(x, y, REACH, -Math.PI / 2, -Math.PI / 2 + TAU * charge); c.stroke();
+    }
+    const yb = y + Math.round(Math.sin(t * 3 + o.h % 7) * 2);
+    rect(c, '#080d1a', x - 27, yb - 7, 54, 15);
+    rect(c, '#467bdb', x - 24, yb - 5, 13, 11); rect(c, '#467bdb', x + 11, yb - 5, 13, 11);
+    for (let i = 0; i < 2; i++) {
+      const k = x - 21 + i * 5, j = x + 14 + i * 5;
+      rect(c, '#b3e3ff', k, yb - 4, 2, 9); rect(c, '#b3e3ff', j, yb - 4, 2, 9);
+    }
+    rect(c, '#8eacc3', x - 10, yb - 8, 20, 17); rect(c, '#d7e8f4', x - 7, yb - 9, 14, 11);
+    rect(c, '#122b42', x - 5, yb - 6, 10, 4); rect(c, '#21465f', x - 5, yb + 3, 10, 4);
+    rect(c, Math.sin(t * 5) > 0 ? '#aaffd6' : '#329c89', x + 4, yb + 3, 4, 4);
+    rect(c, '#7394ad', x - 1, yb - 16, 2, 7); rect(c, '#d3eff5', x - 4, yb - 17, 7, 3);
+    if (charge > 0) {
+      const msg = 'RECLAMANDO ' + Math.floor(charge * 100) + '%';
+      c.font = 'bold 13px monospace'; c.textAlign = 'center'; c.lineWidth = 3;
+      c.strokeStyle = '#091927'; c.strokeText(msg, Math.round(x), Math.round(y - REACH - 10));
+      c.fillStyle = '#b8ffdf'; c.fillText(msg, Math.round(x), Math.round(y - REACH - 10));
+    }
+  }
+  function createRun() {
+    // Depletions live for the whole run, even after their map tiles are evicted.
+    const claimed = new Set(); let charges = new Map();
+    function tick(dt, seed, players, { claim = () => {}, hurt = () => {} } = {}) {
+      const next = new Map(), n = clamp(dt, 0, .1);
+      const candidates = new Map();
+      for (const p of players) {
+        if (p.hp <= 0) continue;
+        let sun = 0;
+        near(p.x, p.y, 128, seed, o => {
+          const d2 = dist2(p, o);
+          if (o.type === 'sun' && d2 < o.reach ** 2) {
+            const ratio = clamp((o.reach - Math.sqrt(d2)) / (o.reach - o.r), 0, 1);
+            sun = Math.max(sun, 3 + Math.round(ratio * 11));
+          } else if (o.type === 'satellite' && !claimed.has(o.id) && d2 <= REACH ** 2) {
+            if (!candidates.has(o.id)) candidates.set(o.id, { o, players: [] });
+            candidates.get(o.id).players.push(p);
+          }
+        });
+        if (sun) hurt(p, sun);
+      }
+      for (const [id, { o, players: nearby }] of candidates) {
+        const entries = new Map();
+        for (const p of nearby) {
+          if (p.hp <= 0) continue;
+          const time = (charges.get(id)?.get(p.id) || 0) + n;
+          if (time + 1e-8 >= HOLD) {
+            claimed.add(id);
+            claim(p, o);
+            break;
+          }
+          entries.set(p.id, time);
+        }
+        if (!claimed.has(id) && entries.size) next.set(id, entries);
+      }
+      charges = next;
+    }
+    function points(cam, w, h, seed) {
+      const items = [];
+      visit(cam.x - 132, cam.y - 132, cam.x + w + 132, cam.y + h + 132, seed, o => {
+        if (o.type !== 'rock' && !claimed.has(o.id)) items.push(o)
+      });
+      return items;
+    }
+    function draw(c, cam, w, h, seed, t) {
+      c.save();
+      for (const o of points(cam, w, h, seed)) {
+        if (o.type === 'sun') drawSun(c, o, t);
+        else drawSatellite(c, o, t, Math.max(0, ...(charges.get(o.id)?.values() || [])) / HOLD);
+      }
+      c.restore();
+    }
+    function snapshot() {
+      return { claimed: [...claimed], charges: [...charges].map(([id, entries]) => [id, [...entries]]) };
+    }
+    function restore(serial) {
+      const validId = id => typeof id === 'string' && /^-?\d+:-?\d+$/.test(id);
+      claimed.clear(); charges.clear();
+      if (!serial || !Array.isArray(serial.claimed) || !Array.isArray(serial.charges)) return;
+      for (const id of serial.claimed) if (validId(id)) claimed.add(id);
+      for (const entry of serial.charges) {
+        if (!Array.isArray(entry) || !validId(entry[0]) || !Array.isArray(entry[1]) || claimed.has(entry[0])) continue;
+        const pairs = entry[1].filter(p => Array.isArray(p) && Number.isSafeInteger(p[0]) && Number.isFinite(p[1]) && p[1] > 0 && p[1] < HOLD);
+        if (pairs.length) charges.set(entry[0], new Map(pairs));
+      }
+    }
+    return { tick, draw, points, snapshot, restore };
+  }
+  const api = { CELL, HOLD, REACH, district, backgroundColor, objectAt, solid, resolve, isHazard, drawWorld, createRun };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (typeof window !== 'undefined') window.NeonWorld = api;
+})();
