@@ -14,7 +14,7 @@ Windows: abre `index.html`. Desde cualquier sistema puedes abrir directamente `p
 | Mejora | 1–3 o clic | 1–3 o clic | Menú compartido |
 | Pausa | Esc; solo anfitrión en red | Esc | Esc |
 
-El panel del hangar ocupa el mismo espacio desde que aparece el menú. Tienda, Taquilla, Misiones y Ranking están en una sola fila. Cuenta y Ajustes se abren desde los botones superiores y usan ese mismo panel. Pulsa **Módulos** o **Esc** para plegar la sección. La sala de cooperativo en red conserva su propio diálogo.
+El panel del hangar ocupa el mismo espacio desde que aparece el menú. Tienda, Taquilla, Misiones y Ranking están en una sola fila. Cuenta y Ajustes se abren desde los botones superiores y usan ese mismo panel. Pulsa otra vez el botón de la sección activa o pulsa **Esc** para plegarla. La sala de cooperativo en red conserva su propio diálogo.
 
 El disparo es automático. En cooperativo se comparten experiencia, oleadas y mejoras; la vida y los tiempos de recarga son individuales. Acércate durante dos segundos a un aliado caído para reanimarlo.
 

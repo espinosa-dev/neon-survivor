@@ -49,7 +49,6 @@
 				</div>
 				<div class="station-console">
 					<nav class="station-nav" aria-label="Módulos de estación">
-						<p class="station-kicker">BASE NEON / MÓDULOS</p>
 						<button class="module" data-panel="shop" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">01</span><span class="module-info"><b>TIENDA</b><small>ASPECTOS</small></span></button>
 						<button class="module" data-panel="locker" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">02</span><span class="module-info"><b>TAQUILLA</b><small>COLORES Y MEJORAS</small></span><canvas id="lockerAvatar" width="36" height="36" aria-hidden="true"></canvas></button>
 						<button class="module" data-panel="missions" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">03</span><span class="module-info"><b>MISIONES</b><small>CONTRATOS Y PREMIOS</small></span><span class="module-extra" id="missionBadge"></span></button>
@@ -63,11 +62,7 @@
 						<p>ESTACIÓN NEON <span aria-hidden="true">·</span> LISTA</p>
 						<strong>Selecciona un módulo</strong>
 					</div>
-					<section id="hangarPanel" class="station-pane" aria-labelledby="hangarTitle" hidden>
-						<div class="station-pane-head">
-							<div><p class="lobby-kicker" id="hangarKicker">ESTACIÓN NEON</p><h2 id="hangarTitle" tabindex="-1"></h2></div>
-							<button id="hangarClose" class="tile-btn" type="button" aria-label="Volver a los módulos">← MÓDULOS</button>
-						</div>
+					<section id="hangarPanel" class="station-pane" tabindex="-1" aria-label="Módulo del hangar" hidden>
 						<p id="hangarMessage" role="status" hidden></p>
 						<div id="hangarBody"></div>
 					</section>

@@ -33,7 +33,7 @@ function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile
     const context = createContext({ window, document: doc, CustomEvent: class {},
         localStorage: { getItem: k => values.get(k), setItem: (k, v) => values.set(k, v) } });
     for(const f of ['game/suits.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
-    return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), close: id('hangarClose'), wallet: id('wallet'), triggers, values };
+    return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), wallet: id('wallet'), triggers, values };
 }
 const itemStarts = (view, name) => view.body.find(e => e.tag === 'article' && e.text.trimStart().startsWith(name)).find(e => e.tag === 'button');
 
@@ -127,7 +127,8 @@ test('switching and closing modules keeps the console inline, updates aria-expan
     view.triggers.locker.click();
     assert.equal(view.triggers.shop['aria-expanded'], 'false');
     assert.equal(view.triggers.locker['aria-expanded'], 'true');
-    view.close.click();
+    assert.equal(view.pane['aria-label'], 'TAQUILLA');
+    view.triggers.locker.click();
     assert.equal(view.pane.hidden, true);
     assert.equal(view.triggers.locker['aria-expanded'], 'false');
     assert.equal(view.triggers.locker.focused, true);

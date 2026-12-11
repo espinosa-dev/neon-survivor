@@ -141,12 +141,15 @@ async function main() {
         await h.js("window.NeonHangar.recordRun({time:80, score:200, kills:8, rifts:0, mode:'solo'})");
         assert.deepEqual(await h.js(walletPosition), { left:true, amount:'12', glow:true, mark:'#neonCurrency' });
         const closedDesktop = await h.js(consoleLayout);
-        assert.ok(closedDesktop.idle && closedDesktop.oneRow && closedDesktop.height>=430);
+        assert.ok(closedDesktop.idle && closedDesktop.oneRow && closedDesktop.height>=460);
         if (process.env.NEON_HANGAR_PREVIEW) await h.shot(process.env.NEON_HANGAR_PREVIEW);
+        assert.ok(await h.js(`!document.querySelector('.station-kicker,#hangarClose,#hangarTitle,#hangarKicker')
+            && document.querySelector('.station-nav .module').getBoundingClientRect().height <= 44
+            && document.querySelector('#pilotBtn').getBoundingClientRect().height <= 38`));
         const panelState = `(() => {
             const panel=document.querySelector('#hangarPanel');
             return { open:!panel.hidden, inline:panel.closest('.station-console')?.contains(document.querySelector('.station-nav')),
-                modal:!!document.querySelector('dialog[open]'), title:document.querySelector('#hangarTitle').textContent };
+                modal:!!document.querySelector('dialog[open]'), title:panel.getAttribute('aria-label') };
         })()`;
         for (const [module, title] of [['shop','TIENDA DE NEONES'],['locker','TAQUILLA'],['missions','MISIONES'],['ranking','RANKINGS'],['account','CUENTA DE PILOTO'],['settings','AJUSTES']]) {
             await h.js(`document.querySelector('[data-panel="${module}"]').click()`);
@@ -161,13 +164,13 @@ async function main() {
         await h.viewport(320,740);
         try {
             const closedMobile = await h.js(consoleLayout);
-            assert.ok(closedMobile.idle && closedMobile.oneRow && closedMobile.height>=395);
+            assert.ok(closedMobile.idle && closedMobile.oneRow && closedMobile.height>=425);
             assert.deepEqual(await h.js(walletPosition), { left:true, amount:'12', glow:true, mark:'#neonCurrency' });
             await h.js("document.querySelector('[data-panel=locker]').click()");
             assert.deepEqual(await h.js(consoleLayout), {...closedMobile, idle:false});
             assert.ok(await h.js("document.documentElement.scrollWidth <= innerWidth && document.querySelector('#hangarPanel').getBoundingClientRect().right <= innerWidth"));
             assert.ok(await h.js("document.querySelector('#hangarBody').textContent.includes('MEJORAS PERMANENTES')"));
-            await h.click('hangarClose');
+            await h.js("document.querySelector('[data-panel=locker]').click()");
             assert.ok(!(await h.js(panelState)).open);
         } finally { await h.viewport(1240,805) }
         // Exercise the real entry point before using the disposable fixture for controlled late-game state.

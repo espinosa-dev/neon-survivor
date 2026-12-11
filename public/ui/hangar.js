@@ -366,11 +366,11 @@
     return [put(elem('div', 'account-card'), f, elem('p', '', 'Tu usuario es el nombre que se muestra en el ranking.'), recovery)]
 
   }
-  const PANELS = { locker: ['02 / INVENTARIO', 'TAQUILLA', renderLocker], shop: ['01 / EQUIPAMIENTO', 'TIENDA DE NEONES', renderShop], missions: ['03 / CONTRATOS', 'MISIONES', renderMissions], ranking: ['04 / TELEMETRÍA', 'RANKINGS', renderRanking], settings: ['06 / CONFIGURACIÓN', 'AJUSTES', renderSettings], account: ['05 / IDENTIFICACIÓN', 'CUENTA DE PILOTO', renderAccount] };
+  const PANELS = { locker: ['TAQUILLA', renderLocker], shop: ['TIENDA DE NEONES', renderShop], missions: ['MISIONES', renderMissions], ranking: ['RANKINGS', renderRanking], settings: ['AJUSTES', renderSettings], account: ['CUENTA DE PILOTO', renderAccount] };
   function render() {
     const p = PANELS[panel]; if (!p) return;
     $('hangarPanel').setAttribute('data-module',panel);
-    $('hangarKicker').textContent = p[0]; $('hangarTitle').textContent = p[1]; $('hangarBody').replaceChildren(...p[2]())
+    $('hangarPanel').setAttribute('aria-label', p[0]); $('hangarBody').replaceChildren(...p[1]())
   }
   const moduleTriggers = [...document.querySelectorAll('#menu [data-panel]')];
   let invokedBy = null;
@@ -386,7 +386,7 @@
     for (const b of moduleTriggers) b.setAttribute('aria-expanded', String(b.dataset.panel === which));
     render();
     $('hangarBody').scrollTop = 0;
-    $('hangarTitle').focus();
+    pane.focus();
     if (which === 'ranking' || (which === 'missions' && isCloud())) void refresh();
   }
   function closeModule() {
@@ -416,7 +416,6 @@
     if (cloudOpt.disabled && sel.value === 'cloud') sel.value = 'lan';
   }
   for (const b of moduleTriggers) b.onclick = () => open(b.dataset.panel, b);
-  $('hangarClose').onclick = closeModule;
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || !panel || $('menu').classList.contains('hidden') || $('netLobby').open) return;
     event.preventDefault(); closeModule();
