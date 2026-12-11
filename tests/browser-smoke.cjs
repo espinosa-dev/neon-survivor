@@ -122,7 +122,17 @@ async function main() {
             console.log('OK: vista previa de los 20 sprites.');
             return;
         }
-        // All hangar modules expand the same rectangle, without native dialogs.
+        // All modules use the same large, stable rectangle, with four buttons in a single row.
+        const consoleLayout = `(() => {
+            const panel=document.querySelector('.station-console').getBoundingClientRect();
+            const tabs=[...document.querySelectorAll('.station-nav .module')].map(e=>e.getBoundingClientRect());
+            return { width:panel.width, height:panel.height,
+                oneRow:tabs.length===4 && tabs.every((t,i) => t.top===tabs[0].top && t.left>=panel.left && t.right<=panel.right && (!i || tabs[i-1].right<t.left)),
+                idle:getComputedStyle(document.querySelector('.station-idle')).display!=='none' };
+        })()`;
+        const closedDesktop = await h.js(consoleLayout);
+        assert.ok(closedDesktop.idle && closedDesktop.oneRow && closedDesktop.height>=400);
+        if (process.env.NEON_HANGAR_PREVIEW) await h.shot(process.env.NEON_HANGAR_PREVIEW);
         const panelState = `(() => {
             const panel=document.querySelector('#hangarPanel');
             return { open:!panel.hidden, inline:panel.closest('.station-console')?.contains(document.querySelector('.station-nav')),
@@ -131,15 +141,19 @@ async function main() {
         for (const [module, title] of [['shop','TIENDA DE NEONES'],['locker','TAQUILLA'],['missions','MISIONES'],['ranking','RANKINGS'],['account','CUENTA DE PILOTO'],['settings','AJUSTES']]) {
             await h.js(`document.querySelector('[data-panel="${module}"]').click()`);
             assert.deepEqual(await h.js(panelState), { open:true, inline:true, modal:false, title });
+            assert.deepEqual(await h.js(consoleLayout), {...closedDesktop, idle:false});
             assert.equal(await h.js(`document.querySelector('[data-panel="${module}"]').getAttribute('aria-expanded')`), 'true');
         }
         assert.ok(await h.js("document.querySelector('#adjust-sound')"));
         await h.js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))");
         assert.ok(!(await h.js(panelState)).open);
         assert.equal(await h.js('document.activeElement.id'), 'settingsBtn');
-        await h.viewport(390,844);
+        await h.viewport(320,740);
         try {
+            const closedMobile = await h.js(consoleLayout);
+            assert.ok(closedMobile.idle && closedMobile.oneRow && closedMobile.height>=370);
             await h.js("document.querySelector('[data-panel=locker]').click()");
+            assert.deepEqual(await h.js(consoleLayout), {...closedMobile, idle:false});
             assert.ok(await h.js("document.documentElement.scrollWidth <= innerWidth && document.querySelector('#hangarPanel').getBoundingClientRect().right <= innerWidth"));
             assert.ok(await h.js("document.querySelector('#hangarBody').textContent.includes('MEJORAS PERMANENTES')"));
             await h.click('hangarClose');
