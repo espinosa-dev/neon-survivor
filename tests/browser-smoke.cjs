@@ -73,7 +73,7 @@ async function main() {
         const gameFile = path.join(fixture, 'public', 'game', 'game.js');
         const game = await fs.readFile(gameFile,'utf8');
         assert.match(game, /\}\)\(\);\s*$/);
-        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; P.xp = P.next; lvUp(); };})();"));
+        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; P.xp = P.next; lvUp(); }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
         server = spawn(process.execPath, ['server/lan.cjs'], { cwd: fixture, env: { ...process.env, PORT: '0', HOST: '127.0.0.1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
         let captured = ''; server.stdout.on('data', d => captured += d.toString());
         const serverPort = await until(() => captured.match(/localhost:(\d+)/)?.[1], 'arranque del servidor');
@@ -338,6 +338,18 @@ async function main() {
         await until(async () => await cooling(g, 0), 'habilidad del invitado transmitida');
         assert.equal(await cooling(h, 0), false, 'Las recargas son independientes en red');
         const started = await text(g, 'runClock'); await until(async () => (await text(g, 'runClock')) !== started, 'reloj sincronizado');
+        await Promise.all([h,g].map(t=>t.js(`(() => {
+            const ctx=document.querySelector('#gameCanvas').getContext('2d'), stroke=ctx.stroke;
+            ctx.stroke=function(...args){ if(this.strokeStyle==='#ffc8e5') window.__landingRingSeen=true; return stroke.apply(this,args); };
+        })()`)));
+        await h.js('window.__smokeLeap()');
+        try {
+            await Promise.all([h,g].map(t=>until(()=>t.js(t===h?'window.__smokeHostPaint(); window.__landingRingSeen':'window.__landingRingSeen'), 'círculo rosa de aterrizaje en LAN')));
+            await Promise.all([h,g].map(t=>until(async()=>{ if(t===h) await h.js('window.__smokeHostPaint()'); return /^66\/100$/.test(await text(t,'sHp')); },'daño replicado al aterrizar')));
+        } catch(e) {
+            const evidence=await Promise.all([h,g].map(async t=>[await text(t,'bossName'),await text(t,'district'),await text(t,'sHp')]));
+            throw Error(e.message+' '+JSON.stringify({evidence,errors}));
+        }
         await g.click('leaveNet');
         await until(() => h.js("!document.querySelector('#pauseMenu').classList.contains('hidden')"), 'pausa al salir el compañero');
         await g.click('networkBtn');

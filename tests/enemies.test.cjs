@@ -51,7 +51,12 @@ test('La Eternidad starts at minute 20, gains more HP in co-op, and escalates ba
     for (let i = 1; i < phases.length; i++) {
         assert.ok(phases[i].summonInterval < phases[i-1].summonInterval);
         assert.ok(phases[i].projectileSpeed > phases[i-1].projectileSpeed);
+        assert.ok(phases[i].projectileDamage > phases[i-1].projectileDamage);
+        assert.ok(phases[i].leapDamage > phases[i-1].leapDamage);
+        assert.ok(phases[i].leapInterval < phases[i-1].leapInterval);
+        assert.ok(phases[i].leapWarn * 215 > phases[i].leapRadius);
     }
+    for(const id of ['herald','reaver','oracle']) assert.ok(E.catalog[id].d >= 22);
     assert.equal(new Set([0, 1, 2].flatMap(n => E.summonTypes(0, n))).size, 3);
     assert.deepEqual(E.summonTypes(3, 2), ['oracle', 'herald']);
 });

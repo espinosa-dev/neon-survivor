@@ -14,9 +14,9 @@
         sniper: define(14, 11, 48, '#ffd576', 4, 12, 420, 'sniper', 240, 13),
         leech: define(11, 7, 108, '#6eeed9', 3, 10, 290, 'weave', 340, 16),
         warden: define(22, 32, 51, '#63abff', 7, 17, 570, 'burst', 470, 12),
-        herald: define(29, 82, 61, '#ff72bc', 15, 19, 1250, 'minibossBurst', Infinity, 0),
-        reaver: define(25, 68, 87, '#ff9258', 13, 21, 1100, 'minibossCharge', Infinity, 0),
-        oracle: define(25, 63, 56, '#aff5ff', 13, 19, 1100, 'minibossSnipe', Infinity, 0)
+        herald: define(29, 82, 61, '#ff72bc', 15, 22, 1250, 'minibossBurst', Infinity, 0),
+        reaver: define(25, 68, 87, '#ff9258', 13, 24, 1100, 'minibossCharge', Infinity, 0),
+        oracle: define(25, 63, 56, '#aff5ff', 13, 22, 1100, 'minibossSnipe', Infinity, 0)
     });
 
     function choose(time, wave, random = Math.random) {
@@ -105,10 +105,10 @@
         return Math.round((6200 + Math.min(Math.max(1, level), 55) * 175) * (crew > 1 ? 1.65 : 1));
     }
     const PHASES = Object.freeze([
-        { index: 0, name: 'EL UMBRAL', shotInterval: 2.1, summonInterval: 36, projectileSpeed: 175, summons: 1 },
-        { index: 1, name: 'REFLEJO PARTIDO', shotInterval: 1.75, summonInterval: 26, projectileSpeed: 196, summons: 1 },
-        { index: 2, name: 'CONVERGENCIA', shotInterval: 1.5, summonInterval: 21, projectileSpeed: 220, summons: 2 },
-        { index: 3, name: 'ÚLTIMO HORIZONTE', shotInterval: 1.3, summonInterval: 16, projectileSpeed: 236, summons: 2 }
+        { index: 0, name: 'EL UMBRAL', shotInterval: 2.1, summonInterval: 36, projectileSpeed: 175, projectileDamage: 18, contactDamage: 26, summons: 1, leapInterval: 11, leapWarn: 1.35, leapRadius: 128, leapDamage: 34 },
+        { index: 1, name: 'REFLEJO PARTIDO', shotInterval: 1.75, summonInterval: 26, projectileSpeed: 196, projectileDamage: 22, contactDamage: 31, summons: 1, leapInterval: 9.4, leapWarn: 1.25, leapRadius: 140, leapDamage: 39 },
+        { index: 2, name: 'CONVERGENCIA', shotInterval: 1.5, summonInterval: 21, projectileSpeed: 220, projectileDamage: 26, contactDamage: 36, summons: 2, leapInterval: 8, leapWarn: 1.18, leapRadius: 152, leapDamage: 44 },
+        { index: 3, name: 'ÚLTIMO HORIZONTE', shotInterval: 1.3, summonInterval: 16, projectileSpeed: 236, projectileDamage: 30, contactDamage: 41, summons: 2, leapInterval: 6.8, leapWarn: 1.1, leapRadius: 162, leapDamage: 49 }
     ].map(Object.freeze));
     function finalPhase(hpFraction) { return PHASES[hpFraction <= .25 ? 3 : hpFraction <= .5 ? 2 : hpFraction <= .75 ? 1 : 0] }
     function summonTypes(phaseIndex, serial) {

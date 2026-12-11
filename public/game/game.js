@@ -101,9 +101,10 @@
     $('menuBtn').onclick = backToMenu; $('leaveNet').onclick = backToMenu;
     $('resumeBtn').onclick = () => setPause(false); $('quitBtn').onclick = backToMenu;
     function setPause(v) { if (st !== 'playing' || guests()) return; paused = v; $('pauseMenu').classList.toggle('hidden', !v); last = performance.now() }
-    function nearest(x, y, max) { let b = null, bd = max; for (const e of E) { const d = hyp(e.x - x, e.y - y) - e.r; if (d < bd) { bd = d; b = e } } if (boss && hyp(boss.x - x, boss.y - y) - boss.r < bd) b = boss; return b }
+    const targetable = enemy => enemy?.hp > 0 && !enemy.leap;
+    function nearest(x, y, max) { let b = null, bd = max; for (const e of E) { const d = hyp(e.x - x, e.y - y) - e.r; if (d < bd) { bd = d; b = e } } if (targetable(boss) && hyp(boss.x - x, boss.y - y) - boss.r < bd) b = boss; return b }
     function fx(x, y, c, n, p) { for (let i = 0; i < n && FX.length < 450; i++) { const a = R() * TAU, v = R() * p, l = .25 + R() * .5; FX.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l, m: l, s: 1 + R() * 2.5, c }) } }
-    function dmg(t, d) { t.hp -= d; if (t === boss) t.flash = .08; else t.hit = .1 }
+    function dmg(t, d) { if (t.leap) return; t.hp -= d; if (t === boss) t.flash = .08; else t.hit = .1 }
     function hurt(p, d) { if (p.inv > 0 || p.hp <= 0) return; d *= 1 - p.armor; if (p.shieldTime > 0) { const absorbed = Math.min(d, p.shield); p.shield -= absorbed; d -= absorbed } if (d <= 0) { p.inv = .23; return } p.hp = Math.max(0, p.hp - d); p.inv = .6; shake = 9; hurtF = p === actor() ? 1 : hurtF; fx(p.x, p.y, '#ff4d9d', 20, 170); sfx('hurt'); if (!p.hp) { p.revive = 0; if (!active().length) { if (arena) arena.failed = true; else finish(false) } else bn('P' + (p.id + 1) + ' CAÍDO · ACÉRCATE PARA REANIMAR') } }
     function segHit(x1, y1, x2, y2, cx_, cy, r) { const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy, t = l ? cl(((cx_ - x1) * dx + (cy - y1) * dy) / l, 0, 1) : 0; return (cx_ - x1 - t * dx) ** 2 + (cy - y1 - t * dy) ** 2 <= r * r }
     function killE(i) { const e = E.splice(i, 1)[0]; kills++; score += e.pt; G.push({ x: e.x, y: e.y, v: e.xp }); if (R() < .025) PK.push({ x: e.x, y: e.y }); FT.push({ x: e.x, y: e.y - 8, t: '+' + e.pt, l: .8, c: e.c }); fx(e.x, e.y, e.c, 12, 150); sfx('hit'); if (e.t === 'splitter') for (let k = 0; k < 2; k++)E.push({ x: e.x + (k ? 12 : -12), y: e.y, t: 'runner', r: 8, hp: 2, max: 2, sp: 135, c: '#7dff6a', xp: 1, d: 6, pt: 50, hit: 0, cd: 0, atk: 9, ph: 0 }) }
@@ -185,20 +186,44 @@
             p.dash = 0; p.inv = Math.max(p.inv, 1.5);
         }
         const hp = Foes.finalHealth(P.lvl, players.length);
-        boss = { x: 0, y: -132, r: 58, hp, max: hp, final: true, nm: 'LA ETERNIDAD', k: 2, ph: 0, t: 0, flash: 0, oh: 0, shot: 2.2, summon: 5, serial: 0, tel: 0, n: 0 };
+        boss = { x: 0, y: -132, r: 58, hp, max: hp, final: true, nm: 'LA ETERNIDAD', k: 2, ph: 0, t: 0, flash: 0, oh: 0, shot: 2.2, summon: 5, leapIn: 6.5, leap: null, recovery: 0, serial: 0, tel: 0, n: 0 };
         $('bossName').textContent = finalName(boss); $('bossBar').classList.remove('hidden');
         centerCam(true); syncPortalHint(); bn('LA ETERNIDAD · ESPEJO CELESTE'); sfx('boom');
     }
     function finalName(b) { return b.nm + ' · ' + Foes.finalPhase(b.hp / b.max).name; }
+    function resolveFinalLeap(b, dt) {
+        const leap = b.leap;
+        leap.left -= dt;
+        if (leap.left > 0) return;
+        b.x = leap.x; b.y = leap.y; b.leap = null; b.recovery = .5;
+        b.shot = Math.max(b.shot, .65);
+        RG.push({ x: leap.x, y: leap.y, r: 0, max: leap.r, l: .5, c: '#580f5b' });
+        RG.push({ x: leap.x, y: leap.y, r: 0, max: leap.r * 1.05, l: .5, c: '#fff2d6' });
+        fx(leap.x, leap.y, '#feaadb', 24, 180); shake = Math.max(shake, 13); sfx('boom');
+        // The visible warning is the damage boundary. Landing only hits once.
+        for (const p of active()) if (hyp(p.x - leap.x, p.y - leap.y) <= leap.r) hurt(p, leap.damage);
+    }
     function finalAI(b, dt) {
-        b.t += dt; b.shot -= dt; b.summon -= dt; b.flash = Math.max(0, b.flash - dt); b.oh -= dt;
+        b.t += dt; b.flash = Math.max(0, b.flash - dt); b.oh -= dt;
+        if (b.leap) { resolveFinalLeap(b, dt); return; }
+        if (b.recovery > 0) { b.recovery = Math.max(0, b.recovery - dt); return; }
+        b.shot -= dt; b.summon -= dt; b.leapIn -= dt;
         const phase = Foes.finalPhase(b.hp / b.max), i = phase.index;
         if (b.ph !== i) {
             b.ph = i;
             $('bossName').textContent = finalName(b); bn('LA ETERNIDAD · ' + phase.name);
             b.summon = Math.min(b.summon, 4.5);
+            b.leapIn = Math.min(b.leapIn, phase.leapInterval);
         }
         const p = closestPlayer(b.x, b.y); if (!p) return;
+        if (b.leapIn <= 0) {
+            // Choose the landing spot once, keeping the boss clear of the walls and pylons.
+            const dest = { x: p.x, y: p.y, r: b.r }; World.resolveSky(dest);
+            b.leapIn = phase.leapInterval;
+            b.leap = { x: dest.x, y: dest.y, r: phase.leapRadius, left: phase.leapWarn, duration: phase.leapWarn, damage: phase.leapDamage };
+            fx(b.x, b.y, '#93ecff', 16, 110); sfx('lvl');
+            return;
+        }
         const a = Math.atan2(p.y - b.y, p.x - b.x), d = hyp(p.x - b.x, p.y - b.y), step = (42 + i * 12) * dt;
         if (d > 180) {
             const side = Math.sin(b.t * .5) > 0 ? 1 : -1;
@@ -207,7 +232,7 @@
         }
         if (b.shot <= 0) {
             b.shot = phase.shotInterval; b.n++;
-            const shot = (q, v) => { if (EB.length < 230) EB.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, r: 5 + (i > 1 ? 1 : 0), life: 4.5, damage: 15 + i * 4, color: '#ff71d0' }) };
+            const shot = (q, v) => { if (EB.length < 230) EB.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, r: 5 + (i > 1 ? 1 : 0), life: 4.5, damage: phase.projectileDamage, color: '#ff71d0' }) };
             if (b.n % 2 === 0) for (let k = -2 - i; k <= 2 + i; k++) shot(a + k * .16, phase.projectileSpeed + 30);
             else for (let k = 0, n = 12 + i * 4; k < n; k++) shot(a + .28 + k * (TAU - .56) / n, phase.projectileSpeed);
         }
@@ -216,7 +241,7 @@
             const room = 5 - E.filter(e => Foes.catalog[e.t]?.weight === 0).length;
             if (room > 0) for (const t of Foes.summonTypes(i, b.serial++).slice(0, room)) spawn(t, b);
         }
-        for (const p of active()) if (hyp(p.x - b.x, p.y - b.y) < b.r + p.r) hurt(p, 22 + i * 5);
+        for (const p of active()) if (hyp(p.x - b.x, p.y - b.y) < b.r + p.r) hurt(p, phase.contactDamage);
     }
     function nextWave() { wave++; waveT = 0; bn('OLEADA ' + wave) }
     function showUpgrade(options, isRift, pick) {
@@ -273,7 +298,7 @@
         if (P.miss) { P.missT -= dt; if (P.missT <= 0) { P.missT = 2; for (let i = 0; i < Math.min(P.miss, 8); i++) { const q = P.aim + (R() - .5) * 2; B.push({ x: P.x, y: P.y, vx: Math.cos(q) * 300, vy: Math.sin(q) * 300, r: 5, life: 2.5, d: 5 * P.dmg, pi: 0, hm: 1, c: '#ffcf6a' }) } } }
         if (P.pulse) { P.pulseT -= dt; if (P.pulseT <= 0) { P.pulseT = Math.max(.85, 3.4 - .2 * P.pulse); const r = 130 + 25 * P.pulse; RG.push({ x: P.x, y: P.y, r: 0, max: r, l: .5, c: '#9d6aff' }); for (const e of E) if (hyp(e.x - P.x, e.y - P.y) < r) dmg(e, 3 * P.pulse * P.dmg); if (boss && hyp(boss.x - P.x, boss.y - P.y) < r + boss.r) dmg(boss, 6 * P.pulse * P.dmg) } }
         orbits(P, (ox, oy) => {
-            for (const e of [...E, boss]) if (e && (e.oh || 0) <= 0 && hyp(e.x - ox, e.y - oy) < e.r + 9) {
+            for (const e of [...E, boss]) if (targetable(e) && (e.oh || 0) <= 0 && hyp(e.x - ox, e.y - oy) < e.r + 9) {
                 dmg(e, (P.fusion ? 4 : 2.5) * P.dmg); e.oh = .4;
                 if (P.fusion) {
                     RG.push({ x: ox, y: oy, r: 0, max: 92, l: .5, c: '#e293ff' });
@@ -329,7 +354,7 @@
         for (let i = B.length - 1; i >= 0; i--) {
             const b = B[i]; if (b.hm) { const t = nearest(b.x, b.y, 500); if (t) { const a = Math.atan2(t.y - b.y, t.x - b.x), c = Math.atan2(b.vy, b.vx), n = c + Math.atan2(Math.sin(a - c), Math.cos(a - c)) * Math.min(1, dt * 6); b.vx = Math.cos(n) * 340; b.vy = Math.sin(n) * 340 } }
             b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; let gone = b.life <= 0 || !riftMode && battleSolid(b.x, b.y, b.r); if (!gone) { for (const e of E) if (e !== b.ig && e.hp > 0 && hyp(e.x - b.x, e.y - b.y) < b.r + e.r) { dmg(e, b.d); fx(b.x, b.y, b.c, 3, 70); if (b.pi > 0) { b.pi--; b.ig = e } else { gone = true; break } } }
-            if (!gone && boss && hyp(boss.x - b.x, boss.y - b.y) < b.r + boss.r) { dmg(boss, b.d); fx(b.x, b.y, '#ff4d9d', 4, 80); gone = true } if (gone) B.splice(i, 1)
+            if (!gone && targetable(boss) && hyp(boss.x - b.x, boss.y - b.y) < b.r + boss.r) { dmg(boss, b.d); fx(b.x, b.y, '#ff4d9d', 4, 80); gone = true } if (gone) B.splice(i, 1)
         }
         if (boss?.final && boss.hp <= 0) { killB(); return; }
         for (let i = EB.length - 1; i >= 0; i--) { const b = EB[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0 || !riftMode && battleSolid(b.x, b.y, b.r)) { EB.splice(i, 1); continue } const p = closestPlayer(b.x, b.y); if (p && hyp(b.x - p.x, b.y - p.y) < b.r + p.r) { EB.splice(i, 1); hurt(p, b.damage ?? 10) } }
@@ -380,8 +405,21 @@
         }
         if (players.length > 1) { cx.font = 'bold 11px monospace'; cx.textAlign = 'center'; cx.fillStyle = c; cx.fillText(dead ? 'P' + (p.id + 1) + ' · CAÍDO' : 'P' + (p.id + 1), Math.round(x), Math.round(y + 27)) }
     }
+    function drawLeapWarning(leap) {
+        if (!leap || !vis(leap.x, leap.y, leap.r + 10)) return;
+        const {x,y,r} = leap, progress = cl(1 - leap.left / leap.duration, 0, 1);
+        cx.save(); cx.beginPath(); cx.arc(x, y, r, 0, TAU);
+        cx.fillStyle = 'rgba(144,26,92,' + (.18 + .19 * progress) + ')'; cx.fill();
+        cx.strokeStyle = '#341544'; cx.lineWidth = 7; cx.stroke();
+        cx.strokeStyle = '#ffc8e5'; cx.lineWidth = 3; cx.stroke();
+        cx.beginPath(); cx.arc(x, y, Math.max(1,r * progress), 0, TAU);
+        cx.strokeStyle = '#852252'; cx.lineWidth = 2; cx.setLineDash([6,5]); cx.stroke();
+        cx.restore();
+        block(x - 9,y - 2,18,4,'#581838'); block(x - 2,y - 9,4,18,'#581838');
+        block(x - 6,y - 1,12,2,'#fff0c8'); block(x - 1,y - 6,2,12,'#fff0c8');
+    }
     function drawB() {
-        const b = boss; if (b.final) { groundShadow(b.x, b.y + b.r * .6, b.r); Foes.draw(cx, { ...b, t: 'eternity' }, T, { flash: b.flash > 0, bob: Math.round(Math.sin(b.t * 4) * 4) }); return } const c = b.k ? ['#5af4f5', '#fff', '#ff2e75'][b.ph] : ['#ff4d9d', '#bf62ff', '#ff853d'][b.ph]; cx.save(); if (b.dash && b.dash.w > 0) { cx.strokeStyle = '#ffb84d99'; cx.setLineDash([6, 6]); cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x + Math.cos(b.dash.a) * 320, b.y + Math.sin(b.dash.a) * 320); cx.stroke(); cx.setLineDash([]) }
+        const b = boss; if (b.leap) return; if (b.final) { groundShadow(b.x, b.y + b.r * .6, b.r); Foes.draw(cx, { ...b, t: 'eternity' }, T, { flash: b.flash > 0, bob: Math.round(Math.sin(b.t * 4) * 4) }); return } const c = b.k ? ['#5af4f5', '#fff', '#ff2e75'][b.ph] : ['#ff4d9d', '#bf62ff', '#ff853d'][b.ph]; cx.save(); if (b.dash && b.dash.w > 0) { cx.strokeStyle = '#ffb84d99'; cx.setLineDash([6, 6]); cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x + Math.cos(b.dash.a) * 320, b.y + Math.sin(b.dash.a) * 320); cx.stroke(); cx.setLineDash([]) }
         if (b.la) { const L = b.la; cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x + Math.cos(L.a) * 1800, b.y + Math.sin(L.a) * 1800); if (L.w > 0) { cx.strokeStyle = '#ff4d9d88'; cx.setLineDash([8, 8]); cx.stroke() } else { cx.strokeStyle = '#fff'; cx.lineWidth = 10; cx.shadowBlur = 30; cx.shadowColor = '#ff4d9d'; cx.stroke(); cx.strokeStyle = '#ff4d9d'; cx.lineWidth = 4; cx.stroke() } } cx.restore();
         groundShadow(b.x, b.y + b.r * .55, b.r * .8);
         if (!window.NeonSpriteArt?.drawBoss(cx, b.k ? 'core' : 'guardian', b.x, b.y, b.r * 3.08, { bob: Math.round(Math.sin(b.t * 4) * 4), flash: b.flash > 0 || b.tel > 0 && (b.t * 22 | 0) % 2 === 0 })) Art.sprite(cx, 'boss', b.x, b.y, b.k ? 5 : 4, [b.k ? '#294b63' : '#603653', c, b.k ? '#fff0c4' : '#ffc4e5'], { bob: Math.round(Math.sin(b.t * 4) * 4), flash: b.flash > 0 || b.tel > 0 && (b.t * 22 | 0) % 2 === 0 });
@@ -408,7 +446,7 @@
     function draw() {
         cx.save(); if (finalStarted) World.drawSky(cx, cam, vw, vh, T, prefs().graphics === 'low'); else if (riftMode) drawRiftField(); else World.drawWorld(cx, cam, vw, vh, seed);
         if (shake && prefs().shake !== false) cx.translate((R() - .5) * shake, (R() - .5) * shake);
-        cx.translate(-Math.round(cam.x), -Math.round(cam.y)); if (!riftMode && !finalStarted) world?.draw(cx, cam, vw, vh, seed, T); drawPortal();
+        cx.translate(-Math.round(cam.x), -Math.round(cam.y)); if (!riftMode && !finalStarted) world?.draw(cx, cam, vw, vh, seed, T); drawPortal(); drawLeapWarning(boss?.leap);
         for (const g of G) if (vis(g.x, g.y)) { if (g.core) {
             const p = 7 + (Math.sin(T * 6) * 3 | 0);
             block(g.x - 12, g.y - 3, 24, 6, '#af6cfb'); block(g.x - 3, g.y - 12, 6, 24, '#af6cfb');
@@ -524,7 +562,7 @@
             }
             case 'aegis': p.shield = (18 + p.max * .22) * power; p.shieldTime = 6; blast(p, 112, 6 * power, color); break;
             case 'surge': {
-                const near = [...E, boss].filter(e => e?.hp > 0 && hyp(e.x - p.x, e.y - p.y) < 460 + e.r).sort((a, b) => hyp(a.x - p.x, a.y - p.y) - hyp(b.x - p.x, b.y - p.y)).slice(0, 7);
+                const near = [...E, boss].filter(e => targetable(e) && hyp(e.x - p.x, e.y - p.y) < 460 + e.r).sort((a, b) => hyp(a.x - p.x, a.y - p.y) - hyp(b.x - p.x, b.y - p.y)).slice(0, 7);
                 let x = p.x, y = p.y;
                 for (const e of near) { dmg(e, 17 * p.dmg * power); for (let j = 0; j < 5; j++) fx(x + (e.x - x) * j / 5, y + (e.y - y) * j / 5, color, 2, 18); x = e.x; y = e.y }
                 break;

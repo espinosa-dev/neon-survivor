@@ -6,7 +6,7 @@ const here = path.join(__dirname, '..', 'public', 'game');
 const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
 const libs = ['world.js', 'enemies.js', 'skills.js', 'suits.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
-window.__test={start,update,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
+window.__test={start,update,finalAI,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
  get:()=>({P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
  set:o=>{if('mainTime' in o)mainTime=o.mainTime;if('t' in o)T=o.t;if('portal' in o)portal=o.portal;if('waveT' in o)waveT=o.waveT;if('spawnT' in o)spawnT=o.spawnT;}
 };})();`);
@@ -190,4 +190,33 @@ test('HTML exhibition override starts La Eternidad at 00:30, not earlier', () =>
     g.set({mainTime:29.9,spawnT:Infinity}); g.update(.01); assert.equal(g.get().finalStarted,false);
     g.set({mainTime:29.995}); g.update(.01); assert.equal(g.get().finalStarted,true);
     assert.equal(g.get().boss.nm,'LA ETERNIDAD');
+});
+
+test('sky leap marks a fixed zone, ignores hits while airborne, then damages only pilots inside once', () => {
+    const {g,world} = setup(); g.start('local',31); g.set({mainTime:1200}); g.update(.01);
+    const {boss,players}=g.get(); const [first,second]=players;
+    for(const p of players){ p.inv=0; p.armor=0; p.shieldTime=0; }
+    first.x=0; first.y=94; second.x=9; second.y=94;
+    const hp=first.hp, other=second.hp, bossHP=boss.hp;
+    boss.leapIn=0; g.finalAI(boss,.01);
+    const mark=boss.leap; assert.ok(mark && mark.duration>=1); assert.equal(mark.y,94);
+    assert.equal(first.hp,hp); g.dmg(boss,100); assert.equal(boss.hp,bossHP);
+    second.x=mark.x+mark.r+.1; second.y=mark.y;
+    g.finalAI(boss,mark.duration-.01);
+    assert.equal(first.hp,hp); assert.equal(mark.x,0); assert.equal(boss.leap,mark);
+    g.finalAI(boss,.02);
+    assert.equal(first.hp,hp-34); assert.equal(second.hp,other); assert.equal(boss.leap,null);
+    assert.equal(boss.x,mark.x); assert.equal(boss.y,mark.y); assert.equal(world.skySolid(boss.x,boss.y,boss.r),false);
+    first.inv=0; g.finalAI(boss,.15); assert.equal(first.hp,hp-34);
+    g.dmg(boss,100); assert.equal(boss.hp,bossHP-100);
+});
+
+test('a late-phase leap keeps its landing point clear of the celestial pillars', () => {
+    const {g,world}=setup(); g.start('solo',17); g.set({mainTime:1200}); g.update(.01);
+    const {P,boss}=g.get(), pillar=world.skyPillars[0];
+    P.x=pillar.x+pillar.r+P.r+2; P.y=pillar.y;
+    boss.hp=boss.max*.2; boss.leapIn=0; g.finalAI(boss,.01);
+    const landing=boss.leap; assert.ok(landing && landing.r===162);
+    assert.ok(landing.damage>34 && landing.duration>=1);
+    assert.equal(world.skySolid(landing.x,landing.y,boss.r),false);
 });
