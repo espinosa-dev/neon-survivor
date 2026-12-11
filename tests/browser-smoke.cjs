@@ -130,8 +130,18 @@ async function main() {
                 oneRow:tabs.length===4 && tabs.every((t,i) => t.top===tabs[0].top && t.left>=panel.left && t.right<=panel.right && (!i || tabs[i-1].right<t.left)),
                 idle:getComputedStyle(document.querySelector('.station-idle')).display!=='none' };
         })()`;
+        const walletPosition = `(() => {
+            const amount = document.querySelector('#wallet'), badge = amount.closest('.neon-balance');
+            const r = badge.getBoundingClientRect(), p = document.querySelector('#pilotBtn').getBoundingClientRect();
+            const icon = badge.querySelector('svg');
+            return { left: r.left>=0 && r.right<p.left && r.top===p.top, amount: amount.textContent,
+                glow: getComputedStyle(icon).filter.includes('drop-shadow'), mark: icon.querySelector('use').getAttribute('href') };
+        })()`;
+        assert.deepEqual(await h.js(walletPosition), { left:true, amount:'0', glow:true, mark:'#neonCurrency' });
+        await h.js("window.NeonHangar.recordRun({time:80, score:200, kills:8, rifts:0, mode:'solo'})");
+        assert.deepEqual(await h.js(walletPosition), { left:true, amount:'12', glow:true, mark:'#neonCurrency' });
         const closedDesktop = await h.js(consoleLayout);
-        assert.ok(closedDesktop.idle && closedDesktop.oneRow && closedDesktop.height>=400);
+        assert.ok(closedDesktop.idle && closedDesktop.oneRow && closedDesktop.height>=430);
         if (process.env.NEON_HANGAR_PREVIEW) await h.shot(process.env.NEON_HANGAR_PREVIEW);
         const panelState = `(() => {
             const panel=document.querySelector('#hangarPanel');
@@ -151,7 +161,8 @@ async function main() {
         await h.viewport(320,740);
         try {
             const closedMobile = await h.js(consoleLayout);
-            assert.ok(closedMobile.idle && closedMobile.oneRow && closedMobile.height>=370);
+            assert.ok(closedMobile.idle && closedMobile.oneRow && closedMobile.height>=395);
+            assert.deepEqual(await h.js(walletPosition), { left:true, amount:'12', glow:true, mark:'#neonCurrency' });
             await h.js("document.querySelector('[data-panel=locker]').click()");
             assert.deepEqual(await h.js(consoleLayout), {...closedMobile, idle:false});
             assert.ok(await h.js("document.documentElement.scrollWidth <= innerWidth && document.querySelector('#hangarPanel').getBoundingClientRect().right <= innerWidth"));

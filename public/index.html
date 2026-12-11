@@ -13,10 +13,24 @@
 </head>
 
 <body>
+	<svg class="neon-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+		<symbol id="neonCurrency" viewBox="0 0 24 16" shape-rendering="crispEdges">
+			<path fill="#38194b" d="M2 5h20v2h2v4h-2v2H2v-2H0V7h2z"/>
+			<path fill="#ae72b8" d="M1 7h3v4H1zM20 7h3v4h-3z"/>
+			<path fill="#de56ff" d="M4 6h16v6H4z"/>
+			<path fill="#ffd7ff" d="M5 7h14v2H5z"/>
+			<path fill="#ad51f0" d="M5 10h14v1H5z"/>
+			<path fill="#ffffff" d="M6 7h9v1H6zM17 7h2v1h-2z"/>
+		</symbol>
+	</svg>
 	<main class="shell">
 		<section id="menu" class="screen menu-screen" aria-labelledby="gameLogo">
 			<div class="menu-art" aria-hidden="true"><canvas id="coverCanvas"></canvas></div>
 			<div class="top-actions" role="group" aria-label="Cuenta y ajustes">
+				<div class="neon-balance" role="status" title="Neones disponibles">
+					<svg class="neon-currency" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><use href="#neonCurrency"/></svg>
+					<b id="wallet">0</b><span class="menu-sr"> neones disponibles</span>
+				</div>
 				<button id="pilotBtn" class="icon-btn pilot-btn" data-panel="account" aria-controls="hangarPanel" aria-expanded="false" type="button">PILOTO INVITADO</button>
 				<button id="settingsBtn" class="icon-btn gear-btn" data-panel="settings" aria-controls="hangarPanel" aria-expanded="false" type="button" aria-label="Ajustes" title="Ajustes"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M6 1h4v2h2V2h2v2h-1v2h2v4h-2v2h1v2h-2v-1h-2v2H6v-2H4v1H2v-2h1v-2H1V6h2V4H2V2h2v1h2zm0 5v4h4V6z"/></svg></button>
 			</div>
@@ -36,7 +50,7 @@
 				<div class="station-console">
 					<nav class="station-nav" aria-label="Módulos de estación">
 						<p class="station-kicker">BASE NEON / MÓDULOS</p>
-						<button class="module" data-panel="shop" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">01</span><span class="module-info"><b>TIENDA</b><small>ASPECTOS</small></span><span class="module-extra"><span aria-hidden="true">◆</span> <b id="wallet">0</b><span class="menu-sr"> neones</span></span></button>
+						<button class="module" data-panel="shop" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">01</span><span class="module-info"><b>TIENDA</b><small>ASPECTOS</small></span></button>
 						<button class="module" data-panel="locker" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">02</span><span class="module-info"><b>TAQUILLA</b><small>COLORES Y MEJORAS</small></span><canvas id="lockerAvatar" width="36" height="36" aria-hidden="true"></canvas></button>
 						<button class="module" data-panel="missions" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">03</span><span class="module-info"><b>MISIONES</b><small>CONTRATOS Y PREMIOS</small></span><span class="module-extra" id="missionBadge"></span></button>
 						<button class="module" data-panel="ranking" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">04</span><span class="module-info"><b>RANKING</b><small>TIEMPO Y PUNTOS</small></span></button>

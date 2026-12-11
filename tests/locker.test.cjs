@@ -103,11 +103,13 @@ test('Taquilla previews, buys and equips separate slots, then resets by equippin
     buttonNamed('Probar', rowNamed('Brasa')).click();
     assert.match(view.body.text,/VISTA PREVIA · SIN EQUIPAR/);
     assert.equal(view.api.loadout().suit.helmet,'default');
-    await buttonNamed('35 ◆',rowNamed('Brasa')).click();
+    const buyHelmet = buttonNamed('35',rowNamed('Brasa'));
+    assert.ok(buyHelmet.find(e => e.tag === 'use' && e.href === '#neonCurrency'));
+    await buyHelmet.click();
     assert.equal(view.wallet.textContent,'325');
     await buttonNamed('Equipar',rowNamed('Brasa')).click();
     buttonNamed('Patrón').click();
-    await buttonNamed('85 ◆',rowNamed('Doble destello')).click();
+    await buttonNamed('85',rowNamed('Doble destello')).click();
     await buttonNamed('Equipar',rowNamed('Doble destello')).click();
     const saved=hangar({},null,view.values);assert.equal(saved.wallet.textContent,'240');
     assert.deepEqual(JSON.parse(JSON.stringify(saved.api.loadout().suit)),{helmet:'ember',body:'default',boots:'default',visor:'default',pattern:'flare'});

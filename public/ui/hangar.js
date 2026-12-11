@@ -62,13 +62,25 @@
   function button(label, fn, cls = 'tile-btn', disabled = false) {
     const b = elem('button', cls, label); b.type = 'button'; b.disabled = disabled; b.addEventListener('click', fn); return b
   }
+  function currencyIcon() {
+    const ns = 'http://www.w3.org/2000/svg', icon = document.createElementNS(ns, 'svg'), mark = document.createElementNS(ns,'use');
+    icon.setAttribute('class','neon-currency'); icon.setAttribute('viewBox','0 0 24 16');
+    icon.setAttribute('aria-hidden','true'); icon.setAttribute('focusable','false');
+    mark.setAttribute('href','#neonCurrency'); icon.append(mark);
+    return icon;
+  }
+  function pricedButton(cost, fallback, act, disabled) {
+    if (cost === null) return button(fallback, act, 'tile-btn', disabled);
+    const b = button(num(cost), act, 'tile-btn neon-price', disabled);
+    return put(b, currencyIcon(), elem('span','menu-sr',' neones'));
+  }
   function message(txt = '') {
     const e = $('hangarMessage'); e.textContent = txt; e.hidden = !txt
   }
   let displayedSkin = '';
   function drawHeader() {
     const me = cloudStatus(), p = profile();
-    $('wallet').textContent = num(p.neons);
+    const credit = num(p.neons); if ($('wallet').textContent !== credit) $('wallet').textContent = credit;
     const complete = Object.entries(MISSIONS).filter(([id, m]) => p[m.metric] >= m.goal && !p.claimed.includes(id)).length + recurring(p).filter(m => !m.claimed && m.progress >= m.goal).length;
     $('missionBadge').textContent = complete ? '! ' + complete : '';
     $('pilotBtn').textContent = me.signedIn ? (me.name || 'CUENTA') : 'PILOTO INVITADO';
@@ -144,14 +156,13 @@
     return put(elem('article', 'shop-item'),
       put(elem('div'), put(elem('b'), chip, document.createTextNode(skin.name)), elem('p', '', skin.text)), action);
   }
-  function balance(p) { return elem('p', 'module-caption', 'Saldo disponible: ' + num(p.neons) + ' neones ◆') }
+  function balance(p) { return put(elem('p', 'module-caption', 'Saldo disponible: ' + num(p.neons) + ' neones '), currencyIcon()) }
   function renderShop() {
     const p = profile();
     const skins = Object.entries(SKINS).map(([id, skin]) => {
       const owned = p.skins.includes(id);
       const action = owned ? button('Taquilla', () => open('locker'))
-        : button(skin.price === null ? 'Misión' : skin.price + ' ◆',
-          mutate('buy', id), 'tile-btn', skin.price === null || p.neons < skin.price);
+        : pricedButton(skin.price, 'Misión', mutate('buy', id), skin.price === null || p.neons < skin.price);
       return skinItem(id, skin, action);
     });
     return [balance(p), ...skins];
@@ -212,7 +223,7 @@
       for (const [id, skin] of Object.entries(SKINS)) {
         const own = p.skins.includes(id), next = Cosmetics.fullSet(id), equipped = sameSuit(p.suit,next);
         const equip = own ? button(equipped ? 'Equipado' : 'Equipar', mutate('equip',id),'tile-btn',equipped)
-          : button(skin.price === null ? 'Misión' : skin.price + ' ◆', mutate('buy',id),'tile-btn',skin.price === null || p.neons < skin.price);
+          : pricedButton(skin.price, 'Misión', mutate('buy',id),skin.price === null || p.neons < skin.price);
         const actions = put(elem('div','suit-actions'), button('Probar', () => previewSuit(p,next),'tile-btn',equipped),equip);
         card.append(skinItem(id,skin,actions));
       }
@@ -225,7 +236,7 @@
         const title = put(elem('b'),chip,document.createTextNode(item.name));
         const disabled = isCloud() && !account?.hasSuit;
         const action = own ? button(equipped ? 'Equipado' : 'Equipar', suitMutation('equip',slot,id),'tile-btn',equipped || disabled)
-          : button(cost === null ? 'Misión' : cost + ' ◆', suitMutation('buy',slot,id),'tile-btn',cost === null || p.neons < cost || disabled);
+          : pricedButton(cost, 'Misión', suitMutation('buy',slot,id), cost === null || p.neons < cost || disabled);
         card.append(put(elem('article','shop-item'),title,put(elem('div','suit-actions'),button('Probar', () => previewSuit(p,next),'tile-btn',equipped),action)));
       }
     }
@@ -247,7 +258,7 @@
       const unavailable = isCloud() && (!account || EXTENDED_STATS.includes(id) && !account.hasExtendedStats);
       put(stats, put(elem('article', 'shop-item'),
         put(elem('div'), elem('b', '', stat.name + ' · ' + lvl + '/5'), elem('p', '', stat.text), meter),
-        button(lvl === 5 ? 'Máximo' : price + ' ◆', mutate('buy', id), 'tile-btn', unavailable || lvl === 5 || p.neons < price)));
+        pricedButton(lvl === 5 ? null : price, 'Máximo', mutate('buy', id), unavailable || lvl === 5 || p.neons < price)));
     }
     const notices = [balance(p)];
     if (!isCloud() && !saveOK) notices.push(elem('p', 'module-caption', 'El navegador no permite guardar las mejoras al cerrar.'));
@@ -420,7 +431,7 @@
     if (!x.time && !x.score && !x.kills && !x.rifts) { output.textContent = 'RUN SIN RECOMPENSA'; return }
     if (isCloud()) {
       output.textContent = 'GUARDANDO RESULTADO ONLINE…';
-      try { await cloud().run(x); output.textContent = 'RESULTADO ONLINE GUARDADO · +' + num(reward) + ' NEONES ◆'; await refresh() }
+      try { await cloud().run(x); output.textContent = 'RESULTADO ONLINE GUARDADO · +' + num(reward) + ' NEONES'; await refresh() }
       catch { output.textContent = 'NO SE PUDO GUARDAR EL RESULTADO ONLINE' }
       return
     }
@@ -430,7 +441,7 @@
     const byTime = [...candidates].sort((a, b) => b.time - a.time || b.score - a.score).slice(0, 10);
     const byScore = [...candidates].sort((a, b) => b.score - a.score || b.time - a.time).slice(0, 10);
     localRows = [...new Set([...byTime, ...byScore])]; localSave(); drawHeader();
-    output.textContent = '+' + num(reward) + ' NEONES ◆'
+    output.textContent = '+' + num(reward) + ' NEONES'
   }
   window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, suit: { ...p.suit }, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
   const glyph = {
