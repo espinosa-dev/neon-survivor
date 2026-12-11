@@ -157,6 +157,12 @@ async function main() {
         await h.click('localBtn'); assert.equal(await text(h, 'runMode'), 'COOPERATIVO LOCAL');
         await until(async () => /P2.*100\/100/.test(await text(h, 'allyState')), 'HUD local');
         await until(async () => (await text(h,'allyAbilities')) === '0 HABILIDADES LISTAS', 'P2 arranca sin habilidades');
+        assert.ok(await h.js(`(() => {
+            const bar=document.querySelector('.bars .bar'), b=bar.getBoundingClientRect();
+            const face=getComputedStyle(document.querySelector('#hpFill')).backgroundImage;
+            return b.width>innerWidth*.27 && b.height>=23 && face.includes('repeating-linear-gradient');
+        })()`), 'barras más anchas y con segmentos de píxeles');
+        if (process.env.NEON_VITALS_PREVIEW) await h.shot(process.env.NEON_VITALS_PREVIEW);
         await acquireFirst(h);
         await until(async () => /1 HABILIDADES LISTAS/.test(await text(h, 'allyAbilities')), 'habilidad disponible para ambos pilotos');
         await h.key('Digit7', true); await h.key('Digit7', false);
@@ -168,6 +174,11 @@ async function main() {
         await h.visit(base); await h.click('networkBtn'); await h.click('netCreate');
         const code = await until(async () => { const v = await text(h, 'roomToken'); return /^[A-Z0-9]{5}$/.test(v) && v }, 'creación de sala');
         const g = await tab(port); tabs.push(g); await g.visit(base); await g.click('networkBtn');
+                assert.ok(await t.js(`(() => {
+                    const bar=document.querySelector('.bars').getBoundingClientRect();
+                    const clock=document.querySelector('#clockPixels').getBoundingClientRect();
+                    return bar.width>=innerWidth*.31 && bar.right+4<clock.left;
+                })()`), 'barras y reloj separados en 390 px');
         await g.js("document.querySelector('#roomCode').value=" + JSON.stringify(code) + ";document.querySelector('#joinForm').requestSubmit()");
         await until(() => h.js("!document.querySelector('#netLaunch').disabled"), 'segundo jugador conectado');
         const full = await fetch(base + 'api/rooms/' + code + '/join', { method: 'POST' }); assert.equal(full.status, 409);
