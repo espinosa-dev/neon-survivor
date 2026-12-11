@@ -14,10 +14,14 @@
     void: { name: 'Vacío', text: 'Entrega del contrato Singularidad.', price: null }
   };
   const STATS = {
-    hp: { name: 'Casco', text: 'Más vida máxima al desplegar.' },
-    dmg: { name: 'Bláster', text: 'Más daño de proyectil al empezar.' },
-    speed: { name: 'Propulsores', text: 'Más velocidad de movimiento inicial.' }
+    hp: { name: 'Casco', text: '+8 de vida máxima por nivel.' },
+    dmg: { name: 'Bláster', text: '+7 % de daño inicial de proyectil por nivel.' },
+    speed: { name: 'Propulsores', text: '+3,5 % de velocidad de movimiento por nivel.' },
+    regen: { name: 'Reparación', text: '+0,3 de vida por segundo por nivel.' },
+    armor: { name: 'Blindaje', text: 'Reduce un 4 % del daño recibido por nivel.' },
+    ability: { name: 'Circuitos de habilidad', text: 'Reduce un 5 % del tiempo de recarga por nivel.' }
   };
+  const EXTENDED_STATS = ['regen', 'armor', 'ability'];
   const MISSIONS = {
     first_run: { name: 'PRIMER CONTACTO', text: 'Termina tu primera run.', metric: 'runs', goal: 1, neons: 45 },
     hunter: { name: 'CAZARRECOMPENSAS', text: 'Elimina 100 enemigos entre todas tus runs.', metric: 'kills', goal: 100, neons: 100 },
@@ -30,7 +34,7 @@
   function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true } catch { return false } }
   function cleanProfile(o = {}) {
     const x = o && typeof o === 'object' ? o : {}, skins = Array.isArray(x.skins) ? [...new Set(['default', ...x.skins.filter(s => Object.hasOwn(SKINS, s))])] : ['default'];
-    return { neons: cap(x.neons), skins, skin: skins.includes(x.skin) ? x.skin : 'default', hp: cap(x.hp, 5), dmg: cap(x.dmg, 5), speed: cap(x.speed, 5), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), claimed: Array.isArray(x.claimed) ? [...new Set(x.claimed.filter(m => Object.hasOwn(MISSIONS, m)))] : [] }
+    return { neons: cap(x.neons), skins, skin: skins.includes(x.skin) ? x.skin : 'default', ...Object.fromEntries(Object.keys(STATS).map(id => [id, cap(x[id], 5)])), hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), claimed: Array.isArray(x.claimed) ? [...new Set(x.claimed.filter(m => Object.hasOwn(MISSIONS, m)))] : [] }
   }
   function cleanResult(x = {}) { return { time: cap(x.time, 86400), score: cap(x.score, 1e8), kills: cap(x.kills, 100000), rifts: cap(x.rifts, 100), mode: MODES.has(x.mode) ? x.mode : 'solo' } }
   function cleanRow(o) { return { ...cleanResult(o), name: (typeof o.name === 'string' ? o.name : 'Piloto').slice(0, 24) } }
@@ -58,15 +62,17 @@
   function message(txt = '') {
     const e = $('hangarMessage'); e.textContent = txt; e.hidden = !txt
   }
+  let displayedSkin = '';
   function drawHeader() {
-    const me = cloudStatus(), p = profile(), r = currentRank();
+    const me = cloudStatus(), p = profile();
     $('wallet').textContent = num(p.neons);
     const complete = Object.entries(MISSIONS).filter(([id, m]) => p[m.metric] >= m.goal && !p.claimed.includes(id)).length;
     $('missionBadge').textContent = complete ? '! ' + complete : '';
     $('pilotBtn').textContent = me.signedIn ? (me.name || 'CUENTA') : 'PILOTO INVITADO';
-    $('stationStatus').textContent = me.signedIn ? 'CUENTA CONECTADA · PROGRESO EN LA NUBE' : saveOK ? 'MODO INVITADO · PROGRESO EN ESTE NAVEGADOR' : 'EL NAVEGADOR NO PERMITE GUARDAR EL PROGRESO';
-    $('previewTime').textContent = r.time[0] ? timer(r.time[0].time) + ' · ' + r.time[0].name : 'Sin partidas';
-    $('previewScore').textContent = r.score[0] ? num(r.score[0].score) + ' pts · ' + r.score[0].name : 'Sin partidas';
+    if (displayedSkin !== p.skin) {
+      displayedSkin = p.skin;
+      window.dispatchEvent(new CustomEvent('neon:loadout', { detail: { skin: p.skin } }));
+    }
   }
   async function refresh(redraw = true) {
     const token = ++revision, api = cloud(), me = cloudStatus();
@@ -92,6 +98,7 @@
   function mutate(type, item) {
     return doAction(async () => {
       if (isCloud()) {
+        if (type === 'buy' && EXTENDED_STATS.includes(item) && !account?.hasExtendedStats) throw Error('La mejora todavía no está disponible en este servidor.');
         const api = cloud(), res = await api[type](item);
         if (res && typeof res.neons === 'number') account = cleanProfile(res);
         else account = cleanProfile(await api.profile());
@@ -118,30 +125,48 @@
       return { buy: 'Compra completada.', equip: 'Aspecto equipado.', claim: 'Recompensa recibida.' }[type]
     })
   }
+  function skinItem(id, skin, action) {
+    const chip = elem('i', 'actor-chip');
+    chip.dataset.skin = id; chip.setAttribute('aria-hidden', 'true');
+    return put(elem('article', 'shop-item'),
+      put(elem('div'), put(elem('b'), chip, document.createTextNode(skin.name)), elem('p', '', skin.text)), action);
+  }
+  function balance(p) { return elem('p', 'module-caption', 'Saldo disponible: ' + num(p.neons) + ' neones ◆') }
   function renderShop() {
-    const p = profile(), skins = put(elem('section'), elem('h3', '', 'ASPECTOS')), stats = put(elem('section'), elem('h3', '', 'EQUIPO INICIAL'));
-    for (const [id, s] of Object.entries(SKINS)) {
-      const own = p.skins.includes(id), equipped = p.skin === id, chip = elem('i', 'actor-chip'); chip.dataset.skin = id; chip.setAttribute('aria-hidden', 'true');
-      const label = put(elem('b'), chip, document.createTextNode(s.name));
-      const b = button(equipped ? 'Equipado' : own ? 'Equipar' : s.price === null ? 'Misión' : s.price + ' ◆', mutate(own ? 'equip' : 'buy', id), 'tile-btn', equipped || s.price === null && !own || !own && p.neons < s.price);
-      put(skins, put(elem('article', 'shop-item'), put(elem('div'), label, elem('p', '', s.text)), b));
-    }
-    for (const [id, s] of Object.entries(STATS)) {
-      const lvl = p[id], price = (lvl + 1) * 60;
-      put(stats, put(elem('article', 'shop-item'), put(elem('div'), elem('b', '', s.name + ' · ' + lvl + '/5'), elem('p', '', s.text)), button(lvl === 5 ? 'Máximo' : price + ' ◆', mutate('buy', id), 'tile-btn', lvl === 5 || p.neons < price)));
-    }
-    return [elem('p', 'module-caption', 'Saldo disponible: ' + num(p.neons) + ' neones ◆'), put(elem('div', 'pane-columns'), skins, stats)];
+    const p = profile();
+    const skins = Object.entries(SKINS).map(([id, skin]) => {
+      const owned = p.skins.includes(id);
+      const action = owned ? button('Taquilla', () => open('locker'))
+        : button(skin.price === null ? 'Misión' : skin.price + ' ◆',
+          mutate('buy', id), 'tile-btn', skin.price === null || p.neons < skin.price);
+      return skinItem(id, skin, action);
+    });
+    return [balance(p), ...skins];
   }
   function renderLocker() {
     const p = profile(), owned = Object.entries(SKINS).filter(([id]) => p.skins.includes(id));
-    return [elem('p', 'module-caption', 'Equipa los aspectos que has comprado o ganado en misiones.'),
-    ...owned.map(([id, skin]) => {
-      const equipped = p.skin === id, chip = elem('i', 'actor-chip');
-      chip.dataset.skin = id; chip.setAttribute('aria-hidden', 'true');
-      return put(elem('article', 'shop-item'),
-        put(elem('div'), put(elem('b'), chip, document.createTextNode(skin.name)), elem('p', '', skin.text)),
-        button(equipped ? 'Equipado' : 'Equipar', mutate('equip', id), 'tile-btn', equipped));
-    })];
+    const skins = put(elem('section'), elem('h3', '', 'COLORES DEL PILOTO'),
+      elem('p', 'module-caption', 'Equipa los aspectos que has comprado o ganado en misiones.'),
+      ...owned.map(([id, skin]) => skinItem(id, skin, button(p.skin === id ? 'Equipado' : 'Equipar', mutate('equip', id), 'tile-btn', p.skin === id))));
+    const stats = put(elem('section'), elem('h3', '', 'MEJORAS PERMANENTES'),
+      elem('p', 'module-caption', 'Se aplican desde el inicio de cada partida.'));
+    if (isCloud() && !account?.hasExtendedStats) {
+      stats.append(elem('p', 'module-caption', account
+        ? 'Reparación, blindaje y circuitos requieren la nueva versión del servidor.'
+        : 'Cargando las mejoras de tu cuenta.'));
+    }
+    for (const [id, stat] of Object.entries(STATS)) {
+      const lvl = p[id], price = (lvl + 1) * 60, meter = elem('span', 'pilot-meter');
+      meter.setAttribute('aria-hidden', 'true');
+      for (let i = 0; i < 5; i++) meter.append(elem('i', i < lvl ? 'filled' : ''));
+      const unavailable = isCloud() && (!account || EXTENDED_STATS.includes(id) && !account.hasExtendedStats);
+      put(stats, put(elem('article', 'shop-item'),
+        put(elem('div'), elem('b', '', stat.name + ' · ' + lvl + '/5'), elem('p', '', stat.text), meter),
+        button(lvl === 5 ? 'Máximo' : price + ' ◆', mutate('buy', id), 'tile-btn', unavailable || lvl === 5 || p.neons < price)));
+    }
+    const notices = [balance(p)];
+    if (!isCloud() && !saveOK) notices.push(elem('p', 'module-caption', 'El navegador no permite guardar las mejoras al cerrar.'));
+    return [...notices, put(elem('div', 'pane-columns pilot-loadout'), skins, stats)];
   }
   function renderMissions() {
     const p = profile();
@@ -178,7 +203,7 @@
     return put(elem('div', 'settings-line'), label, input)
   }
   function renderSettings() {
-    const controls = put(elem('section', 'settings-group'), elem('h3', '', 'CONTROLES'), setting('controls', 'Movimiento en solitario / red', [['both', 'WASD y flechas'], ['wasd', 'Solo WASD'], ['arrows', 'Solo flechas']]), elem('p', '', 'Impulso: Espacio · Nova: X · Pausa: Esc. En el mismo teclado: P1 WASD / Espacio / X; P2 flechas / Mayús derecha / Intro.'));
+    const controls = put(elem('section', 'settings-group'), elem('h3', '', 'CONTROLES'), setting('controls', 'Movimiento en solitario / red', [['both', 'WASD y flechas'], ['wasd', 'Solo WASD'], ['arrows', 'Solo flechas']]), elem('p', '', 'P1 y online: habilidades 1–4 (Espacio y X también activan 1 y 2). En el mismo teclado: P1 WASD; P2 flechas y habilidades 7/8/9/0 o 1–4 del teclado numérico (Mayús derecha e Intro también activan 1 y 2). Esc: pausa.'));
     const av = put(elem('section', 'settings-group'), elem('h3', '', 'AUDIO Y VÍDEO'), setting('sound', 'Sonido'), setting('graphics', 'Gráficos', [['high', 'Alto'], ['low', 'Bajo']]), setting('shake', 'Vibración de cámara'), put(elem('div', 'settings-line'), elem('span', '', 'Modo pantalla completa'), button('Alternar', toggleFullscreen)));
     return [controls, av]
   }
@@ -222,7 +247,7 @@
     return [put(elem('div', 'account-card'), f, elem('p', '', 'Tu usuario es el nombre que se muestra en el ranking.'), recovery)]
 
   }
-  const PANELS = { locker: ['06 / INVENTARIO', 'TAQUILLA', renderLocker], shop: ['01 / EQUIPAMIENTO', 'TIENDA DE NEONES', renderShop], missions: ['02 / CONTRATOS', 'MISIONES', renderMissions], ranking: ['03 / TELEMETRÍA', 'RANKINGS', renderRanking], settings: ['04 / CONFIGURACIÓN', 'AJUSTES', renderSettings], account: ['05 / IDENTIFICACIÓN', 'CUENTA DE PILOTO', renderAccount] };
+  const PANELS = { locker: ['02 / INVENTARIO', 'TAQUILLA', renderLocker], shop: ['01 / EQUIPAMIENTO', 'TIENDA DE NEONES', renderShop], missions: ['03 / CONTRATOS', 'MISIONES', renderMissions], ranking: ['04 / TELEMETRÍA', 'RANKINGS', renderRanking], settings: ['06 / CONFIGURACIÓN', 'AJUSTES', renderSettings], account: ['05 / IDENTIFICACIÓN', 'CUENTA DE PILOTO', renderAccount] };
   function render() {
     const p = PANELS[panel]; if (!p) return;
     $('hangarKicker').textContent = p[0]; $('hangarTitle').textContent = p[1]; $('hangarBody').replaceChildren(...p[2]())
@@ -241,7 +266,7 @@
   }
   function updateFullButton() {
     const label = document.fullscreenElement ? 'Salir de pantalla completa' : 'Activar pantalla completa';
-    for (const id of ['fullscreenBtn', 'gameFullscreenBtn']) $(id).setAttribute('aria-label', label);
+    for (const id of ['gameFullscreenBtn']) $(id).setAttribute('aria-label', label);
   }
   function connectStatus() {
     drawHeader();
@@ -252,7 +277,7 @@
   document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => open(b.dataset.panel));
   $('hangarClose').onclick = () => $('hangarDialog').close();
   $('hangarDialog').addEventListener('close', () => { panel = ''; message('') });
-  for (const k of ['fullscreenBtn', 'gameFullscreenBtn']) $(k).onclick = toggleFullscreen;
+  for (const k of ['gameFullscreenBtn']) $(k).onclick = toggleFullscreen;
   document.addEventListener('fullscreenchange', updateFullButton);
   window.addEventListener('neon:account', () => { connectStatus(); if (panel === 'account' && !busy) render(); void refresh() });
   async function recordRun(result) {
@@ -272,7 +297,7 @@
     localRows = [...new Set([...byTime, ...byScore])]; localSave(); drawHeader();
     output.textContent = '+' + num(reward) + ' NEONES ◆'
   }
-  window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, hp: p.hp, dmg: p.dmg, speed: p.speed } }, recordRun, settings: () => ({ ...options }), setSetting };
+  window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
   const glyph = {
     N: ['10001', '11001', '11001', '10101', '10011', '10011', '10001'],
     E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],

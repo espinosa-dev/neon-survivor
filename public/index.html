@@ -7,76 +7,38 @@
 	<meta name="theme-color" content="#090c1b">
 	<title>NEON SURVIVOR — Expedición espacial</title>
 	<link rel="stylesheet" href="ui/style.css">
+	<link rel="stylesheet" href="game/hud.css">
+	<link rel="stylesheet" href="ui/menu.css">
 </head>
 
 <body>
 	<main class="shell">
-		<header class="topbar">
-			<a class="wordmark" href="#" aria-label="Neon Survivor inicio"><span class="mark">N</span> NEON
-				<b>SURVIVOR</b></a>
-			<span class="top-meta"><i></i> ESTACIÓN NEON <span>/</span> ES-09</span>
-			<div class="top-actions">
-				<button id="soundToggle" class="icon-btn" type="button" aria-label="Activar o silenciar sonido">♪
-					<span>SONIDO</span></button>
-				<button id="fullscreenBtn" class="icon-btn" type="button" aria-label="Activar pantalla completa">⛶
-					<span>PANTALLA</span></button>
-				<button id="pilotBtn" class="icon-btn pilot-btn" data-panel="account" type="button">PILOTO
-					INVITADO</button>
+		<section id="menu" class="screen menu-screen" aria-labelledby="gameLogo">
+			<div class="menu-art" aria-hidden="true"><canvas id="coverCanvas"></canvas></div>
+			<div class="top-actions" role="group" aria-label="Cuenta y ajustes">
+				<button id="pilotBtn" class="icon-btn pilot-btn" data-panel="account" type="button">PILOTO INVITADO</button>
+				<button id="settingsBtn" class="icon-btn gear-btn" data-panel="settings" type="button" aria-label="Ajustes" title="Ajustes"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M6 1h4v2h2V2h2v2h-1v2h2v4h-2v2h1v2h-2v-1h-2v2H6v-2H4v1H2v-2h1v-2H1V6h2V4H2V2h2v1h2zm0 5v4h4V6z"/></svg></button>
 			</div>
-		</header>
-
-		<section id="menu" class="screen menu-screen">
 			<div class="hangar-grid">
 				<div class="menu-copy">
-					<div class="eyebrow"><i></i> ARCADE DE SUPERVIVENCIA <span>V3.0</span></div>
-					<h1 id="gameLogo" class="game-logo" aria-label="Neon Survivor"><span>NEON</span><em>SURVIVOR</em>
-					</h1>
-					<p class="lead">La última señal viene del vacío.<br><strong>Sal del hangar y aguanta cuanto
-							puedas.</strong>
-					</p>
+					<div class="eyebrow"><i></i> ARCADE DE SUPERVIVENCIA</div>
+					<h1 id="gameLogo" class="game-logo" aria-label="Neon Survivor"><span>NEON</span><em>SURVIVOR</em></h1>
+					<p class="lead">La última señal viene del vacío.<br><strong>Sal del hangar y aguanta cuanto puedas.</strong></p>
 					<div class="dispatch">
-						<button id="startBtn" class="primary-btn" type="button">JUGAR EN SOLITARIO
-							<span>▶</span></button>
+						<button id="startBtn" class="primary-btn" type="button">JUGAR EN SOLITARIO <span aria-hidden="true">▶</span></button>
 						<div class="mode-picks">
-							<button id="localBtn" class="mode-btn" type="button"><b>02</b><span>COOPERATIVO
-									<strong>MISMO
-										TECLADO</strong></span></button>
-							<button id="networkBtn" class="mode-btn" type="button"><b>↗</b><span>COOPERATIVO <strong>EN
-										RED /
-										ONLINE</strong></span></button>
+							<button id="localBtn" class="mode-btn" type="button"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M1 3h14v10H1zm2 2v2h2V5zm4 0v2h2V5zm4 0v2h2V5zM3 9v2h10V9z"/></svg><span>COOPERATIVO <strong>MISMO TECLADO</strong></span></button>
+							<button id="networkBtn" class="mode-btn" type="button"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M5 1h6v1h2v2h2v8h-2v2h-2v1H5v-1H3v-2H1V4h2V2h2zm1 2v2h1V3zm3 0v2h1V3zM4 5H3v2h2V5zm7 0v2h2V5zM7 7h2V5H7zm0 2v2h2V9zm-4 0v2h2V9zm8 0v2h2V9zm-5 2v2h1v-2zm3 0v2h1v-2z"/></svg><span>COOPERATIVO <strong>EN RED / ONLINE</strong></span></button>
 						</div>
 					</div>
-					<div class="best-score">RÉCORD DEL DISPOSITIVO <b id="menuBest">000000</b> <span>◆</span></div>
 				</div>
-				<div class="menu-art" aria-hidden="true">
-					<canvas id="coverCanvas"></canvas>
-					<div class="art-corner">+ PAQUETE VISUAL / 001</div>
-					<div class="art-label"><b>FRONTERA EXTERIOR</b><small>NO HAY BORDES EN EL ESPACIO.</small></div>
-				</div>
-			</div>
-
-			<nav class="station-nav" aria-label="Módulos de estación">
-				<button class="module" data-panel="shop" type="button"><span class="module-n">01</span><span
-						class="module-info"><b>TIENDA</b><small>ASPECTOS Y MEJORAS</small></span><span
-						class="module-extra">◆ <b id="wallet">0</b></span></button>
-				<button class="module" data-panel="locker" type="button"><span class="module-n">06</span><span
-						class="module-info"><b>TAQUILLA</b><small>MIS ASPECTOS</small></span></button>
-				<button class="module" data-panel="missions" type="button"><span class="module-n">02</span><span
-						class="module-info"><b>MISIONES</b><small>CONTRATOS Y PREMIOS</small></span><span
-						class="module-extra" id="missionBadge"></span></button>
-				<button class="module" data-panel="ranking" type="button"><span class="module-n">03</span><span
-						class="module-info"><b>RANKING</b><small>TIEMPO Y PUNTOS</small></span></button>
-				<button class="module" data-panel="settings" type="button"><span class="module-n">04</span><span
-						class="module-info"><b>AJUSTES</b><small>CONTROLES Y GRÁFICOS</small></span></button>
-			</nav>
-			<section class="rank-preview" aria-label="Récords de la estación">
-				<button class="preview-entry" data-panel="ranking" type="button"><span>01 / MAYOR TIEMPO</span><strong
-						id="previewTime">Sin partidas</strong></button>
-				<button class="preview-entry" data-panel="ranking" type="button"><span>02 / MAYOR
-						PUNTUACIÓN</span><strong id="previewScore">Sin partidas</strong></button>
-			</section>
-			<div class="menu-bottom"><small>WASD / FLECHAS · ESPACIO: IMPULSO · X: NOVA · DISPARO
-					AUTOMÁTICO</small><span id="stationStatus" role="status">PROGRESO GUARDADO EN ESTE NAVEGADOR</span>
+				<nav class="station-nav" aria-label="Módulos de estación">
+					<p class="station-kicker">BASE NEON / MÓDULOS</p>
+					<button class="module" data-panel="shop" type="button"><span class="module-n" aria-hidden="true">01</span><span class="module-info"><b>TIENDA</b><small>ASPECTOS</small></span><span class="module-extra"><span aria-hidden="true">◆</span> <b id="wallet">0</b><span class="menu-sr"> neones</span></span></button>
+					<button class="module" data-panel="locker" type="button"><span class="module-n" aria-hidden="true">02</span><span class="module-info"><b>TAQUILLA</b><small>COLORES Y MEJORAS</small></span></button>
+					<button class="module" data-panel="missions" type="button"><span class="module-n" aria-hidden="true">03</span><span class="module-info"><b>MISIONES</b><small>CONTRATOS Y PREMIOS</small></span><span class="module-extra" id="missionBadge"></span></button>
+					<button class="module" data-panel="ranking" type="button"><span class="module-n" aria-hidden="true">04</span><span class="module-info"><b>RANKING</b><small>TIEMPO Y PUNTOS</small></span></button>
+				</nav>
 			</div>
 		</section>
 
@@ -184,12 +146,16 @@
 			<div id="hangarBody"></div>
 		</dialog>
 
-		<footer><span>NEON SURVIVOR / V3.0</span><span>SEÑAL ESTABLE <b>◆</b></span></footer>
+		<footer class="hangar-footer">Hecho por <a href="https://github.com/espinosa-dev">espinosadev <svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.24.49-2.71-.95-2.71-.95-.37-.94-.89-1.19-.89-1.19-.73-.5.06-.49.06-.49.8.06 1.22.83 1.22.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.79-.2-3.68-.9-3.68-3.96 0-.88.31-1.59.83-2.15-.08-.21-.36-1.02.08-2.12 0 0 .68-.22 2.2.82A7.6 7.6 0 0 1 8 3.83c.68 0 1.35.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.91.08 2.12.51.56.83 1.27.83 2.15 0 3.07-1.88 3.76-3.68 3.96.29.25.55.74.55 1.49v2.21c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg></a></footer>
 	</main>
 	<script src="game/pixel-art.js"></script>
+	<script src="game/world.js"></script>
+	<script src="game/enemies.js"></script>
+	<script src="game/skills.js"></script>
 	<script src="online/lan.js"></script>
 	<script src="online/cloud.js"></script>
 	<script src="ui/hangar.js"></script>
+	<script src="ui/attract.js"></script>
 	<script src="game/game.js"></script>
 </body>
 

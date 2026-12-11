@@ -145,6 +145,58 @@ begin
 end;
 $$;
 
+-- Exercise the upgrade RPC with a fixture allowance; this transaction is rolled back.
+reset role;
+update neon_private.pilots set neons = 1200
+where user_id = 'b27eba3a-3b59-4264-8e51-a35ca755bf01';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b27eba3a-3b59-4264-8e51-a35ca755bf01',true);
+select set_config('request.jwt.claims','{"sub":"b27eba3a-3b59-4264-8e51-a35ca755bf01","role":"authenticated"}',true);
+do $$
+declare receipt jsonb;
+declare existing jsonb := public.neon_profile();
+begin
+  if existing->>'hp' is distinct from '1' or existing->>'skin' is distinct from 'void'
+    or existing->>'regen' is distinct from '0' or existing->>'armor' is distinct from '0'
+    or existing->>'ability' is distinct from '0' then
+    raise exception 'La migración no conservó la carga previa ni inicializó las nuevas mejoras: %', existing;
+  end if;
+  for i in 1..5 loop
+    receipt := public.neon_buy('regen');
+    if receipt->>'regen' is distinct from i::text or
+      receipt->>'neons' is distinct from (1200 - 30 * i * (i + 1))::text then
+      raise exception 'Nivel o precio de reparación incorrecto: %', receipt;
+    end if;
+  end loop;
+  begin
+    perform public.neon_buy('regen');
+    raise exception 'Se compró el nivel seis';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.neon_buy('ability');
+  receipt := public.neon_buy('armor');
+  if receipt->>'ability' is distinct from '1' or receipt->>'armor' is distinct from '1'
+    or receipt->>'neons' is distinct from '180' or receipt <> public.neon_profile() then
+    raise exception 'Las compras no se guardaron correctamente: %',receipt;
+  end if;
+end;
+$$;
+select set_config('request.jwt.claim.sub','b27eba3a-3b59-4264-8e51-a35ca755bf02',true);
+select set_config('request.jwt.claims','{"sub":"b27eba3a-3b59-4264-8e51-a35ca755bf02","role":"authenticated"}',true);
+do $$
+declare receipt jsonb := public.neon_profile();
+begin
+  if receipt->>'regen' is distinct from '0' or receipt->>'armor' is distinct from '0'
+    or receipt->>'ability' is distinct from '0' then raise exception 'Las mejoras no están aisladas por cuenta'; end if;
+  begin
+    perform public.neon_buy('armor');
+    raise exception 'Se compró blindaje sin saldo';
+  exception when invalid_parameter_value then null;
+  end;
+  if public.neon_profile() <> receipt then raise exception 'La compra rechazada modificó el perfil'; end if;
+end;
+$$;
+
 reset role;
 set local role anon;
 select set_config('request.jwt.claim.sub','',true);
