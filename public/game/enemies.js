@@ -1,0 +1,162 @@
+(() => {
+    'use strict';
+    const TAU = Math.PI * 2;
+    const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+    const define = (r, hp, sp, c, xp, d, pt, pattern, unlock, weight) =>
+        Object.freeze({ r, hp, sp, c, xp, d, pt, pattern, unlock, weight });
+    const catalog = Object.freeze({
+        drone: define(12, 3, 70, '#ff678e', 1, 8, 100, 'pursuit', 0, 40),
+        runner: define(9, 2, 128, '#ff4fa6', 1, 7, 140, 'pursuit', 20, 22),
+        tank: define(19, 16, 43, '#a481ff', 4, 16, 300, 'pursuit', 55, 16),
+        shooter: define(13, 6, 58, '#ffbd64', 2, 7, 220, 'shooter', 72, 15),
+        splitter: define(15, 8, 66, '#8ced7b', 3, 9, 240, 'pursuit', 110, 14),
+        charger: define(14, 12, 70, '#ff7652', 4, 14, 350, 'charge', 155, 16),
+        sniper: define(14, 11, 48, '#ffd576', 4, 12, 420, 'sniper', 240, 13),
+        leech: define(11, 7, 108, '#6eeed9', 3, 10, 290, 'weave', 340, 16),
+        warden: define(22, 32, 51, '#63abff', 7, 17, 570, 'burst', 470, 12),
+        herald: define(29, 82, 61, '#ff72bc', 15, 19, 1250, 'minibossBurst', Infinity, 0),
+        reaver: define(25, 68, 87, '#ff9258', 13, 21, 1100, 'minibossCharge', Infinity, 0),
+        oracle: define(25, 63, 56, '#aff5ff', 13, 19, 1100, 'minibossSnipe', Infinity, 0)
+    });
+
+    function choose(time, wave, random = Math.random) {
+        const choices = Object.entries(catalog).filter(([, e]) => e.weight > 0 && time >= e.unlock);
+        if (!choices.length) return 'drone';
+        const late = clamp((wave - 1) / 16, 0, 1);
+        const weight = (type, e) => e.weight * (type === 'drone' ? 1 - late * .65 : 1);
+        let cursor = clamp(Number(random()) || 0, 0, 1) * choices.reduce((sum, [type, e]) => sum + weight(type, e), 0);
+        for (const [type, e] of choices) {
+            cursor -= weight(type, e);
+            if (cursor < 0) return type;
+        }
+        return choices.at(-1)[0];
+    }
+
+    function stats(type, wave, time, playerCount = 1) {
+        const base = Object.hasOwn(catalog, type) ? catalog[type] : catalog.drone;
+        const age = Math.max(0, time), stage = Math.max(0, wave - 1);
+        const healthScale = Math.min(15, 1 + .16 * stage + age / 530);
+        const damageScale = Math.min(3.2, 1 + .041 * stage + age / 3500);
+        const speedScale = Math.min(1.48, 1 + .016 * stage + age / 28000);
+        const hp = base.hp * healthScale * (playerCount > 1 ? 1.18 : 1);
+        const xp = Math.round(base.xp * Math.min(6, 1 + age / 490));
+        return { ...base, hp, max: hp, xp, sp: base.sp * speedScale, d: base.d * damageScale };
+    }
+
+    function steer(e, { dx, dy, d, dt }, emit = () => {}) {
+        const type = e.pattern ?? (Object.hasOwn(catalog, e.t) ? catalog[e.t].pattern : 'pursuit');
+        const ux = dx / (d || 1), uy = dy / (d || 1), a = Math.atan2(dy, dx);
+        const line = (aa, speed, r, damage, color = e.c) => emit({
+            x: e.x, y: e.y, vx: Math.cos(aa) * speed, vy: Math.sin(aa) * speed,
+            r, damage, color, life: 3
+        });
+        const orbit = (ideal, pace, strafe) => {
+            const direction = d < ideal - 40 ? -1 : d > ideal + 35 ? 1 : 0;
+            const side = Math.sin((e.ph || 0) * .68) < 0 ? -1 : 1;
+            return { ux: direction * ux - side * uy * strafe, uy: direction * uy + side * ux * strafe, pace, contact: false };
+        };
+        e.atk = (e.atk || 0) - dt;
+        if (type === 'charge' || type === 'minibossCharge') {
+            const elite = type === 'minibossCharge';
+            if (e.wind > 0) {
+                e.wind -= dt;
+                if (e.wind <= 0) { e.burst = elite ? .46 : .34; e.a = e.guideAngle }
+                return { ux, uy, pace: 0, contact: true };
+            }
+            if (e.burst > 0) {
+                e.burst -= dt;
+                return { ux: Math.cos(e.a), uy: Math.sin(e.a), pace: elite ? 3.4 : 3.1, contact: true };
+            }
+            if (e.atk <= 0 && d < 380) { e.atk = elite ? 3.1 : 4.1; e.wind = .53; e.guideAngle = a }
+            return { ux, uy, pace: e.wind > 0 ? 0 : 1, contact: true };
+        }
+        if (type === 'sniper' || type === 'minibossSnipe') {
+            const elite = type === 'minibossSnipe';
+            if (e.wind > 0) {
+                e.wind -= dt;
+                if (e.wind <= 0) {
+                    const aim = e.guideAngle;
+                    line(aim, 470, 5, e.d * .9);
+                    if (elite) for (const spread of [-.15, .15]) line(aim + spread, 410, 4, e.d * .7);
+                }
+                return { ux, uy, pace: 0, contact: false };
+            }
+            if (e.atk <= 0 && d < 660) { e.atk = elite ? 2.45 : 3.4; e.wind = .72; e.guideAngle = a }
+            return orbit(380, e.wind > 0 ? 0 : .9, .35);
+        }
+        if (type === 'shooter' || type === 'burst' || type === 'minibossBurst') {
+            const elite = type === 'minibossBurst', burst = type === 'burst';
+            const count = elite ? 7 : burst ? 3 : 1;
+            if (e.atk <= 0 && d < 550) {
+                for (let k = 0; k < count; k++) line(a + (k - (count - 1) / 2) * (elite ? .21 : .17), elite ? 290 : burst ? 250 : 230, elite ? 5 : 4, e.d * (elite ? .65 : .8));
+                e.atk = elite ? 2.55 : burst ? 2.8 : 1.8;
+            }
+            return orbit(elite ? 240 : burst ? 200 : 270, 1, .45);
+        }
+        if (type === 'weave') {
+            const side = Math.sin((e.ph || 0) * 5.2) * (d > 180 ? .75 : .3);
+            return { ux: ux - uy * side, uy: uy + ux * side, pace: 1, contact: true };
+        }
+        return { ux, uy, pace: 1, contact: true };
+    }
+
+    const finalStart = 20 * 60, finalUnlock = 45 * 60;
+    const PHASES = Object.freeze([
+        { index: 0, name: 'EL UMBRAL', shotInterval: 2.1, summonInterval: 36, projectileSpeed: 175, summons: 1 },
+        { index: 1, name: 'EL COLAPSO', shotInterval: 1.75, summonInterval: 30, projectileSpeed: 196, summons: 1 },
+        { index: 2, name: 'EL VACÍO', shotInterval: 1.5, summonInterval: 26, projectileSpeed: 220, summons: 2 },
+        { index: 3, name: 'ÚLTIMO HORIZONTE', shotInterval: 1.3, summonInterval: 23, projectileSpeed: 236, summons: 2 }
+    ].map(Object.freeze));
+    function finalPhase(time) { return PHASES[time >= finalUnlock ? 3 : time >= 36 * 60 ? 2 : time >= 28 * 60 ? 1 : 0] }
+    function summonTypes(phaseIndex, serial) {
+        const roster = ['herald', 'reaver', 'oracle'];
+        const phase = PHASES[clamp(Math.trunc(phaseIndex) || 0, 0, 3)];
+        return Array.from({ length: phase.summons }, (_, i) => roster[((Math.trunc(serial) || 0) + i + 3) % 3] || roster[i]);
+    }
+
+    // Sprite rows: 0 is transparent; 1 shadow, 2 shell, 3 face/light, 4 outline.
+    const sprites = {
+        drone: ['000111000','001222100','012232210','122333221','123242321','122333221','012222210','010111010','100000001'],
+        runner: ['00001000','00012100','00123210','01233321','12334210','01222100','00121000','01011000','10000000'],
+        tank: ['00111011100','01222122210','11222222211','12223332221','12233433221','12344444321','12233433221','12223332221','11222222211','01221112210','01110001110'],
+        shooter: ['010000010','121111121','122232221','012333210','001343100','012333210','122232221','121111121','010000010'],
+        splitter: ['100010001','210121012','221232122','122343221','012333210','123242321','122333221','211212112','100111001'],
+        charger: ['10000000001','12100000121','12310101321','01221212210','00123232100','01134443110','12233433221','01222222210','00111011100'],
+        sniper: ['000010000','000121000','000131000','000121000','010121010','121232121','123343321','012333210','001121100','010000010','100000001'],
+        leech: ['100000000','210010000','321121000','123232100','012343210','001232321','000121232','000011123','000000012','000000001'],
+        warden: ['01000000010','12111111121','12322222321','12323332321','12423432421','12323332321','12322222321','12122322121','01123232110','00011111000','00110001100'],
+        herald: ['00010001000','00121012100','01232123210','12323232321','12333233321','12233433221','01234343210','12333433321','12123232121','01221212210','10001010001'],
+        reaver: ['10010001001','12121012121','13232123231','01323232310','01233433210','12334443321','12333433321','01223232210','00122222100','01101110110','10000000001'],
+        oracle: ['00000100000','00001210000','00012321000','00123332100','01233433210','12334443321','01233433210','00123332100','00012321000','00001210000','00000100000'],
+        eternity: ['000100000001000','001210000012100','012321010123210','123232121232321','123233232332321','012333343333210','123334444433321','123344343443321','123334444433321','012333343333210','001233232332100','001232121232100','012321010123210','121210000012121','100100000001001']
+    };
+    function draw(ctx, e, time = 0, options = {}) {
+        const key = Object.hasOwn(sprites, e.t) ? e.t : 'drone';
+        const rows = sprites[key], unit = e.r < 11 ? 2 : e.r < 19 ? 3 : e.r < 35 ? 5 : 7;
+        const c = e.c || catalog[key]?.c || '#d994ff';
+        const pal = ['', '#252041', c, options.flash ? '#ffffff' : '#ffe9f7', '#101226'];
+        const rowWidth = rows[0].length, x = Math.round(e.x), y = Math.round(e.y);
+        if (e.wind > 0 && Number.isFinite(e.guideAngle)) {
+            const length = ['sniper', 'oracle'].includes(key) ? 670 : 245;
+            ctx.save(); ctx.strokeStyle = c; ctx.globalAlpha = .35 + .35 * Math.abs(Math.sin(time * 16));
+            ctx.lineWidth = 2; ctx.setLineDash([8, 7]); ctx.beginPath(); ctx.moveTo(x, y);
+            ctx.lineTo(x + Math.cos(e.guideAngle) * length, y + Math.sin(e.guideAngle) * length); ctx.stroke(); ctx.restore();
+        }
+        const bob = options.bob ?? Math.round(Math.sin(time * 9 + (e.ph || 0)) * 1.5);
+        for (let row = 0; row < rows.length; row++) for (let col = 0; col < rowWidth; col++) {
+            const swatch = Number(rows[row][col]); if (!swatch) continue;
+            const px = options.flip ? rowWidth - 1 - col : col;
+            ctx.fillStyle = pal[options.flash && swatch === 2 ? 3 : swatch];
+            ctx.fillRect(Math.round(x + (px - rowWidth / 2) * unit), Math.round(y + (row - rows.length / 2) * unit + bob), unit, unit);
+        }
+        if (key === 'eternity') {
+            const px = x + Math.round(Math.cos(time * 1.9) * (e.r + 13));
+            const py = y + Math.round(Math.sin(time * 1.9) * (e.r + 7));
+            ctx.fillStyle = '#e0b0ff'; ctx.fillRect(px - 4, py - 4, 8, 8);
+        }
+    }
+
+    const api = Object.freeze({ catalog, choose, stats, steer, draw, finalStart, finalUnlock, finalPhase, summonTypes });
+    if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    else window.NeonEnemies = api;
+})();
