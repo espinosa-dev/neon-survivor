@@ -289,6 +289,8 @@
     const notices = [balance(p)];
     if (!isCloud() && !saveOK) notices.push(elem('p', 'module-caption', 'El navegador no permite guardar las mejoras al cerrar.'));
     stats.className = 'upgrade-purchases';
+    stats.tabIndex = 0;
+    stats.setAttribute('aria-label', 'Mejoras permanentes');
     return [...notices, put(elem('div','upgrades-layout'), pilotSummary(p), stats)];
   }
   const MISSION_TITLES = { kills: 'LIMPIEZA ORBITAL', rifts: 'SALTO A LA SINGULARIDAD', time: 'RESISTENCIA ESTELAR', runs: 'PATRULLA DEL VACÍO' };
@@ -397,10 +399,11 @@
   function render(resetScroll = false) {
     const p = PANELS[panel]; if (!p) return;
     const body = $('hangarBody');
-    const top = !resetScroll && panel === 'locker' ? body.querySelector('.suit-options')?.scrollTop : 0;
+    const scrollRegion = panel === 'locker' ? '.suit-options' : panel === 'upgrades' ? '.upgrade-purchases' : null;
+    const top = !resetScroll && scrollRegion ? body.querySelector(scrollRegion)?.scrollTop : 0;
     $('hangarPanel').setAttribute('data-module',panel);
     $('hangarPanel').setAttribute('aria-label', p[0]); body.replaceChildren(...p[1]());
-    if (top) { const options = body.querySelector('.suit-options'); if (options) options.scrollTop = top; }
+    if (top) { const region = body.querySelector(scrollRegion); if (region) region.scrollTop = top; }
   }
   const moduleTriggers = [...document.querySelectorAll('#menu [data-panel]')];
   let invokedBy = null;

@@ -146,6 +146,16 @@ async function main() {
         assert.ok(await h.js(`!document.querySelector('.station-kicker,#hangarClose,#hangarTitle,#hangarKicker')
             && document.querySelector('.station-nav .module').getBoundingClientRect().height <= 44
             && document.querySelector('#pilotBtn').getBoundingClientRect().height <= 38`));
+        const upgradesScroll = `(() => {
+            const b=document.querySelector('#hangarBody'), list=b.querySelector('.upgrade-purchases'), pilot=b.querySelector('.pilot-summary');
+            const before=pilot.getBoundingClientRect().y;
+            const candidate=list.lastElementChild, rowBefore=candidate.getBoundingClientRect().y;
+            list.scrollTop=70;
+            const moved=list.scrollTop>0 && candidate.getBoundingClientRect().y<rowBefore;
+            const pinned=pilot.getBoundingClientRect().y===before && b.scrollTop===0 && getComputedStyle(b).overflowY==='hidden';
+            list.scrollTop=0;
+            return moved && pinned && getComputedStyle(list).overflowY==='auto' && list.tabIndex===0;
+        })()`;
         const panelState = `(() => {
             const panel=document.querySelector('#hangarPanel');
             return { open:!panel.hidden, inline:panel.closest('.station-console')?.contains(document.querySelector('.station-nav')),
@@ -154,6 +164,7 @@ async function main() {
         for (const [module, title] of [['shop','TIENDA DE NEONES'],['locker','TAQUILLA'],['upgrades','MEJORAS'],['missions','MISIONES'],['ranking','RANKINGS'],['account','CUENTA DE PILOTO'],['settings','AJUSTES']]) {
             await h.js(`document.querySelector('[data-panel="${module}"]').click()`);
             assert.deepEqual(await h.js(panelState), { open:true, inline:true, modal:false, title });
+            if (module === 'upgrades') assert.ok(await h.js(upgradesScroll), 'solo se desplaza el recuadro de mejoras en escritorio');
             assert.deepEqual(await h.js(consoleLayout), {...closedDesktop, idle:false});
             assert.equal(await h.js(`document.querySelector('[data-panel="${module}"]').getAttribute('aria-expanded')`), 'true');
         }
@@ -203,6 +214,7 @@ async function main() {
                     stats.querySelectorAll('dd').length===6 && c.getBoundingClientRect().bottom<=stats.getBoundingClientRect().top &&
                     b.textContent.includes('MEJORAS PERMANENTES') && !b.querySelector('.suit-options');
             })()`));
+            assert.ok(await h.js(upgradesScroll), 'solo se desplaza el recuadro de mejoras en móvil');
             if (process.env.NEON_UPGRADES_PREVIEW) await h.shot(process.env.NEON_UPGRADES_PREVIEW);
             await h.js("document.querySelector('[data-panel=upgrades]').click()");
             assert.ok(!(await h.js(panelState)).open);

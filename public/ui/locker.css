@@ -1,8 +1,8 @@
 /* The selected suit stays summarized while only the catalogue options scroll. */
-.station-pane[data-module="locker"] #hangarBody {
+.station-pane:is([data-module="locker"],[data-module="upgrades"]) #hangarBody {
     display:flex; flex-direction:column; overflow:hidden; padding-inline-end:2px; scrollbar-gutter:auto;
 }
-.station-pane[data-module="locker"] #hangarBody > * { flex-shrink:0; }
+.station-pane:is([data-module="locker"],[data-module="upgrades"]) #hangarBody > * { flex-shrink:0; }
 .station-pane[data-module="locker"] #hangarBody > .locker-layout {
     display:grid; grid-template-columns:minmax(0,164px) minmax(0,1fr); align-items:start;
     gap:10px; min-height:0; flex:1 1 0;
@@ -39,8 +39,16 @@
 .suit-chip[data-colour="void"],.suit-chip[data-colour="stars"] { background:#db91ee; }
 .suit-chip[data-colour="flare"] { background:#ffff9f; }
 
-.upgrades-layout { display:grid; grid-template-columns:minmax(0,200px) minmax(0,1fr); align-items:start; gap:10px; }
-.pilot-summary { position:sticky; top:0; padding:10px; }
+.upgrades-layout {
+    display:grid; grid-template-columns:minmax(0,200px) minmax(0,1fr); grid-template-rows:minmax(0,1fr);
+    align-items:start; gap:10px; min-height:0; flex:1 1 0;
+}
+.upgrade-purchases {
+    align-self:stretch; min-height:0; overflow:auto;
+    overscroll-behavior:contain; scrollbar-gutter:stable;
+}
+.upgrade-purchases:focus-visible { outline:1px solid var(--cyan); outline-offset:-1px; }
+.pilot-summary { padding:10px; }
 .pilot-summary .suit-canvas, .locker-preview .suit-canvas {
     display:block; width:min(100%,108px); aspect-ratio:1; height:auto; margin:5px auto 10px;
     image-rendering:pixelated;
@@ -62,9 +70,8 @@
     .locker-preview .suit-canvas { width:54px; margin:0; }
     .locker-preview small { font-size:8px; line-height:1.3; margin-top:2px; }
     .locker-preview button { margin-top:3px; min-height:18px; padding:3px 4px; font-size:8px; }
-    .upgrades-layout { grid-template-columns:1fr; gap:8px; }
-    .pilot-summary { position:static; }
-    .pilot-summary .suit-canvas { width:76px; }
+    .upgrades-layout { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr); gap:8px; }
+    .pilot-summary .suit-canvas { width:64px; }
     .pilot-stats { grid-template-columns:1fr 1fr; column-gap:10px; }
     .pilot-stats div { align-items:start; flex-direction:column; gap:2px; }
 }
