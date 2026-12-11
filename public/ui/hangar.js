@@ -87,7 +87,6 @@
     const look = JSON.stringify(p.suit);
     if (displayedSkin !== look) {
       displayedSkin = look;
-      paintAvatar($('lockerAvatar'), p.suit, 34);
       window.dispatchEvent(new CustomEvent('neon:loadout', { detail: { skin: p.skin, suit: p.suit } }));
     }
   }
@@ -198,51 +197,78 @@
       return action === 'buy' ? 'Pieza desbloqueada.' : 'Pieza equipada.'
     });
   }
-  function lockerPreview(p) {
-    const suit = suitPreview || p.suit, c = elem('canvas', 'suit-canvas');
-    c.width = c.height = 96;c.setAttribute('aria-hidden', 'true');
-    const wrap = put(elem('figure', 'suit-preview'), c);
-    const legend = Object.entries(Cosmetics.slots).map(([slot, label]) => {
+  function suitLegend(p) {
+    return Object.entries(Cosmetics.slots).map(([slot, label]) => {
       const catalog = slot === 'pattern' ? Cosmetics.patterns : Cosmetics.colours;
-      return label + ': ' + catalog[suit[slot]].name;
+      return label + ': ' + catalog[p.suit[slot]].name;
     }).join(' · ');
-    const title = put(elem('div'), elem('b', suitPreview ? 'suit-try' : '', suitPreview ? 'VISTA PREVIA · SIN EQUIPAR' : 'TRAJE EQUIPADO'), elem('small', '', legend));
-    if (suitPreview) title.append(button('Volver al equipado', () => { suitPreview = null; render(); }));
-    wrap.append(title);paintAvatar(c, suit, 90);return wrap;
+  }
+  function lockerPreview(p) {
+    const suit = suitPreview || p.suit, c = elem('canvas','suit-canvas');
+    c.width = c.height = 96;
+    c.setAttribute('role','img'); c.setAttribute('aria-label',suitPreview ? 'Piloto con el traje de prueba' : 'Piloto con el traje equipado');
+    const caption = put(elem('figcaption'),
+      elem('b', suitPreview ? 'suit-try' : '', suitPreview ? 'VISTA PREVIA · SIN EQUIPAR' : 'TRAJE EQUIPADO'),
+      elem('small','',suitLegend({ suit })));
+    if (suitPreview) caption.append(button('Volver al equipado', () => { suitPreview = null; render(); }));
+    paintAvatar(c, suit, 90);
+    return put(elem('figure','locker-preview'),c,caption);
+  }
+  function pilotSummary(p) {
+    const c = elem('canvas', 'suit-canvas'); c.width = c.height = 96;
+    c.setAttribute('role','img'); c.setAttribute('aria-label','Piloto con el traje equipado');
+    const spec = Cosmetics.startingStats(p);
+    const metric = (label,value) => put(elem('div'),elem('dt','',label),elem('dd','',value));
+    const decimal = value => new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(value);
+    const list = put(elem('dl','pilot-stats'),
+      metric('Daño',decimal(Cosmetics.shotBase * spec.dmg) + ' HP/proyectil'),
+      metric('Vida máxima',num(spec.max) + ' HP'),
+      metric('Velocidad',decimal(spec.speed) + ' u/s'),
+      metric('Regeneración',decimal(spec.regen) + ' HP/s'),
+      metric('Armadura',decimal(spec.armor * 100) + ' %'),
+      metric('Recarga',decimal(spec.cooldownMod * 100) + ' % del tiempo base'));
+    paintAvatar(c, p.suit, 90);
+    return put(elem('section','pilot-summary'),elem('h3','','PILOTO EQUIPADO'),c,elem('h4','','ESTADÍSTICAS DE INICIO'),list)
   }
   function lockerEditor(p) {
     const card = put(elem('section','suit-editor'), elem('h3','','PERSONALIZAR TRAJE'));
     const tabs = elem('div', 'suit-tabs');
     for (const [id,label] of [['set','Conjuntos'],...Object.entries(Cosmetics.slots)]) {
-      const tab = button(label, () => { suitSlot = id; suitPreview = null; render(); });
+      const tab = button(label, () => { suitSlot = id; suitPreview = null; render(true); });
       tab.setAttribute('aria-pressed', String(suitSlot === id));tabs.append(tab)
     }
-    card.append(tabs);
+    const items = elem('div','suit-options');
+    items.tabIndex = 0; items.setAttribute('role','region'); items.setAttribute('aria-label','Opciones de traje');
+    card.append(tabs,items);
     if (suitSlot === 'set') {
-      card.append(elem('p','module-caption','Los conjuntos incluyen todos sus colores y el patrón asociado. También puedes combinar piezas.'));
+      items.append(elem('p','module-caption','Los conjuntos incluyen todos sus colores y el patrón asociado. También puedes combinar piezas.'));
       for (const [id, skin] of Object.entries(SKINS)) {
         const own = p.skins.includes(id), next = Cosmetics.fullSet(id), equipped = sameSuit(p.suit,next);
         const equip = own ? button(equipped ? 'Equipado' : 'Equipar', mutate('equip',id),'tile-btn',equipped)
           : pricedButton(skin.price, 'Misión', mutate('buy',id),skin.price === null || p.neons < skin.price);
-        const actions = put(elem('div','suit-actions'), button('Probar', () => previewSuit(p,next),'tile-btn',equipped),equip);
-        card.append(skinItem(id,skin,actions));
+        items.append(skinItem(id,skin,put(elem('div','suit-actions'),button('Probar', () => previewSuit(p,next),'tile-btn',equipped),equip)));
       }
     } else {
       const slot = suitSlot, catalog = slot === 'pattern' ? Cosmetics.patterns : Cosmetics.colours;
-      if (isCloud() && !account?.hasSuit) card.append(elem('p','module-caption','El servidor todavía no admite guardar piezas por separado.'));
+      if (isCloud() && !account?.hasSuit) items.append(elem('p','module-caption','El servidor todavía no admite guardar piezas por separado.'));
       for (const [id, item] of Object.entries(catalog)) {
-        const next = { ...p.suit, [slot]:id }, own = Cosmetics.owns(p,slot,id), cost = Cosmetics.price(slot,id), equipped = p.suit[slot] === id;
+        const own = Cosmetics.owns(p,slot,id), cost = Cosmetics.price(slot,id), equipped = p.suit[slot] === id;
+        const next = { ...p.suit, [slot]: id };
         const chip = elem('span','suit-chip');chip.dataset.colour=id;chip.setAttribute('aria-hidden','true');
         const title = put(elem('b'),chip,document.createTextNode(item.name));
         const disabled = isCloud() && !account?.hasSuit;
         const action = own ? button(equipped ? 'Equipado' : 'Equipar', suitMutation('equip',slot,id),'tile-btn',equipped || disabled)
           : pricedButton(cost, 'Misión', suitMutation('buy',slot,id), cost === null || p.neons < cost || disabled);
-        card.append(put(elem('article','shop-item'),title,put(elem('div','suit-actions'),button('Probar', () => previewSuit(p,next),'tile-btn',equipped),action)));
+        items.append(put(elem('article','shop-item'),title,put(elem('div','suit-actions'),button('Probar', () => previewSuit(p,next),'tile-btn',equipped),action)));
       }
     }
     return card
   }
   function renderLocker() {
+    const p = profile();
+    return [balance(p), put(elem('div','locker-layout'), lockerPreview(p), lockerEditor(p))];
+  }
+  function renderUpgrades() {
     const p = profile();
     const stats = put(elem('section'), elem('h3', '', 'MEJORAS PERMANENTES'),
       elem('p', 'module-caption', 'Se aplican desde el inicio de cada partida.'));
@@ -262,7 +288,8 @@
     }
     const notices = [balance(p)];
     if (!isCloud() && !saveOK) notices.push(elem('p', 'module-caption', 'El navegador no permite guardar las mejoras al cerrar.'));
-    return [...notices, put(elem('div','locker-layout'), lockerPreview(p), put(elem('div','locker-controls'), lockerEditor(p), stats))];
+    stats.className = 'upgrade-purchases';
+    return [...notices, put(elem('div','upgrades-layout'), pilotSummary(p), stats)];
   }
   const MISSION_TITLES = { kills: 'LIMPIEZA ORBITAL', rifts: 'SALTO A LA SINGULARIDAD', time: 'RESISTENCIA ESTELAR', runs: 'PATRULLA DEL VACÍO' };
   function renderMissions() {
@@ -366,11 +393,14 @@
     return [put(elem('div', 'account-card'), f, elem('p', '', 'Tu usuario es el nombre que se muestra en el ranking.'), recovery)]
 
   }
-  const PANELS = { locker: ['TAQUILLA', renderLocker], shop: ['TIENDA DE NEONES', renderShop], missions: ['MISIONES', renderMissions], ranking: ['RANKINGS', renderRanking], settings: ['AJUSTES', renderSettings], account: ['CUENTA DE PILOTO', renderAccount] };
-  function render() {
+  const PANELS = { locker: ['TAQUILLA', renderLocker], upgrades: ['MEJORAS', renderUpgrades], shop: ['TIENDA DE NEONES', renderShop], missions: ['MISIONES', renderMissions], ranking: ['RANKINGS', renderRanking], settings: ['AJUSTES', renderSettings], account: ['CUENTA DE PILOTO', renderAccount] };
+  function render(resetScroll = false) {
     const p = PANELS[panel]; if (!p) return;
+    const body = $('hangarBody');
+    const top = !resetScroll && panel === 'locker' ? body.querySelector('.suit-options')?.scrollTop : 0;
     $('hangarPanel').setAttribute('data-module',panel);
-    $('hangarPanel').setAttribute('aria-label', p[0]); $('hangarBody').replaceChildren(...p[1]())
+    $('hangarPanel').setAttribute('aria-label', p[0]); body.replaceChildren(...p[1]());
+    if (top) { const options = body.querySelector('.suit-options'); if (options) options.scrollTop = top; }
   }
   const moduleTriggers = [...document.querySelectorAll('#menu [data-panel]')];
   let invokedBy = null;
@@ -384,7 +414,7 @@
     const pane = $('hangarPanel');
     pane.hidden = false;
     for (const b of moduleTriggers) b.setAttribute('aria-expanded', String(b.dataset.panel === which));
-    render();
+    render(true);
     $('hangarBody').scrollTop = 0;
     pane.focus();
     if (which === 'ranking' || (which === 'missions' && isCloud())) void refresh();

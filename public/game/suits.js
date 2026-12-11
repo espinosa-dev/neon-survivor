@@ -46,5 +46,11 @@
     function cleanParts(items) {
         return Array.isArray(items) ? [...new Set(items.filter(id => typeof id === 'string' && /^(?:(?:helmet|body|boots|visor):(?:ember|ion)|pattern:(?:stripe|circuit|stars|flare))$/.test(id)))] : [];
     }
-    window.NeonSuits = Object.freeze({ slots, colours, patterns, fullSet, normalize, price, owns, cleanParts, token });
+    const shotBase = 2.2;
+    function startingStats(loadout = {}) {
+        const lv = key => Math.min(5, Math.max(0, Math.floor(Number(loadout[key]) || 0)));
+        return { max: 100 + 8 * lv('hp'), dmg: 1 + .07 * lv('dmg'), speed: 215 * (1 + .035 * lv('speed')),
+            regen: .3 * lv('regen'), armor: .04 * lv('armor'), cooldownMod: 1 - .05 * lv('ability') };
+    }
+    window.NeonSuits = Object.freeze({ slots, colours, patterns, fullSet, normalize, price, owns, cleanParts, token, shotBase, startingStats });
 })();

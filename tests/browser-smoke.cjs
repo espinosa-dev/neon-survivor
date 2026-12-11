@@ -122,12 +122,12 @@ async function main() {
             console.log('OK: vista previa de los 20 sprites.');
             return;
         }
-        // All modules use the same large, stable rectangle, with four buttons in a single row.
+        // All modules use the same large, stable rectangle, with five buttons in a single row.
         const consoleLayout = `(() => {
             const panel=document.querySelector('.station-console').getBoundingClientRect();
             const tabs=[...document.querySelectorAll('.station-nav .module')].map(e=>e.getBoundingClientRect());
             return { width:panel.width, height:panel.height,
-                oneRow:tabs.length===4 && tabs.every((t,i) => t.top===tabs[0].top && t.left>=panel.left && t.right<=panel.right && (!i || tabs[i-1].right<t.left)),
+                oneRow:tabs.length===5 && tabs.every((t,i) => t.top===tabs[0].top && t.left>=panel.left && t.right<=panel.right && (!i || tabs[i-1].right<t.left)),
                 idle:getComputedStyle(document.querySelector('.station-idle')).display!=='none' };
         })()`;
         const walletPosition = `(() => {
@@ -151,7 +151,7 @@ async function main() {
             return { open:!panel.hidden, inline:panel.closest('.station-console')?.contains(document.querySelector('.station-nav')),
                 modal:!!document.querySelector('dialog[open]'), title:panel.getAttribute('aria-label') };
         })()`;
-        for (const [module, title] of [['shop','TIENDA DE NEONES'],['locker','TAQUILLA'],['missions','MISIONES'],['ranking','RANKINGS'],['account','CUENTA DE PILOTO'],['settings','AJUSTES']]) {
+        for (const [module, title] of [['shop','TIENDA DE NEONES'],['locker','TAQUILLA'],['upgrades','MEJORAS'],['missions','MISIONES'],['ranking','RANKINGS'],['account','CUENTA DE PILOTO'],['settings','AJUSTES']]) {
             await h.js(`document.querySelector('[data-panel="${module}"]').click()`);
             assert.deepEqual(await h.js(panelState), { open:true, inline:true, modal:false, title });
             assert.deepEqual(await h.js(consoleLayout), {...closedDesktop, idle:false});
@@ -161,6 +161,13 @@ async function main() {
         await h.js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))");
         assert.ok(!(await h.js(panelState)).open);
         assert.equal(await h.js('document.activeElement.id'), 'settingsBtn');
+        if (process.env.NEON_LOCKER_DESKTOP || process.env.NEON_UPGRADES_DESKTOP) {
+            await h.js("document.querySelector('[data-panel=locker]').click()");
+            if (process.env.NEON_LOCKER_DESKTOP) await h.shot(process.env.NEON_LOCKER_DESKTOP);
+            await h.js("document.querySelector('[data-panel=upgrades]').click()");
+            if (process.env.NEON_UPGRADES_DESKTOP) await h.shot(process.env.NEON_UPGRADES_DESKTOP);
+            await h.js("document.querySelector('[data-panel=upgrades]').click()");
+        }
         await h.viewport(320,740);
         try {
             const closedMobile = await h.js(consoleLayout);
@@ -169,8 +176,35 @@ async function main() {
             await h.js("document.querySelector('[data-panel=locker]').click()");
             assert.deepEqual(await h.js(consoleLayout), {...closedMobile, idle:false});
             assert.ok(await h.js("document.documentElement.scrollWidth <= innerWidth && document.querySelector('#hangarPanel').getBoundingClientRect().right <= innerWidth"));
-            assert.ok(await h.js("document.querySelector('#hangarBody').textContent.includes('MEJORAS PERMANENTES')"));
-            await h.js("document.querySelector('[data-panel=locker]').click()");
+            assert.ok(await h.js(`(() => {
+                const b=document.querySelector('#hangarBody'), options=b.querySelector('.suit-options'), tabs=b.querySelector('.suit-tabs');
+                const clone=options.lastElementChild.cloneNode(true), before=tabs.getBoundingClientRect().y;
+                clone.style.height='520px'; options.append(clone); options.scrollTop=70;
+                const independent=options.scrollTop>0 && tabs.getBoundingClientRect().y===before;
+                clone.remove(); options.scrollTop=0;
+                return independent && b.textContent.includes('PERSONALIZAR TRAJE') && !b.textContent.includes('MEJORAS PERMANENTES') &&
+                    !!b.querySelector('.locker-preview canvas') && !document.querySelector('.station-nav canvas') &&
+                    getComputedStyle(b).overflowY==='hidden' && getComputedStyle(options).overflowY==='auto' &&
+                    getComputedStyle(document.documentElement).scrollbarWidth==='thin' && getComputedStyle(options).scrollbarWidth==='thin';
+            })()`));
+            if (process.env.NEON_LOCKER_PREVIEW) await h.shot(process.env.NEON_LOCKER_PREVIEW);
+            assert.ok(await h.js(`(() => {
+                const read=()=>document.querySelector('.locker-preview canvas').toDataURL();
+                const before=read(), beforeState=JSON.stringify(NeonHangar.loadout().suit);
+                [...document.querySelectorAll('.suit-options button')].find(x=>x.textContent==='Probar'&&!x.disabled).click();
+                return read()!==before && JSON.stringify(NeonHangar.loadout().suit)===beforeState &&
+                    document.querySelector('.locker-preview').textContent.includes('SIN EQUIPAR');
+            })()`));
+            await h.js("document.querySelector('[data-panel=upgrades]').click()");
+            assert.deepEqual(await h.js(consoleLayout), {...closedMobile, idle:false});
+            assert.ok(await h.js(`(() => {
+                const b=document.querySelector('#hangarBody'), c=b.querySelector('.pilot-summary canvas'), stats=b.querySelector('.pilot-stats');
+                return c && c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0) &&
+                    stats.querySelectorAll('dd').length===6 && c.getBoundingClientRect().bottom<=stats.getBoundingClientRect().top &&
+                    b.textContent.includes('MEJORAS PERMANENTES') && !b.querySelector('.suit-options');
+            })()`));
+            if (process.env.NEON_UPGRADES_PREVIEW) await h.shot(process.env.NEON_UPGRADES_PREVIEW);
+            await h.js("document.querySelector('[data-panel=upgrades]').click()");
             assert.ok(!(await h.js(panelState)).open);
         } finally { await h.viewport(1240,805) }
         // Exercise the real entry point before using the disposable fixture for controlled late-game state.

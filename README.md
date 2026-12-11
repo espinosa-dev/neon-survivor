@@ -14,7 +14,7 @@ Windows: abre `index.html`. Desde cualquier sistema puedes abrir directamente `p
 | Mejora | 1–3 o clic | 1–3 o clic | Menú compartido |
 | Pausa | Esc; solo anfitrión en red | Esc | Esc |
 
-El panel del hangar ocupa el mismo espacio desde que aparece el menú. Tienda, Taquilla, Misiones y Ranking están en una sola fila. Cuenta y Ajustes se abren desde los botones superiores y usan ese mismo panel. Pulsa otra vez el botón de la sección activa o pulsa **Esc** para plegarla. La sala de cooperativo en red conserva su propio diálogo.
+El panel del hangar ocupa el mismo espacio desde que aparece el menú. Tienda, Taquilla, Mejoras, Misiones y Ranking están en una sola fila. Cuenta y Ajustes se abren desde los botones superiores y usan ese mismo panel. Pulsa otra vez el botón de la sección activa o pulsa **Esc** para plegarla. La sala de cooperativo en red conserva su propio diálogo.
 
 El disparo es automático. En cooperativo se comparten experiencia, oleadas y mejoras; la vida y los tiempos de recarga son individuales. Acércate durante dos segundos a un aliado caído para reanimarlo.
 
@@ -42,7 +42,7 @@ Para probar **tu cuenta Supabase en localhost**, copia `.env.example` a `.env.lo
 
 ## Progresión, mapa y jefe final
 
-- Consigue neones al terminar la run o reclamar misiones. En **Taquilla** puedes previsualizar al piloto, comprar un conjunto entero o combinar casco, peto, botas, visor y estampado. Las mejoras permanentes de vida, daño, velocidad, regeneración, armadura y recarga se aplican al empezar cada run. El invitado guarda su progreso en el navegador; con cuenta se guarda en Supabase.
+- Consigue neones al terminar la run o reclamar misiones. En **Taquilla** puedes probar en el piloto, comprar y equipar un conjunto entero o combinar casco, peto, botas, visor y estampado. En **Mejoras** ves al piloto equipado y sus estadísticas de inicio antes de comprar mejoras permanentes de vida, daño, velocidad, regeneración, armadura o recarga. El invitado guarda su progreso en el navegador; con cuenta se guarda en Supabase.
 - El sector tiene cuatro cuadrantes espaciales sin fin y el color se funde al cruzar los ejes. Los meteoritos y planetas bloquean el paso. Tanto los soles como los agujeros de gusano hacen más daño cerca de su núcleo; estos últimos son espirales azules y no teletransportan. Cada cuadrante tiene un 50 % de probabilidad de contener un satélite y como máximo uno. Para reclamarlo, quédate a su lado durante 2,8 s sin salir del círculo. Al completarlo obtienes XP y hasta 28 HP de curación; el satélite desaparece solo para esa run.
 - El reloj del centro mide el tiempo activo **en el mapa principal**: no cuenta pausas, elecciones ni arenas. Las rupturas pueden aparecer por nivel respetando un mínimo de dos minutos, o por tiempo cada 3:05. Si el portal está fuera de cámara, el marcador del borde enseña la dirección y la distancia en metros.
 - Si derrotas al jefe de una ruptura, recoge su núcleo de XP y elige las mejoras antes de volver. Si nadie sobrevive, o pasan 90 s sin derrotarlo, el equipo recupera su estado anterior y la run continúa sin el botín de esa ruptura.

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const here = path.join(__dirname, '..', 'public', 'game');
 const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
-const libs = ['world.js', 'enemies.js', 'skills.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
+const libs = ['world.js', 'enemies.js', 'skills.js', 'suits.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
 window.__test={start,update,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
  get:()=>({P,players,portal,arena,riftMode,riftWins,mainTime,T,wave,score,boss,E,G,B,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),

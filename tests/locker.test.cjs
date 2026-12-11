@@ -23,7 +23,7 @@ class Element {
 const key = 'neon-survivor.hangar.local.v1';
 function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile })]])) {
     const ids = new Map(), id = s => ids.get(s) || ids.set(s, new Element()).get(s);
-    const triggers = Object.fromEntries(['locker', 'shop', 'ranking', 'settings'].map(name => {
+    const triggers = Object.fromEntries(['locker', 'upgrades', 'shop', 'ranking', 'settings'].map(name => {
         const b = new Element('button'); b.dataset.panel = name; return [name, b];
     }));
     const doc = { createElement: k => new Element(k), createTextNode: t => Object.assign(new Element(), { textContent: t }),
@@ -47,15 +47,21 @@ test('hangar modules overlay the pixel canvas, without preview scores or a separ
     assert.match(html, /Hecho por <a href="https:\/\/github\.com\/espinosa-dev">espinosadev <svg/);
 });
 
-test('Taquilla equips owned colors and persists tiered permanent upgrade purchases', async () => {
+test('Taquilla equips owned colors; Mejoras shows the same pilot and persists tiered upgrades', async () => {
     const view = hangar({ neons: 360, hp: 2, skins: ['default', 'ion'] });
     view.triggers.shop.click();
     assert.doesNotMatch(view.body.text, /MEJORAS PERMANENTES/);
     view.triggers.locker.click();
     assert.match(view.body.text, /TRAJE EQUIPADO|PERSONALIZAR TRAJE/);
-    assert.match(view.body.text, /MEJORAS PERMANENTES/);
+    assert.doesNotMatch(view.body.text, /MEJORAS PERMANENTES/);
+    assert.ok(view.body.find(e => e.tag === 'canvas'));
     await view.body.find(e => e.tag==='article' && e.text.trimStart().startsWith('Ion')).find(e => e.tag==='button' && e.textContent==='Equipar').click();
     assert.equal(view.api.loadout().skin, 'ion');
+    view.triggers.upgrades.click();
+    assert.match(view.body.text, /MEJORAS PERMANENTES|ESTADÍSTICAS DE INICIO/);
+    assert.match(view.body.text, /116 HP/);
+    assert.match(view.body.text, /2,2 HP\/proyectil/);
+    assert.ok(view.body.find(e => e.tag === 'canvas'));
     await itemStarts(view, 'Reparación').click();
     assert.equal(view.api.loadout().regen, 1);
     assert.equal(view.wallet.textContent, '300');
@@ -70,7 +76,7 @@ test('Taquilla equips owned colors and persists tiered permanent upgrade purchas
     assert.equal(saved.api.loadout().ability, 1);
     assert.equal(saved.api.loadout().skin, 'ion');
     assert.equal(saved.wallet.textContent, '60');
-    saved.triggers.locker.click();
+    saved.triggers.upgrades.click();
     assert.equal(itemStarts(saved, 'Reparación').disabled, true, 'cost exceeds balance');
 });
 
@@ -81,20 +87,20 @@ test('online purchases use the server receipt and preserve compatibility with an
         buy: async id => { calls.push(id); return pilot = { ...pilot, neons: pilot.neons - 60, [id]: 1 }; } };
     const old = hangar({}, cloud);
     await new Promise(resolve => setImmediate(resolve));
-    old.triggers.locker.click();
+    old.triggers.upgrades.click();
     assert.equal(itemStarts(old, 'Reparación').disabled, true);
     assert.match(old.body.text, /nueva versión del servidor/);
     pilot = { ...pilot, regen: 0, armor: 0, ability: 0 };
     const upgraded = hangar({}, cloud);
     await new Promise(resolve => setImmediate(resolve));
-    upgraded.triggers.locker.click();
+    upgraded.triggers.upgrades.click();
     await itemStarts(upgraded, 'Blindaje').click();
     assert.deepEqual(calls, ['armor']);
     assert.equal(upgraded.api.loadout().armor, 1);
     assert.equal(upgraded.wallet.textContent, '40');
 });
 
-test('Taquilla previews, buys and equips separate slots, then resets by equipping a set', async () => {
+test('Taquilla previews, buys and equips slots separately, then resets by equipping a set', async () => {
     const view = hangar({ neons: 360, skins: ['default','void'] });
     const buttonNamed = (name, root = view.body) => root.find(e => e.tag === 'button' && e.textContent === name);
     const rowNamed = name => view.body.find(e => e.tag === 'article' && e.text.trimStart().startsWith(name));
@@ -102,6 +108,7 @@ test('Taquilla previews, buys and equips separate slots, then resets by equippin
     buttonNamed('Casco').click();
     buttonNamed('Probar', rowNamed('Brasa')).click();
     assert.match(view.body.text,/VISTA PREVIA · SIN EQUIPAR/);
+    assert.ok(view.body.find(e => e.tag === 'canvas'));
     assert.equal(view.api.loadout().suit.helmet,'default');
     const buyHelmet = buttonNamed('35',rowNamed('Brasa'));
     assert.ok(buyHelmet.find(e => e.tag === 'use' && e.href === '#neonCurrency'));
