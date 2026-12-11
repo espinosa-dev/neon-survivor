@@ -100,14 +100,17 @@
         return { ux, uy, pace: 1, contact: true };
     }
 
-    const finalStart = 20 * 60, finalUnlock = 45 * 60;
+    const finalStart = 20 * 60;
+    function finalHealth(level, crew = 1) {
+        return Math.round((6200 + Math.min(Math.max(1, level), 55) * 175) * (crew > 1 ? 1.65 : 1));
+    }
     const PHASES = Object.freeze([
         { index: 0, name: 'EL UMBRAL', shotInterval: 2.1, summonInterval: 36, projectileSpeed: 175, summons: 1 },
-        { index: 1, name: 'EL COLAPSO', shotInterval: 1.75, summonInterval: 30, projectileSpeed: 196, summons: 1 },
-        { index: 2, name: 'EL VACÍO', shotInterval: 1.5, summonInterval: 26, projectileSpeed: 220, summons: 2 },
-        { index: 3, name: 'ÚLTIMO HORIZONTE', shotInterval: 1.3, summonInterval: 23, projectileSpeed: 236, summons: 2 }
+        { index: 1, name: 'REFLEJO PARTIDO', shotInterval: 1.75, summonInterval: 26, projectileSpeed: 196, summons: 1 },
+        { index: 2, name: 'CONVERGENCIA', shotInterval: 1.5, summonInterval: 21, projectileSpeed: 220, summons: 2 },
+        { index: 3, name: 'ÚLTIMO HORIZONTE', shotInterval: 1.3, summonInterval: 16, projectileSpeed: 236, summons: 2 }
     ].map(Object.freeze));
-    function finalPhase(time) { return PHASES[time >= finalUnlock ? 3 : time >= 36 * 60 ? 2 : time >= 28 * 60 ? 1 : 0] }
+    function finalPhase(hpFraction) { return PHASES[hpFraction <= .25 ? 3 : hpFraction <= .5 ? 2 : hpFraction <= .75 ? 1 : 0] }
     function summonTypes(phaseIndex, serial) {
         const roster = ['herald', 'reaver', 'oracle'];
         const phase = PHASES[clamp(Math.trunc(phaseIndex) || 0, 0, 3)];
@@ -160,7 +163,7 @@
         }
     }
 
-    const api = Object.freeze({ catalog, choose, stats, steer, draw, finalStart, finalUnlock, finalPhase, summonTypes });
+    const api = Object.freeze({ catalog, choose, stats, steer, draw, finalStart, finalHealth, finalPhase, summonTypes });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else window.NeonEnemies = api;
 })();

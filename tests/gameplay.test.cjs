@@ -7,7 +7,7 @@ const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
 const libs = ['world.js', 'enemies.js', 'skills.js', 'suits.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
 window.__test={start,update,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
- get:()=>({P,players,portal,arena,riftMode,riftWins,mainTime,T,wave,score,boss,E,G,B,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
+ get:()=>({P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
  set:o=>{if('mainTime' in o)mainTime=o.mainTime;if('t' in o)T=o.t;if('portal' in o)portal=o.portal;if('waveT' in o)waveT=o.waveT;if('spawnT' in o)spawnT=o.spawnT;}
 };})();`);
 function setup() {
@@ -112,15 +112,31 @@ test('numbered skill slots apply effects with cooldown and permanent improvement
     const cd = p.slots[3].left;
     g.update(1 / 60); assert.ok(p.slots[3].left < cd);
 });
-test('final boss spawns at minute 20, calls minibosses, and cannot die until minute 45', () => {
-    const { g, reports } = setup(); g.start('solo', 56);
+test('at minute 20 La Eternidad takes over a larger confined sky arena and can be defeated immediately', () => {
+    const { g, world, el, reports } = setup(); g.start('local', 56);
     g.set({ mainTime: 1199, spawnT: Infinity }); g.update(1 / 60); assert.equal(g.get().boss, null);
+    const savedHP = g.get().P.hp = 75;
+    g.get().E.push({ x: -700, y: -700 }); g.get().EB.push({ x: 300, y: 300 });
     g.set({ mainTime: 1200 }); g.update(1 / 60);
-    const b = g.get().boss; assert.equal(b.nm, 'LA ETERNIDAD'); g.dmg(b, 10000000); assert.ok(b.hp > 0);
-    b.summon = 0; g.update(1 / 60); assert.ok(g.get().E.some(e => ['reaver','herald','oracle'].includes(e.t)));
-    g.set({ mainTime: 2699 }); g.update(1 / 60); g.dmg(b, 1000000); assert.ok(b.hp > 0);
-    g.set({ mainTime: 2700 }); g.dmg(b, 10000000); g.update(1 / 60);
-    assert.equal(g.get().st, 'ended'); assert.equal(reports[0].time, 2700);
+    const first = g.get(), b = first.boss, [p, ally] = first.players;
+    assert.equal(b.nm, 'LA ETERNIDAD'); assert.ok(b.max > 10000, 'the co-op boss has substantially more HP');
+    assert.equal(first.finalStarted, true); assert.equal(first.riftMode, false); assert.equal(first.portal, null);
+    assert.equal(first.E.length, 0); assert.equal(first.EB.length, 0);
+    assert.ok(el('game').classList.contains('celestial-arena')); assert.equal(el('district').textContent, 'ESPEJO CELESTE');
+    assert.ok(p.x < 0 && ally.x > 0 && Math.hypot(p.x, p.y) < 200);
+    assert.ok(Math.abs(savedHP - p.hp) < .02, 'the transition keeps the current run HP');
+    const keys = [null,null,null,null,null,null,null,null];
+    p.x = world.SKY_RADIUS + 80; p.y = 0; g.movePlayer(1/60,p,{},keys);
+    assert.ok(Math.hypot(p.x,p.y) <= world.SKY_RADIUS - p.r + 1e-8);
+    const obs = world.skyPillars[0]; p.x = obs.x; p.y = obs.y; g.movePlayer(1/60,p,{},keys);
+    assert.ok(Math.hypot(p.x - obs.x,p.y - obs.y) >= p.r + obs.r);
+    assert.ok(world.SKY_RADIUS > 620); assert.equal(world.skyPillars.length, 2);
+    g.dmg(b,b.max * .77); b.summon = 0; g.update(1/60); assert.equal(b.ph,3);
+    assert.ok(g.get().E.some(e => ['reaver','herald','oracle'].includes(e.t)));
+    g.dmg(b, b.max); g.update(1 / 60);
+    assert.equal(g.get().st, 'ended'); assert.equal(reports[0].time, 1200);
+    assert.equal(el('endEyebrow').textContent, 'SEÑAL RESTABLECIDA');
+    g.start('solo',56); assert.equal(g.get().finalStarted,false); assert.ok(!el('game').classList.contains('celestial-arena'));
 });
 test('four ranks alter the power and cooldown; fused ranks survive, max locks slots and fallback rewards work', () => {
     const {g, skills: sk} = setup(); g.start('solo', 10);

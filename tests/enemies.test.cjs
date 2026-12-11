@@ -39,15 +39,15 @@ test('carga y francotirador telegrafían el vector original antes de atacar', ()
     assert.ok(shots[0].damage > 0);
 });
 
-test('La Eternidad escala entre los minutos 20 y 45; alterna minijefes', () => {
+test('La Eternidad starts at minute 20, gains more HP in co-op, and escalates based on its remaining health', () => {
     assert.equal(E.finalStart, 1200);
-    assert.equal(E.finalUnlock, 2700);
-    assert.equal(E.finalPhase(1679.9).index, 0);
-    assert.equal(E.finalPhase(1680).index, 1);
-    assert.equal(E.finalPhase(2160).index, 2);
-    assert.equal(E.finalPhase(2699.99).index, 2);
-    assert.equal(E.finalPhase(2700).index, 3);
-    const phases = [1200, 1680, 2160, 2700].map(E.finalPhase);
+    assert.ok(E.finalHealth(1) > 6000 && E.finalHealth(15, 2) > E.finalHealth(15, 1));
+    assert.equal(E.finalPhase(.75001).index, 0);
+    assert.equal(E.finalPhase(.75).index, 1);
+    assert.equal(E.finalPhase(.5).index, 2);
+    assert.equal(E.finalPhase(.25001).index, 2);
+    assert.equal(E.finalPhase(.25).index, 3);
+    const phases = [1, .75, .5, .25].map(E.finalPhase);
     for (let i = 1; i < phases.length; i++) {
         assert.ok(phases[i].summonInterval < phases[i-1].summonInterval);
         assert.ok(phases[i].projectileSpeed > phases[i-1].projectileSpeed);

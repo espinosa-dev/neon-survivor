@@ -60,3 +60,10 @@
 .game-screen .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:450px){#clockPixels{max-width:28vw}.game-screen .bars{left:8px;width:32vw;gap:6px}.game-screen .bar{--cell:11px;padding:3px}.game-screen .bar span{padding:0 5px}.game-screen .district-readout{font-size:7px;max-width:22vw}.clock-meta i{padding:0}}
 @media(max-height:460px){#lvlMenu{place-content:start stretch}.choice-console{margin:auto}}
+
+/* The sky arena is brighter than the orbital map; keep bare labels readable without boxing the timer. */
+.celestial-arena #district{text-shadow:1px 1px #0e2943,0 1px 4px #0e2943}
+.celestial-arena #clockPixels{filter:drop-shadow(1px 1px #102e4c) drop-shadow(2px 3px #102e4c)}
+.celestial-arena .clock-tower{text-shadow:1px 1px #0e2943,0 1px 4px #0e2943}
+.celestial-arena .level-banner{top:73%}
+@media(max-height:430px){.celestial-arena .level-banner{top:64%}}

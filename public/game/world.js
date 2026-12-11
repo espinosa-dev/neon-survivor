@@ -314,7 +314,66 @@
     }
     return { tick, draw, points, snapshot, restore };
   }
-  const api = { CELL, HOLD, REACH, district, backgroundColor, satelliteCell, objectAt, solid, resolve, isHazard, applyGravity, drawWorld, createRun };
+  const SKY_RADIUS = 870;
+  const skyPillars = Object.freeze([
+    Object.freeze({ x: -253, y: -53, r: 54 }), Object.freeze({ x: 228, y: 121, r: 63 })
+  ]);
+  function skySolid(x, y, r = 0) {
+    return Math.hypot(x, y) + r > SKY_RADIUS || skyPillars.some(p => (x - p.x) ** 2 + (y - p.y) ** 2 < (p.r + r) ** 2);
+  }
+  function resolveSky(p) {
+    for (const o of skyPillars) {
+      const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy), r = p.r + o.r;
+      if (d >= r) continue;
+      p.x = o.x + (d ? dx * r / d : r); p.y = o.y + (d ? dy * r / d : 0);
+    }
+    const d = Math.hypot(p.x, p.y), edge = SKY_RADIUS - p.r;
+    if (d > edge) { p.x *= edge / d; p.y *= edge / d; }
+  }
+  function drawSky(c, cam, w, h, t, low) {
+    const x = -Math.round(cam.x), y = -Math.round(cam.y);
+    const beyond = c.createLinearGradient(0, 0, 0, h);
+    beyond.addColorStop(0, '#274775'); beyond.addColorStop(1, '#5e8eb2');
+    rect(c, beyond, 0, 0, w, h);
+    c.save(); c.beginPath(); c.arc(x, y, SKY_RADIUS, 0, TAU); c.clip();
+    const air = c.createLinearGradient(0, y - SKY_RADIUS, 0, y + SKY_RADIUS);
+    air.addColorStop(0, '#477eb9'); air.addColorStop(.36, '#90c8ed'); air.addColorStop(.51, '#d7f0ff');
+    air.addColorStop(.53, '#b8e4f9'); air.addColorStop(1, '#71aace');
+    rect(c, air, 0, 0, w, h);
+    // Stepped cloud banks above a reflective horizon; no outside-world scenery.
+    for (let i = 0, n = low ? 36 : 74; i < n; i++) {
+      const k = hash(i, 2303, 73), drift = Math.floor(t * (6 + i % 4) + (k >>> 2)) % 1880;
+      const px = x + drift - 940, py = y - 45 - ((k >>> 12) % 720), span = 36 + k % 156;
+      if (px + span < 0 || px - 30 > w || py + 22 < 0 || py - 22 > h) continue;
+      rect(c, '#eaffff46', px - 18, py - 5, span, 10); rect(c, '#f4fcff6e', px, py - 10, span - 13, 14);
+      rect(c, '#d9f5ff42', px + 13, py + 4, span - 22, 7);
+    }
+    rect(c, '#f1fcff9c', 0, y + 22, w, 2);
+    for (let i = 0, n = low ? 68 : 146; i < n; i++) {
+      const k = hash(i, 107, 40), px = x + k % 1750 - 875, py = y + 30 + ((k >>> 13) % 825);
+      if (px < -110 || px > w || py < -6 || py > h) continue;
+      const width = 8 + (k >>> 6) % 92;
+      rect(c, i % 7 ? '#ebfaff43' : '#f5ffffb0', px + Math.round(4 * Math.sin(t * .7 + i)), py, width, i % 7 ? 1 : 2);
+    }
+    c.restore();
+    c.strokeStyle = '#294f7d'; c.lineWidth = 9; c.beginPath(); c.arc(x, y, SKY_RADIUS - 1, 0, TAU); c.stroke();
+    c.strokeStyle = '#dcf8ff'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, SKY_RADIUS - 4, 0, TAU); c.stroke();
+    for (const p of skyPillars) {
+      const px = x + p.x, py = y + p.y, r = p.r;
+      if (px + r < 0 || px - r > w || py + r < 0 || py - r - 28 > h) continue;
+      pixelDisc(c, '#477da888', px + 3, py + 8, r + 1, 4);
+      pixelDisc(c, '#294f7d', px, py, r, 4); pixelDisc(c, '#689fc8', px, py - 3, r - 6, 4);
+      for (let step = 0; step < 5; step++) {
+        const half = Math.floor(r * (.64 - .095 * step)), top = py - step * 9;
+        rect(c, '#507eaa', px - half, top, half * 2, 14);
+        rect(c, '#b4def4', px - half, top, half * 2, 6);
+        rect(c, '#e8faff', px - half + 5, top - 2, half, 3);
+        rect(c, '#79b5d8', px + half - 8, top + 5, 6, 5);
+      }
+      rect(c, '#eefbff', px - 3, py - 47, 6, 10);
+    }
+  }
+  const api = { CELL, HOLD, REACH, SKY_RADIUS, skyPillars, skySolid, resolveSky, drawSky, district, backgroundColor, satelliteCell, objectAt, solid, resolve, isHazard, applyGravity, drawWorld, createRun };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.NeonWorld = api;
 })();
