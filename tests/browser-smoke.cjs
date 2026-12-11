@@ -122,6 +122,29 @@ async function main() {
             console.log('OK: vista previa de los 20 sprites.');
             return;
         }
+        // All hangar modules expand the same rectangle, without native dialogs.
+        const panelState = `(() => {
+            const panel=document.querySelector('#hangarPanel');
+            return { open:!panel.hidden, inline:panel.closest('.station-console')?.contains(document.querySelector('.station-nav')),
+                modal:!!document.querySelector('dialog[open]'), title:document.querySelector('#hangarTitle').textContent };
+        })()`;
+        for (const [module, title] of [['shop','TIENDA DE NEONES'],['locker','TAQUILLA'],['missions','MISIONES'],['ranking','RANKINGS'],['account','CUENTA DE PILOTO'],['settings','AJUSTES']]) {
+            await h.js(`document.querySelector('[data-panel="${module}"]').click()`);
+            assert.deepEqual(await h.js(panelState), { open:true, inline:true, modal:false, title });
+            assert.equal(await h.js(`document.querySelector('[data-panel="${module}"]').getAttribute('aria-expanded')`), 'true');
+        }
+        assert.ok(await h.js("document.querySelector('#adjust-sound')"));
+        await h.js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))");
+        assert.ok(!(await h.js(panelState)).open);
+        assert.equal(await h.js('document.activeElement.id'), 'settingsBtn');
+        await h.viewport(390,844);
+        try {
+            await h.js("document.querySelector('[data-panel=locker]').click()");
+            assert.ok(await h.js("document.documentElement.scrollWidth <= innerWidth && document.querySelector('#hangarPanel').getBoundingClientRect().right <= innerWidth"));
+            assert.ok(await h.js("document.querySelector('#hangarBody').textContent.includes('MEJORAS PERMANENTES')"));
+            await h.click('hangarClose');
+            assert.ok(!(await h.js(panelState)).open);
+        } finally { await h.viewport(1240,805) }
         // Exercise the real entry point before using the disposable fixture for controlled late-game state.
         await h.click('startBtn'); await until(() => h.js("document.querySelectorAll('.neon-skill.is-empty').length===4"), 'run real sin habilidades');
         await h.visit(pathToFileURL(path.join(fixture,'public','index.html')).href);
@@ -134,6 +157,12 @@ async function main() {
         await until(() => h.js("!!document.querySelector('#clockGlyphs').getAttribute('d')"), 'reloj de píxeles');
         assert.equal(await text(h, 'sHp'), '100/100');
         assert.equal(await text(h, 'sXp'), '0/6');
+        assert.ok(await h.js(`(() => {
+            const bar=document.querySelector('.bars .bar'), b=bar.getBoundingClientRect();
+            const face=getComputedStyle(document.querySelector('#hpFill')).backgroundImage;
+            return b.width>innerWidth*.27 && b.height>=23 && face.includes('repeating-linear-gradient');
+        })()`), 'barras más anchas y con segmentos de píxeles');
+        if (process.env.NEON_VITALS_PREVIEW) await h.shot(process.env.NEON_VITALS_PREVIEW);
         await h.key('Digit1', true); await h.key('Digit1', false);
         assert.equal(await cooling(h, 0), false);
         await acquireFirst(h, h, async t => {
@@ -145,6 +174,11 @@ async function main() {
                     return choices.every((r,i) => r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && (!i || choices[i-1].bottom < r.top));
                 })()`), 'las tres cartas forman filas completas en móvil');
                 assert.equal(await t.js("getComputedStyle(document.querySelector('.clock-tower')).backgroundColor"), 'rgba(0, 0, 0, 0)');
+                assert.ok(await t.js(`(() => {
+                    const bar=document.querySelector('.bars').getBoundingClientRect();
+                    const clock=document.querySelector('#clockPixels').getBoundingClientRect();
+                    return bar.width>=innerWidth*.31 && bar.right+4<clock.left;
+                })()`), 'barras y reloj separados en 390 px');
             } finally { await t.viewport(1240,805) }
         });
         await h.key('Digit1', true); await h.key('Digit1', false);
@@ -157,12 +191,6 @@ async function main() {
         await h.click('localBtn'); assert.equal(await text(h, 'runMode'), 'COOPERATIVO LOCAL');
         await until(async () => /P2.*100\/100/.test(await text(h, 'allyState')), 'HUD local');
         await until(async () => (await text(h,'allyAbilities')) === '0 HABILIDADES LISTAS', 'P2 arranca sin habilidades');
-        assert.ok(await h.js(`(() => {
-            const bar=document.querySelector('.bars .bar'), b=bar.getBoundingClientRect();
-            const face=getComputedStyle(document.querySelector('#hpFill')).backgroundImage;
-            return b.width>innerWidth*.27 && b.height>=23 && face.includes('repeating-linear-gradient');
-        })()`), 'barras más anchas y con segmentos de píxeles');
-        if (process.env.NEON_VITALS_PREVIEW) await h.shot(process.env.NEON_VITALS_PREVIEW);
         await acquireFirst(h);
         await until(async () => /1 HABILIDADES LISTAS/.test(await text(h, 'allyAbilities')), 'habilidad disponible para ambos pilotos');
         await h.key('Digit7', true); await h.key('Digit7', false);
@@ -174,11 +202,6 @@ async function main() {
         await h.visit(base); await h.click('networkBtn'); await h.click('netCreate');
         const code = await until(async () => { const v = await text(h, 'roomToken'); return /^[A-Z0-9]{5}$/.test(v) && v }, 'creación de sala');
         const g = await tab(port); tabs.push(g); await g.visit(base); await g.click('networkBtn');
-                assert.ok(await t.js(`(() => {
-                    const bar=document.querySelector('.bars').getBoundingClientRect();
-                    const clock=document.querySelector('#clockPixels').getBoundingClientRect();
-                    return bar.width>=innerWidth*.31 && bar.right+4<clock.left;
-                })()`), 'barras y reloj separados en 390 px');
         await g.js("document.querySelector('#roomCode').value=" + JSON.stringify(code) + ";document.querySelector('#joinForm').requestSubmit()");
         await until(() => h.js("!document.querySelector('#netLaunch').disabled"), 'segundo jugador conectado');
         const full = await fetch(base + 'api/rooms/' + code + '/join', { method: 'POST' }); assert.equal(full.status, 409);

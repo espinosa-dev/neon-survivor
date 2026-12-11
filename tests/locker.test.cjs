@@ -11,7 +11,9 @@ class Element {
     append(...children) { this.children.push(...children); }
     replaceChildren(...children) { this.children = children; }
     querySelector() { return this.option ||= new Element('option'); }
-    setAttribute() {}
+    setAttribute(key, value) { this[key] = value; }
+    removeAttribute(key) { delete this[key]; }
+    focus() { this.focused = true; }
     addEventListener(name, fn) { this.listeners[name] = fn; }
     showModal() { this.open = true; }
     get text() { return this.textContent + this.children.map(child => child.text).join(' '); }
@@ -31,13 +33,15 @@ function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile
     const context = createContext({ window, document: doc, CustomEvent: class {},
         localStorage: { getItem: k => values.get(k), setItem: (k, v) => values.set(k, v) } });
     for(const f of ['game/suits.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
-    return { api: window.NeonHangar, body: id('hangarBody'), wallet: id('wallet'), triggers, values };
+    return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), close: id('hangarClose'), wallet: id('wallet'), triggers, values };
 }
 const itemStarts = (view, name) => view.body.find(e => e.tag === 'article' && e.text.trimStart().startsWith(name)).find(e => e.tag === 'button');
 
 test('hangar modules overlay the pixel canvas, without preview scores or a separate header', () => {
     const html = source('index.html');
     assert.doesNotMatch(html, /<header\b|id="preview(Time|Score)"|id="stationStatus"/);
+    assert.doesNotMatch(html, /<dialog[^>]+hangar/);
+    assert.match(html, /class="station-console"[\s\S]*id="hangarPanel"/);
     assert.match(html, /id="settingsBtn"[^>]+data-panel="settings"/);
     assert.match(html, /id="coverCanvas"[\s\S]*class="station-nav"[\s\S]*data-panel="shop"[\s\S]*data-panel="locker"/);
     assert.match(html, /Hecho por <a href="https:\/\/github\.com\/espinosa-dev">espinosadev <svg/);
@@ -111,4 +115,18 @@ test('Taquilla previews, buys and equips separate slots, then resets by equippin
     await buttonNamed('Equipar',rowNamed('Vacío')).click();
     assert.deepEqual(JSON.parse(JSON.stringify(view.api.loadout().suit)),{helmet:'void',body:'void',boots:'void',visor:'void',pattern:'stars'});
     assert.equal(view.wallet.textContent,'240');
+});
+
+test('switching and closing modules keeps the console inline, updates aria-expanded and restores focus', () => {
+    const view = hangar({});
+    view.triggers.shop.click();
+    assert.equal(view.pane.hidden, false);
+    assert.equal(view.triggers.shop['aria-expanded'], 'true');
+    view.triggers.locker.click();
+    assert.equal(view.triggers.shop['aria-expanded'], 'false');
+    assert.equal(view.triggers.locker['aria-expanded'], 'true');
+    view.close.click();
+    assert.equal(view.pane.hidden, true);
+    assert.equal(view.triggers.locker['aria-expanded'], 'false');
+    assert.equal(view.triggers.locker.focused, true);
 });

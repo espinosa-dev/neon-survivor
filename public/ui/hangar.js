@@ -358,15 +358,34 @@
   const PANELS = { locker: ['02 / INVENTARIO', 'TAQUILLA', renderLocker], shop: ['01 / EQUIPAMIENTO', 'TIENDA DE NEONES', renderShop], missions: ['03 / CONTRATOS', 'MISIONES', renderMissions], ranking: ['04 / TELEMETRÍA', 'RANKINGS', renderRanking], settings: ['06 / CONFIGURACIÓN', 'AJUSTES', renderSettings], account: ['05 / IDENTIFICACIÓN', 'CUENTA DE PILOTO', renderAccount] };
   function render() {
     const p = PANELS[panel]; if (!p) return;
-    $('hangarDialog').setAttribute('data-module',panel);
+    $('hangarPanel').setAttribute('data-module',panel);
     $('hangarKicker').textContent = p[0]; $('hangarTitle').textContent = p[1]; $('hangarBody').replaceChildren(...p[2]())
   }
-  function open(which) {
+  const moduleTriggers = [...document.querySelectorAll('#menu [data-panel]')];
+  let invokedBy = null;
+  function open(which, trigger) {
     if (!Object.hasOwn(PANELS, which)) return;
+    if (panel === which && trigger) { closeModule(); return; }
     if (panel !== which) suitPreview = null;
-    panel = which; message(''); render();
-    if (!$('hangarDialog').open) $('hangarDialog').showModal();
-    if (which === 'ranking' || (which === 'missions' && isCloud())) void refresh()
+    invokedBy = trigger || moduleTriggers.find(b => b.dataset.panel === which) || invokedBy;
+    panel = which;
+    message('');
+    const pane = $('hangarPanel');
+    pane.hidden = false;
+    for (const b of moduleTriggers) b.setAttribute('aria-expanded', String(b.dataset.panel === which));
+    render();
+    $('hangarBody').scrollTop = 0;
+    $('hangarTitle').focus();
+    if (which === 'ranking' || (which === 'missions' && isCloud())) void refresh();
+  }
+  function closeModule() {
+    if (!panel) return;
+    panel = ''; suitPreview = null; message('');
+    const pane = $('hangarPanel');
+    pane.hidden = true;
+    pane.removeAttribute('data-module');
+    for (const b of moduleTriggers) b.setAttribute('aria-expanded', 'false');
+    invokedBy?.focus(); invokedBy = null;
   }
   async function toggleFullscreen() {
     try {
@@ -385,9 +404,12 @@
     cloudOpt.disabled = !cloudStatus().configured;
     if (cloudOpt.disabled && sel.value === 'cloud') sel.value = 'lan';
   }
-  document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => open(b.dataset.panel));
-  $('hangarClose').onclick = () => $('hangarDialog').close();
-  $('hangarDialog').addEventListener('close', () => { if (!$('hangarDialog').open) { panel = ''; suitPreview = null; message('') } });
+  for (const b of moduleTriggers) b.onclick = () => open(b.dataset.panel, b);
+  $('hangarClose').onclick = closeModule;
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !panel || $('menu').classList.contains('hidden') || $('netLobby').open) return;
+    event.preventDefault(); closeModule();
+  });
   for (const k of ['gameFullscreenBtn']) $(k).onclick = toggleFullscreen;
   document.addEventListener('fullscreenchange', updateFullButton);
   window.addEventListener('focus', () => { if (!busy) { drawHeader(); if (panel === 'missions') { render(); if (isCloud()) void refresh(); } } });

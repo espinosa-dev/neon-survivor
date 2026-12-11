@@ -999,10 +999,6 @@ footer b {
     color: var(--cyan)
 }
 
-.hangar-dialog {
-    width: min(760px, calc(100% - 24px))
-}
-
 .pane-columns {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

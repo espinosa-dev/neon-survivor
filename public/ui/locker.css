@@ -1,6 +1,5 @@
 /* Wardrobe: the pilot stays in view while selecting colours and patterns. */
 #lockerAvatar{width:26px;height:26px;margin-left:auto;image-rendering:pixelated;flex:none}
-.hangar-dialog[data-module="locker"]{width:min(850px,calc(100% - 24px))}
 .locker-layout{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);align-items:start;gap:12px}
 .suit-preview{position:sticky;top:0;z-index:2;display:grid;place-items:center;gap:10px;margin:0;padding:13px;border:1px solid #3b6881;background:#0b1528;color:var(--ink);box-shadow:3px 3px #081023;text-align:center}
 .suit-preview .suit-canvas{display:block;width:min(100%,138px);height:auto;aspect-ratio:1;image-rendering:pixelated;background:radial-gradient(ellipse at 50% 30%,#243d57,transparent 72%),repeating-linear-gradient(0deg,#0d1930 0 2px,#111f36 2px 4px);border:1px solid #2f4d65}
