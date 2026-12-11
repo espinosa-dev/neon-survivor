@@ -10,7 +10,7 @@ const { config, supportFormId } = require('./config.cjs');
 const root = path.resolve(__dirname, '..');
 const envFile = path.join(root, '.env.local');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
-const pages = ['index.html', 'ui/style.css', 'ui/hangar.js', 'game/game.js', 'game/pixel-art.js', 'online/lan.js', 'online/cloud.js'];
+const pages = ['index.html', 'ui/style.css', 'ui/hangar.js', 'game/game.js', 'game/pixel-art.js', 'game/world.js', 'game/enemies.js', 'game/skills.js', 'game/hud.css', 'ui/menu.css', 'ui/attract.js', 'online/lan.js', 'online/cloud.js'];
 const files = new Map(pages.map(f => ['/' + f, path.join(root, 'public', f)]));
 files.set('/', files.get('/index.html'));
 files.set('/online/sdk.js', path.join(root, 'dist', 'online', 'sdk.js'));
@@ -93,8 +93,8 @@ const server = http.createServer(async (req, res) => {
                 const keys = Array.isArray(data.keys) ? data.keys.filter(k => typeof k === 'string' && /^(Key[WASD]|Arrow(Left|Right|Up|Down))$/.test(k)).slice(0, 8) : [];
                 const l = data.loadout;
                 const validLevel = n => Number.isInteger(n) && n >= 0 && n <= 5 ? n : 0;
-                const loadout = l && typeof l === 'object' ? { skin: ['default', 'ember', 'ion', 'void'].includes(l.skin) ? l.skin : 'default', hp: validLevel(l.hp), dmg: validLevel(l.dmg), speed: validLevel(l.speed) } : undefined;
-                event(room.host, 'packet', { type: 'input', keys, dash: data.dash, nova: data.nova, pick: data.pick, choice: data.choice, level: data.level, loadout })
+                const loadout = l && typeof l === 'object' ? { skin: ['default', 'ember', 'ion', 'void'].includes(l.skin) ? l.skin : 'default', hp: validLevel(l.hp), dmg: validLevel(l.dmg), speed: validLevel(l.speed), regen: validLevel(l.regen), armor: validLevel(l.armor), ability: validLevel(l.ability) } : undefined;
+                event(room.host, 'packet', { type: 'input', keys, s0: data.s0, s1: data.s1, s2: data.s2, s3: data.s3, pick: data.pick, choice: data.choice, level: data.level, loadout })
             }
             noContent(res)
         })

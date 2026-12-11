@@ -1,0 +1,24 @@
+/* In-run HUD. Fixed overlays do not change the simulation viewport. */
+.game-screen .bars{width:clamp(135px,24vw,300px)}
+.game-screen .bar{height:clamp(8px,1.2vh,14px)}
+.game-screen .clock-tower strong{font-size:clamp(25px,4.2vw,52px)}
+.game-screen .clock-tower small,.game-screen .level-banner{font-size:clamp(9px,1.4vw,16px)}
+.game-screen .bossbar{top:clamp(78px,11vh,106px);width:min(380px,58vw);font-size:clamp(11px,1.4vw,16px)}
+.game-screen .bossbar>div{height:clamp(9px,1.45vh,16px)}
+.game-screen .side .panel{font-size:clamp(12px,1.25vw,17px)}
+.game-screen .side-time{font-size:clamp(26px,3vw,42px)}
+.game-screen .bars,.game-screen .run-strip,.game-screen .coop-hud,.game-screen .district-readout{font-size:clamp(10px,1.15vw,15px)}
+.neon-skill-deck{position:absolute;z-index:5;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:clamp(5px,1.1vw,13px)}
+.neon-skill{--skill-tint:#6afeed;position:relative;display:grid;place-items:center;width:clamp(42px,8vw,72px);aspect-ratio:1;border:2px solid var(--skill-tint);border-radius:0;background:#111720;color:#d9e2f2;box-shadow:3px 4px #020510,inset 0 0 0 2px #0e162a;overflow:hidden;font:700 12px ui-monospace,monospace;cursor:pointer}
+.neon-skill:focus-visible{outline:2px solid white;outline-offset:3px}
+.neon-skill kbd{position:absolute;left:4px;top:3px;font-size:10px;line-height:1;background:#101521;padding:2px;color:#e3e7f2}
+.neon-skill .skill-charge{position:absolute;inset:auto 0 0;height:var(--charge,100%);background:var(--skill-tint);opacity:.28;pointer-events:none}
+.neon-skill .skill-symbol{position:relative;color:var(--skill-tint);font-size:clamp(12px,3.8vw,25px);text-shadow:1px 2px #070d18;white-space:nowrap}
+.neon-skill.is-cooling .skill-symbol{color:#c1c6d1}
+.neon-skill .skill-seconds{position:absolute;bottom:2px;right:3px;background:#0d1020e8;padding:1px 2px;font-size:10px;font-variant-numeric:tabular-nums}
+.neon-skill.is-empty{border-style:dashed;opacity:.65;cursor:default}
+.neon-skill.is-empty .skill-symbol{color:#9ba6b7}
+.neon-portal-marker{position:absolute;z-index:4;pointer-events:none;transform:translate(-50%,-50%);white-space:nowrap;padding:.28rem .4rem;background:#140e29;color:#f3ceff;border:1px solid #ba83fa;font:700 clamp(9px,1.2vw,13px)/1.2 ui-monospace,monospace}
+.neon-portal-marker.is-direction{padding:.05rem .3rem;font-size:24px;color:#e3b1ff;background:#160e2b}
+.neon-portal-marker[hidden]{display:none}
+@media(max-width:650px){.game-screen .clock-tower small{max-width:156px;white-space:normal}.game-screen .district-readout{font-size:8px}.game-screen .bars{width:26vw}.game-screen .run-strip small{display:none}.game-screen .district-readout small{display:none}.neon-skill-deck{bottom:42px}}

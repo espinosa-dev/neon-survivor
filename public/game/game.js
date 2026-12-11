@@ -1,23 +1,22 @@
 (() => {
     'use strict';
-    const $ = i => document.getElementById(i), cv = $('gameCanvas'), cx = cv.getContext('2d'), mc = $('mini').getContext('2d'), SC = { menu: $('menu'), game: $('game'), end: $('endScreen') }, BK = 'neonSurvivorBest', Art = window.NeonArt, TAU = Math.PI * 2, R = Math.random, hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
-    const RIFT_TIME = 90, RIFT_RADIUS = 620, RIFT_EVERY = 48;
+    const $ = i => document.getElementById(i), cv = $('gameCanvas'), cx = cv.getContext('2d'), mc = $('mini').getContext('2d'), SC = { menu: $('menu'), game: $('game'), end: $('endScreen') }, BK = 'neonSurvivorBest', Art = window.NeonArt, World = window.NeonWorld || Art, Skills = window.NeonSkills, Foes = window.NeonEnemies, TAU = Math.PI * 2, R = Math.random, hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    const RIFT_TIME = 90, RIFT_RADIUS = 620, RIFT_EVERY = 185, RIFT_MIN_GAP = 120;
     const prefs = () => window.NeonHangar?.settings?.() || {};
     const upgrades = () => window.NeonHangar?.loadout?.() || {};
     const personalMode = () => mode === 'host' || mode === 'guest' ? (net?.transport === 'cloud' ? 'cloud' : 'lan') : mode;
-    let portal = null, arena = null, riftMode = false, riftWins = 0, mainTime = 0, nextPortalAt = RIFT_EVERY, nextPortalLevel = 4, rewarding = false, pickSerial = 0, arenaLeft = 0;
+    let portal = null, arena = null, riftMode = false, riftWins = 0, mainTime = 0, nextPortalAt = RIFT_EVERY, nextPortalLevel = 7, portalGateAt = RIFT_MIN_GAP, rewarding = false, pickSerial = 0, arenaLeft = 0, riftPhase = '', world = null, finalStarted = false;
     let best = 0; try { best = +localStorage.getItem(BK) || 0 } catch (_) { }
-    let st = 'menu', paused = false, P, players = [], mode = 'solo', seed = 0, run = 0, remoteBrief = null, replicateAt = 0, remoteKeys = {}, netWasActive = false, sector = '', hostTimer = 0, E, B, EB, G, PK, FX, FT, RG, keys = {}, T = 0, last = 0, wave, waveT, kills, score, boss, spawnT, shake, cam = { x: 0, y: 0 }, vw = 900, vh = 500, fr = 0, au = null, muted = false, opts = [], hurtF = 0;
+    let st = 'menu', paused = false, P, players = [], mode = 'solo', seed = 0, run = 0, remoteBrief = null, replicateAt = 0, remoteKeys = {}, netWasActive = false, sector = '', hostTimer = 0, E, B, EB, G, PK, FX, FT, RG, keys = {}, T = 0, last = 0, wave, waveT, kills, score, boss, spawnT, shake, cam = { x: 0, y: 0 }, vw = 900, vh = 500, fr = 0, au = null, opts = [], hurtF = 0;
     const show = w => { Object.values(SC).forEach(s => s.classList.add('hidden')); SC[w].classList.remove('hidden') };
     function resize() { const r = cv.getBoundingClientRect(); vw = r.width || 900; vh = r.height || 500; const scale = prefs().graphics === 'low' ? .4 : .64; cv.width = Math.max(1, Math.round(vw * scale)); cv.height = Math.max(1, Math.round(vh * scale)); cx.setTransform(cv.width / vw, 0, 0, cv.height / vh, 0, 0); cx.imageSmoothingEnabled = false }
-    new ResizeObserver(resize).observe(cv); $('menuBest').textContent = String(best).padStart(6, '0');
-    Art.cover($('coverCanvas'));
+    new ResizeObserver(resize).observe(cv);
     const connected = () => location.protocol === 'http:' || location.protocol === 'https:';
     const guests = () => mode === 'guest'; const hosting = () => mode === 'host';
     const actor = () => players[guests() ? 1 : 0];
     const active = () => players.filter(p => p.hp > 0);
     function closestPlayer(x, y) { let chosen = null, d = Infinity; for (const p of players) if (p.hp > 0) { const q = (p.x - x) ** 2 + (p.y - y) ** 2; if (q < d) { d = q; chosen = p } } return chosen }
-    function makePlayer(id, provided = {}) { const lvl = k => cl(Math.floor(Number(provided[k]) || 0), 0, 5), hp = 100 + lvl('hp') * 8; return { id, skin: ['default', 'ember', 'ion', 'void'].includes(provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp, max: hp, speed: 215 * (1 + .035 * lvl('speed')), lvl: 1, xp: 0, next: 6, inv: 0, dash: 0, dashCd: 0, xCd: 0, aim: 0, shoot: 0, dmg: 1 + .07 * lvl('dmg'), rate: 1, multi: 1, pierce: 0, mag: 95, regen: 0, orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
+    function makePlayer(id, provided = {}) { const lvl = k => cl(Math.floor(Number(provided[k]) || 0), 0, 5), hp = 100 + lvl('hp') * 8; return { id, skin: ['default', 'ember', 'ion', 'void'].includes(provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp, max: hp, speed: 215 * (1 + .035 * lvl('speed')), lvl: 1, xp: 0, next: 6, inv: 0, dash: 0, slots: Skills.create(), cooldownMod: 1 - .05 * lvl('ability'), armor: .04 * lvl('armor'), shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, dmg: 1 + .07 * lvl('dmg'), rate: 1, multi: 1, pierce: 0, mag: 95, regen: .3 * lvl('regen'), orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
     const moves = {
         solo: ['KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft', 'KeyS', 'ArrowDown', 'KeyW', 'ArrowUp'],
         p1: ['KeyD', null, 'KeyA', null, 'KeyS', null, 'KeyW', null],
@@ -30,41 +29,57 @@
         const target = pair ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a.hp > 0 ? a : active()[0] || a;
         const smooth = immediate ? 1 : 1 - Math.exp(-13 * dt);
         cam.x += (target.x - vw / 2 - cam.x) * smooth; cam.y += (target.y - vh / 2 - cam.y) * smooth;
-        const d = riftMode ? { name: 'DIMENSIÓN VACÍA', light: '#f6b2ff' } : Art.district(target.x, target.y, seed);
+        const d = riftMode ? { name: 'DIMENSIÓN VACÍA', light: '#f6b2ff' } : World.district(target.x, target.y, seed);
         if (d.name !== sector) { sector = d.name; $('district').textContent = sector; $('district').style.color = d.light }
     }
     function setModeUI() {
         const labels = { solo: 'EN SOLITARIO', local: 'COOPERATIVO LOCAL', host: 'COOPERATIVO EN RED', guest: 'COOPERATIVO EN RED' };
         $('runMode').textContent = labels[mode];
-        $('controlsRun').textContent = mode === 'local' ? 'P1: WASD / SPACE / X · P2: FLECHAS / SHIFT DER. / ENTER' : 'WASD / FLECHAS · SPACE / X';
+        $('controlsRun').textContent = mode === 'local' ? 'P1: WASD · 1–4 / P2: FLECHAS · 7–0 O NUMPAD 1–4' : 'WASD / FLECHAS · HABILIDADES 1–4';
         $('coopHud').classList.toggle('hidden', mode === 'solo'); $('leaveNet').classList.toggle('hidden', !guests());
     }
-    function tone(f, d = .08, ty = 'sine', v = .03) { if (!au || muted || prefs().sound === false) return; const o = au.createOscillator(), g = au.createGain(); o.type = ty; o.frequency.value = f; g.gain.setValueAtTime(v, au.currentTime); g.gain.exponentialRampToValueAtTime(.0001, au.currentTime + d); o.connect(g); g.connect(au.destination); o.start(); o.stop(au.currentTime + d) }
+    function tone(f, d = .08, ty = 'sine', v = .03) { if (!au || prefs().sound === false) return; const o = au.createOscillator(), g = au.createGain(); o.type = ty; o.frequency.value = f; g.gain.setValueAtTime(v, au.currentTime); g.gain.exponentialRampToValueAtTime(.0001, au.currentTime + d); o.connect(g); g.connect(au.destination); o.start(); o.stop(au.currentTime + d) }
     const sfx = k => ({ shot: () => tone(520, .05, 'sawtooth', .01), hit: () => tone(170, .05, 'square', .015), boom: () => { tone(100, .2, 'sawtooth', .04); tone(48, .25, 'triangle', .04) }, hurt: () => tone(90, .25, 'sawtooth', .05), lvl: () => { tone(523, .15); tone(784, .25, 'sine', .03) } })[k]?.();
-    function syncSound() { const sound = !(prefs().sound === false || muted), button = $('soundToggle'); button.innerHTML = sound ? '◖)) <span>SONIDO</span>' : '◖)) <span>MUDO</span>'; button.setAttribute('aria-pressed', String(!sound)) }
-    $('soundToggle').onclick = () => { if (window.NeonHangar?.setSetting) window.NeonHangar.setSetting('sound', prefs().sound === false); else muted = !muted; syncSound() };
-    window.addEventListener('neon:settings', () => { syncSound(); resize() }); syncSound();
+    window.addEventListener('neon:settings', resize);
     const bn = t => { const e = $('levelBanner'); e.textContent = t; e.classList.add('show'); clearTimeout(bn.t); bn.t = setTimeout(() => e.classList.remove('show'), 2000) };
-    const ED = { drone: { r: 12, hp: 3, sp: 72, c: '#ff667d', xp: 1, d: 8, pt: 100 }, runner: { r: 9, hp: 2, sp: 130, c: '#ff4d9d', xp: 1, d: 7, pt: 140 }, tank: { r: 19, hp: 16, sp: 44, c: '#9d6aff', xp: 4, d: 16, pt: 300 }, shooter: { r: 13, hp: 6, sp: 58, c: '#ffb84d', xp: 2, d: 6, pt: 220 }, splitter: { r: 15, hp: 8, sp: 64, c: '#7dff6a', xp: 3, d: 9, pt: 240 } };
-    function spawn(t) { if (riftMode) return; const list = active(), p = list.length ? list[(R() * list.length) | 0] : P, a = R() * TAU, d = cl(Math.max(vw, vh) * .59 + 55, 570, 900), s = ED[t], m = (1 + Math.min(wave - 1, 70) * .24) * (players.length > 1 ? 1.12 : 1); const u = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, r: s.r }; Art.resolve(u, seed); E.push({ x: u.x, y: u.y, t, r: s.r, hp: s.hp * m, max: s.hp * m, sp: s.sp * (1 + Math.min(wave, 24) * .04), c: s.c, xp: s.xp, d: s.d * (1 + Math.min(wave, 40) * .08), pt: s.pt, hit: 0, cd: 0, atk: 1 + R() * 1.5, ph: R() * 6 }) }
+    function spawn(t, around) {
+        if (riftMode || !Foes.catalog[t]) return;
+        const list = active(), p = around || (list.length ? list[(R() * list.length) | 0] : P), angle = R() * TAU;
+        const d = around ? 170 + R() * 110 : cl(Math.max(vw, vh) * .59 + 55, 570, 900);
+        const { unlock, weight, ...s } = Foes.stats(t, wave, mainTime, players.length);
+        const u = { x: p.x + Math.cos(angle) * d, y: p.y + Math.sin(angle) * d, r: s.r }; World.resolve(u, seed);
+        E.push({ ...s, x: u.x, y: u.y, t, hit: 0, cd: 0, atk: 1 + R() * 1.5, ph: R() * 6 });
+    }
     const UPS = [{ n: 'CAÑÓN PESADO', d: '+30% daño', f: () => P.dmg *= 1.3 }, { n: 'GATILLO NEURAL', d: '+20% cadencia', f: () => P.rate *= .82 }, { n: 'DISPARO MÚLTIPLE', d: '+1 proyectil', f: () => P.multi++ }, { n: 'BALAS PERFORANTES', d: '+1 perforación', f: () => P.pierce++ }, { n: 'PROPULSORES', d: '+12% velocidad', f: () => P.speed *= 1.12 }, { n: 'CASCO REFORZADO', d: '+25 vida máx. y cura', f: () => { P.max += 25; P.hp = Math.min(P.max, P.hp + 40) } }, { n: 'IMÁN DE DATOS', d: '+60% alcance de imán', f: () => P.mag *= 1.6 }, { n: 'NANO-REGEN', d: '+1 HP/s', f: () => P.regen++ }, { n: 'ORBES CUCHILLA', d: '+1 orbe orbitando', f: () => P.orbs++ }, { n: 'PULSO ELÉCTRICO', d: 'onda de choque periódica', f: () => P.pulse++ }, { n: 'MISILES BUSCADORES', d: '+1 misil teledirigido', f: () => P.miss++ }];
     const RIFT_UPS = [
         { n: 'COLMILLO ORBITAL', d: '+2 orbes anclados al traje', f: () => P.orbs = Math.min(12, P.orbs + 2) },
         { n: 'FUSIÓN: ORBE NOVA', d: 'Fusiona órbita y pulso: los orbes lanzan ondas al golpear', f: () => { P.orbs = Math.max(1, P.orbs); P.fusion = true } },
         { n: 'NÚCLEO DEL VACÍO', d: '+35% daño, +20 vida máxima y regeneración', f: () => { P.dmg *= 1.35; P.max += 20; P.hp = Math.min(P.max, P.hp + 20); P.regen += .75 } }
     ];
-    const rewards = [...UPS, ...RIFT_UPS];
+    const equipRewards = Skills.alternatives.flatMap((ids, index) => ids.map(id => ({
+        n: Skills.catalog[id].name.toUpperCase(), d: 'Ranura ' + (index + 1) + ' · ' + Skills.catalog[id].desc,
+        allowed: p => p.slots[index]?.ids.length === 1 && p.slots[index].ids[0] !== id,
+        f: () => Skills.equip(P.slots, index, id)
+    })));
+    const fuseRewards = [];
+    for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) fuseRewards.push({
+        n: 'FUSIÓN ' + (a + 1) + ' + ' + (b + 1),
+        describe: p => Skills.label(p.slots[a]) + ' + ' + Skills.label(p.slots[b]) + ' · irreversible; ocupa la ranura ' + (a + 1),
+        allowed: p => Skills.canFuse(p.slots, a, b), f: () => Skills.fuse(P.slots, a, b)
+    });
+    const rewards = [...UPS, ...RIFT_UPS, ...equipRewards, ...fuseRewards];
+    const rewardOptions = list => list.map(o => ({ ...o, i: rewards.indexOf(o) }));
     function refreshLayers() { ['lvlMenu', 'pauseMenu', 'bossBar'].forEach(i => $(i).classList.add('hidden')); $('levelBanner').classList.remove('show') }
     function start(next = 'solo', worldSeed = (R() * 0x7fffffff) | 0, coopLoadout = {}) {
         run++; mode = next; seed = worldSeed; sector = ''; remoteBrief = null; remoteKeys = {}; replicateAt = 0; netWasActive = false;
         au = au || (window.AudioContext ? new AudioContext() : null); au?.resume().catch(() => { });
-        show('game'); resize(); st = 'playing'; paused = false; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = []; keys = {}; T = 0; wave = 1; waveT = 0; kills = 0; score = 0; boss = null; spawnT = .65; shake = 0; hurtF = 0; opts = []; portal = null; arena = null; riftMode = false; riftWins = 0; mainTime = 0; nextPortalAt = RIFT_EVERY; nextPortalLevel = 4; rewarding = false; pickSerial = 0; arenaLeft = 0; syncPortalHint();
+        show('game'); resize(); st = 'playing'; paused = false; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = []; keys = {}; T = 0; wave = 1; waveT = 0; kills = 0; score = 0; boss = null; spawnT = .65; shake = 0; hurtF = 0; opts = []; portal = null; arena = null; riftMode = false; riftWins = 0; mainTime = 0; nextPortalAt = RIFT_EVERY; nextPortalLevel = 7; portalGateAt = RIFT_MIN_GAP; riftPhase = ''; world = World.createRun?.(); finalStarted = false; rewarding = false; pickSerial = 0; arenaLeft = 0; syncPortalHint();
         try { void Promise.resolve(window.NeonCloud?.beginRun?.()).catch(console.error) } catch (e) { console.error(e) }
         players = Array.from({ length: mode === 'solo' ? 1 : 2 }, (_, i) => makePlayer(i, i ? (mode === 'host' ? coopLoadout : {}) : upgrades())); P = players[0];
-        setModeUI(); refreshLayers(); centerCam(true); bn(mode === 'solo' ? 'OLEADA 1' : 'OPERACIÓN COOPERATIVA'); last = performance.now();
+        setModeUI(); refreshLayers(); ensureHud(); centerCam(true); bn(mode === 'solo' ? 'OLEADA 1' : 'OPERACIÓN COOPERATIVA'); last = performance.now();
         const id = run; if (hosting()) startHostClock(id); requestAnimationFrame(now => loop(now, id));
     }
-    function backToMenu() { stopHostClock(); if (net) net.close(); net = null; run++; st = 'menu'; paused = false; keys = {}; $('menuBest').textContent = String(best).padStart(6, '0'); show('menu') }
+    function backToMenu() { stopHostClock(); if (net) net.close(); net = null; run++; st = 'menu'; paused = false; keys = {}; show('menu') }
     $('startBtn').onclick = () => start(); $('localBtn').onclick = () => start('local');
     $('retryBtn').onclick = () => mode === 'host' || mode === 'guest' ? openLobby() : start(mode);
     $('menuBtn').onclick = backToMenu; $('leaveNet').onclick = backToMenu;
@@ -72,13 +87,18 @@
     function setPause(v) { if (st !== 'playing' || guests()) return; paused = v; $('pauseMenu').classList.toggle('hidden', !v); last = performance.now() }
     function nearest(x, y, max) { let b = null, bd = max; for (const e of E) { const d = hyp(e.x - x, e.y - y) - e.r; if (d < bd) { bd = d; b = e } } if (boss && hyp(boss.x - x, boss.y - y) - boss.r < bd) b = boss; return b }
     function fx(x, y, c, n, p) { for (let i = 0; i < n && FX.length < 450; i++) { const a = R() * TAU, v = R() * p, l = .25 + R() * .5; FX.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l, m: l, s: 1 + R() * 2.5, c }) } }
-    function dmg(t, d) { t.hp -= d; if (t === boss) t.flash = .08; else t.hit = .1 }
-    function hurt(p, d) { if (p.inv > 0 || p.hp <= 0) return; p.hp = Math.max(0, p.hp - d); p.inv = .6; shake = 9; hurtF = p === actor() ? 1 : hurtF; fx(p.x, p.y, '#ff4d9d', 20, 170); sfx('hurt'); if (!p.hp) { p.revive = 0; if (!active().length) { if (arena) arena.failed = true; else finish(false) } else bn('P' + (p.id + 1) + ' CAÍDO · ACÉRCATE PARA REANIMAR') } }
+    function dmg(t, d) { t.hp = t.final && mainTime < Foes.finalUnlock ? Math.max(t.max * .22, t.hp - d) : t.hp - d; if (t === boss) t.flash = .08; else t.hit = .1 }
+    function hurt(p, d) { if (p.inv > 0 || p.hp <= 0) return; d *= 1 - p.armor; if (p.shieldTime > 0) { const absorbed = Math.min(d, p.shield); p.shield -= absorbed; d -= absorbed } if (d <= 0) { p.inv = .23; return } p.hp = Math.max(0, p.hp - d); p.inv = .6; shake = 9; hurtF = p === actor() ? 1 : hurtF; fx(p.x, p.y, '#ff4d9d', 20, 170); sfx('hurt'); if (!p.hp) { p.revive = 0; if (!active().length) { if (arena) arena.failed = true; else finish(false) } else bn('P' + (p.id + 1) + ' CAÍDO · ACÉRCATE PARA REANIMAR') } }
     function segHit(x1, y1, x2, y2, cx_, cy, r) { const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy, t = l ? cl(((cx_ - x1) * dx + (cy - y1) * dy) / l, 0, 1) : 0; return (cx_ - x1 - t * dx) ** 2 + (cy - y1 - t * dy) ** 2 <= r * r }
     function killE(i) { const e = E.splice(i, 1)[0]; kills++; score += e.pt; G.push({ x: e.x, y: e.y, v: e.xp }); if (R() < .025) PK.push({ x: e.x, y: e.y }); FT.push({ x: e.x, y: e.y - 8, t: '+' + e.pt, l: .8, c: e.c }); fx(e.x, e.y, e.c, 12, 150); sfx('hit'); if (e.t === 'splitter') for (let k = 0; k < 2; k++)E.push({ x: e.x + (k ? 12 : -12), y: e.y, t: 'runner', r: 8, hp: 2, max: 2, sp: 135, c: '#7dff6a', xp: 1, d: 6, pt: 50, hit: 0, cd: 0, atk: 9, ph: 0 }) }
     function killB() {
         const b = boss; boss = null; $('bossBar').classList.add('hidden');
-        if (arena) { returnFromRift(true); return }
+        if (arena) {
+            riftPhase = 'loot'; EB.length = 0; B.length = 0; shake = 18; sfx('boom'); fx(b.x, b.y, '#e193ff', 90, 260);
+            G.length = 0; G.push({ x: b.x, y: b.y, v: Math.max(12, P.next - P.xp + 6 + wave * 2), core: true });
+            bn('JEFE DERROTADO · RECOGE EL NÚCLEO'); return;
+        }
+        if (b.final) { score += 65000; kills++; finish(true); return }
         score += b.k ? 10000 : 5000; shake = 28; sfx('boom'); fx(b.x, b.y, '#ffcf6a', 90, 260); fx(b.x, b.y, '#ff4d9d', 50, 200);
     }
     function spawnBoss(k) {
@@ -91,32 +111,35 @@
         const from = R() * TAU;
         for (let i = 0; i < 24; i++) {
             const angle = from + i * TAU / 24, d = 365 + i % 4 * 32, x = a.x + Math.cos(angle) * d, y = a.y + Math.sin(angle) * d;
-            if (Art.solid(x, y, 48, seed)) continue;
-            portal = { x, y, at: mainTime + 42 }; nextPortalAt = mainTime + RIFT_EVERY; nextPortalLevel = P.lvl + 3;
+            if (World.solid(x, y, 48, seed) || World.isHazard?.(x, y, 35, seed)) continue;
+            portal = { x, y, at: mainTime + 62 }; nextPortalAt = mainTime + RIFT_EVERY; portalGateAt = mainTime + RIFT_MIN_GAP; nextPortalLevel = P.lvl + 5;
             bn('AGUJERO NEGRO DETECTADO · SIGUE LA FLECHA'); sfx('lvl'); return;
         }
-        nextPortalAt = mainTime + 5; nextPortalLevel = P.lvl + 1;
+        nextPortalAt = mainTime + 5; portalGateAt = nextPortalAt; nextPortalLevel = P.lvl + 1;
     }
     function enterRift() {
-        arena = { players: players.map(p => ({ ...p })), E, B, EB, G, PK, FX, FT, RG, boss, at: T, failed: false };
-        riftMode = true; portal = null; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = [];
-        players = players.map((p, i) => ({ ...p, x: i ? 42 : -42, y: 140, hp: p.hp > 0 ? Math.max(p.hp, p.max * .65) : p.max * .3, inv: 1.25, revive: 0, dash: 0, dashCd: 0, xCd: 0, shoot: 0 }));
+        arena = { players: players.map(p => ({ ...p, slots: Skills.clone(p.slots) })), E, B, EB, G, PK, FX, FT, RG, boss, at: T, failed: false };
+        riftMode = true; riftPhase = 'fight'; portal = null; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = [];
+        players = players.map((p, i) => ({ ...p, slots: Skills.clone(p.slots), x: i ? 42 : -42, y: 140, hp: p.hp > 0 ? Math.max(p.hp, p.max * .65) : p.max * .3, inv: 1.25, revive: 0, dash: 0, shoot: 0 }));
         P = players[0]; spawnBoss(riftWins % 2); centerCam(true); syncPortalHint();
     }
     function returnFromRift(won) {
         if (!arena) return;
-        const saved = arena; arena = null; riftMode = false; portal = null; players = saved.players; P = players[0];
-        ({ E, B, EB, G, PK, FX, FT, RG, boss } = saved); $('bossBar').classList.add('hidden');
+        const saved = arena, upgraded = players; arena = null; riftMode = false; riftPhase = ''; rewarding = false; portal = null; st = 'playing';
+        players = won ? upgraded.map((p, i) => ({ ...p, x: saved.players[i].x, y: saved.players[i].y, dash: 0, inv: 1.35 })) : saved.players;
+        P = players[0]; ({ E, B, EB, G, PK, FX, FT, RG, boss } = saved);
+        if (boss) { $('bossName').textContent = boss.nm; $('bossBar').classList.remove('hidden') } else $('bossBar').classList.add('hidden');
         for (const p of active()) { p.inv = Math.max(p.inv, 1.35); p.dash = 0 }
-        centerCam(true); syncPortalHint();
-        if (won) { riftWins++; score += 1500 + 500 * wave; shake = 18; sfx('boom'); openLvl(true) }
+        if (won) { riftWins++; score += 1500 + 500 * wave; bn('RUPTURA SUPERADA · VUELTA A LA RUN') }
         else bn('VUELTA A LA RUN · SIN RECOMPENSA');
+        centerCam(true); syncPortalHint();
     }
     function boundArena(p) { const d = hyp(p.x, p.y), r = RIFT_RADIUS - p.r; if (d > r) { p.x *= r / d; p.y *= r / d } }
     function orbits(p, visitor) { const n = Math.min(12, p.orbs); for (let i = 0; i < n; i++) { const a = p.orbA + i * TAU / n; visitor(p.x + Math.cos(a) * 62, p.y + Math.sin(a) * 62) } }
     function syncPortalHint() {
         const label = $('portalHint'); if (!label) return; const p = actor() || P;
         if (riftMode) {
+            if (riftPhase !== 'fight') { label.textContent = riftPhase === 'loot' ? 'RECOGE EL NÚCLEO DEL JEFE' : 'ELIGE LAS MEJORAS DEL BOTÍN'; label.classList.remove('hidden'); return }
             const y = arena ? Math.max(0, Math.ceil(RIFT_TIME - (T - arena.at))) : arenaLeft, t = y === null ? 'RUPTURA · DERROTA AL JEFE' : 'RUPTURA · ' + y + ' s · DERROTA AL JEFE';
             label.textContent = t; label.classList.remove('hidden'); return
         }
@@ -125,7 +148,7 @@
         label.textContent = dir + ' AGUJERO NEGRO · ' + Math.round(hyp(portal.x - p.x, portal.y - p.y)) + ' u · ' + Math.max(0, Math.ceil(portal.at - mainTime)) + ' s'; label.classList.remove('hidden');
     }
     function bossAI(dt) {
-        const b = boss; b.t += dt; b.shot -= dt; b.tel = Math.max(0, b.tel - dt); b.flash = Math.max(0, b.flash - dt); b.oh -= dt; const ph = b.hp < b.max * .3 ? 2 : b.hp < b.max * .65 ? 1 : 0; if (ph !== b.lp) { if (b.lp !== undefined) { bn('FASE ' + (ph + 1) + ' · SOBRECARGA'); shake = 14; sfx('boom'); if (!riftMode) for (let i = 0; i < 4; i++)spawn('drone') } b.lp = ph } b.ph = ph;
+        const b = boss; if (b.final) { finalAI(b, dt); return } b.t += dt; b.shot -= dt; b.tel = Math.max(0, b.tel - dt); b.flash = Math.max(0, b.flash - dt); b.oh -= dt; const ph = b.hp < b.max * .3 ? 2 : b.hp < b.max * .65 ? 1 : 0; if (ph !== b.lp) { if (b.lp !== undefined) { bn('FASE ' + (ph + 1) + ' · SOBRECARGA'); shake = 14; sfx('boom'); if (!riftMode) for (let i = 0; i < 4; i++)spawn('drone') } b.lp = ph } b.ph = ph;
         const p = closestPlayer(b.x, b.y) || P, a = Math.atan2(p.y - b.y, p.x - b.x), sh = (q, v, r = 5) => EB.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, r, life: 4 });
         if (b.shot <= 0) {
             b.tel = .35; b.n++; if (!b.k) { b.shot = [1.2, .9, .65][ph]; if (ph === 0) for (let i = -1; i <= 1; i++)sh(a + i * .22, 210); else if (ph === 1) for (let i = 0; i < 12; i++)sh(b.t + i * TAU / 12, 170); else for (let i = -2; i <= 2; i++)sh(a + i * .16, 270, 6); if (ph && b.n % 4 === 0 && !b.dash) b.dash = { a, w: .65, g: 0 } }
@@ -137,25 +160,77 @@
         if (riftMode) boundArena(b);
         for (const t of active()) if (hyp(t.x - b.x, t.y - b.y) < b.r + t.r) hurt(t, b.dash && b.dash.w <= 0 ? 22 : 12)
     }
+    function startFinal() {
+        const a = active()[0]; if (!a) return;
+        finalStarted = true; portal = null; syncPortalHint();
+        const hp = (1350 + Math.min(P.lvl, 45) * 55) * (players.length > 1 ? 1.65 : 1);
+        boss = { x: a.x + 450, y: a.y - 180, r: 58, hp, max: hp, final: true, nm: 'LA ETERNIDAD', k: 2, ph: 0, t: 0, flash: 0, oh: 0, shot: 2.2, summon: 5, serial: 0, tel: 0, n: 0 };
+        World.resolve(boss, seed); $('bossName').textContent = boss.nm + ' · RESISTE HASTA 45:00'; $('bossBar').classList.remove('hidden');
+        bn('LA ETERNIDAD HA DESPERTADO'); sfx('boom');
+    }
+    function finalAI(b, dt) {
+        b.t += dt; b.shot -= dt; b.summon -= dt; b.flash = Math.max(0, b.flash - dt); b.oh -= dt;
+        const phase = Foes.finalPhase(mainTime), i = phase.index;
+        if (b.ph !== i) {
+            b.ph = i;
+            $('bossName').textContent = b.nm + (mainTime < Foes.finalUnlock ? ' · RESISTE HASTA 45:00' : ' · NÚCLEO EXPUESTO');
+            bn(mainTime < Foes.finalUnlock ? phase.name : 'LA ETERNIDAD ES VULNERABLE');
+        }
+        const p = closestPlayer(b.x, b.y); if (!p) return;
+        const a = Math.atan2(p.y - b.y, p.x - b.x), d = hyp(p.x - b.x, p.y - b.y), step = (42 + i * 12) * dt;
+        if (d > 180) { b.x += Math.cos(a) * step; b.y += Math.sin(a) * step; World.resolve(b, seed) }
+        if (b.shot <= 0) {
+            b.shot = phase.shotInterval; b.n++;
+            const shot = (q, v) => { if (EB.length < 230) EB.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, r: 5 + (i > 1 ? 1 : 0), life: 4.5, damage: 15 + i * 4, color: '#ff71d0' }) };
+            if (b.n % 2 === 0) for (let k = -2 - i; k <= 2 + i; k++) shot(a + k * .16, phase.projectileSpeed + 30);
+            else for (let k = 0, n = 12 + i * 4; k < n; k++) shot(a + .28 + k * (TAU - .56) / n, phase.projectileSpeed);
+        }
+        if (b.summon <= 0) {
+            b.summon = phase.summonInterval;
+            if (E.filter(e => (Foes.catalog[e.t]?.weight === 0)).length < 5) for (const t of Foes.summonTypes(i, b.serial++)) spawn(t, b);
+        }
+        for (const p of active()) if (hyp(p.x - b.x, p.y - b.y) < b.r + p.r) hurt(p, 22 + i * 5);
+    }
     function nextWave() { wave++; waveT = 0; bn('OLEADA ' + wave) }
+    function showUpgrade(options, isRift, pick) {
+        const m = $('lvlMenu'), title = isRift ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + P.lvl + '!';
+        m.innerHTML = '<h3>' + title + '</h3><div>' + options.map((o, i) =>
+            '<button type="button" data-i="' + i + '"><kbd>' + (i + 1) + '</kbd><b>' + o.n + '</b><small>' + (o.describe ? o.describe(P) : o.d) + '</small></button>').join('') + '</div>';
+        m.classList.remove('hidden');
+        m.onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.i) };
+    }
     function openLvl(fromRift = false) {
         st = 'levelup'; rewarding = fromRift; pickSerial++; sfx('lvl');
-        if (fromRift) opts = RIFT_UPS.map((o, i) => ({ ...o, i: UPS.length + i }));
-        else { opts = UPS.map((o, i) => ({ ...o, i })); for (let i = opts.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0;[opts[i], opts[j]] = [opts[j], opts[i]] } opts = opts.slice(0, 3) }
-        const m = $('lvlMenu'); m.innerHTML = '<h3>' + (fromRift ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + P.lvl + '!') + '</h3><div>' + opts.map((o, i) => '<button data-i="' + i + '"><kbd>' + (i + 1) + '</kbd><b>' + o.n + '</b><small>' + o.d + '</small></button>').join('') + '</div>';
-        m.classList.remove('hidden'); m.onclick = e => { const b = e.target.closest('button'); if (b) pickLv(+b.dataset.i) };
+        if (fromRift) {
+            const fusions = fuseRewards.filter(o => o.allowed(P));
+            const offset = (riftWins * 2) % Math.max(1, fusions.length);
+            const rotated = [...fusions.slice(offset), ...fusions.slice(0, offset)];
+            opts = rewardOptions([...rotated.slice(0, 2), ...RIFT_UPS].slice(0, 3));
+        } else {
+            const pool = rewardOptions(UPS);
+            for (let i = pool.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]] }
+            const eligible = equipRewards.filter(o => o.allowed(P));
+            opts = pool.slice(0, eligible.length ? 2 : 3);
+            if (eligible.length) opts.push(...rewardOptions([eligible[(R() * eligible.length) | 0]]));
+        }
+        showUpgrade(opts, fromRift, pickLv);
     }
     function pickLv(i) {
         if (st !== 'levelup' || !Number.isInteger(i) || i < 0 || i > 2 || !opts[i]) return;
-        const primary = P; for (const p of players) { P = p; const down = P.hp <= 0; opts[i].f(); if (down) P.hp = 0; else if (!rewarding) P.hp = Math.min(P.max, P.hp + 10) }
-        P = primary; $('lvlMenu').classList.add('hidden'); st = 'playing'; rewarding = false; last = performance.now(); if (P.xp >= P.next) lvUp()
+        const wasReward = rewarding, primary = P;
+        for (const p of players) { P = p; const down = P.hp <= 0; opts[i].f(); if (down) P.hp = 0; else if (!wasReward) P.hp = Math.min(P.max, P.hp + 10) }
+        P = primary; $('lvlMenu').classList.add('hidden'); st = 'playing'; rewarding = false; last = performance.now();
+        if (wasReward) { returnFromRift(true); return }
+        if (P.xp >= P.next) lvUp();
+        else if (riftPhase === 'upgrades') openLvl(true);
     }
     function lvUp() { P.xp -= P.next; P.lvl++; P.next = Math.round(P.next * 1.21 + 3); openLvl() }
     function movePlayer(dt, p, k, list) {
-        P = p; P.inv -= dt; P.dash -= dt; P.dashCd -= dt; P.xCd -= dt; P.shoot -= dt; P.orbA += dt * 2.6; P.hp = Math.min(P.max, P.hp + P.regen * dt);
+        P = p; P.inv -= dt; P.dash -= dt; Skills.tick(P.slots, dt); P.shieldTime = Math.max(0, P.shieldTime - dt);
+        if (P.phaseTime > 0) { P.phaseTime -= dt; if (P.phaseTime <= 0 && P.phaseBurst) { P.phaseBurst = false; blast(P, 195, 13, '#8bb7ff'); } } P.shoot -= dt; P.orbA += dt * 2.6; P.hp = Math.min(P.max, P.hp + P.regen * dt);
         const ax = (k[list[0]] || k[list[1]] ? 1 : 0) - (k[list[2]] || k[list[3]] ? 1 : 0), ay = (k[list[4]] || k[list[5]] ? 1 : 0) - (k[list[6]] || k[list[7]] ? 1 : 0), m = hyp(ax, ay) || 1, sp = P.speed * (P.dash > 0 ? 3 : 1);
         P.moving = !!(ax || ay); if (ax || ay) { P.dirX = ax / m; P.dirY = ay / m }
-        P.x += (P.dash > 0 ? P.dirX : ax / m) * sp * dt; P.y += (P.dash > 0 ? P.dirY : ay / m) * sp * dt; if (riftMode) boundArena(P); else Art.resolve(P, seed);
+        P.x += (P.dash > 0 ? P.dirX : ax / m) * sp * dt; P.y += (P.dash > 0 ? P.dirY : ay / m) * sp * dt; if (riftMode) boundArena(P); else World.resolve(P, seed);
         if ((P.moving || P.dash > 0) && R() < .58) fx(P.x - P.dirX * 10, P.y - P.dirY * 10, P.id ? '#ff8ab7' : '#5af4f5', 1, P.dash > 0 ? 70 : 25);
     }
     function attackPlayer(dt, p) {
@@ -179,11 +254,19 @@
         const primary = players[0], lim = mode === 'local' && players[1] && primary.hp > 0 && players[1].hp > 0;
         for (const p of players) if (p.hp > 0) movePlayer(dt, p, p.id ? (mode === 'local' ? keys : remoteKeys) : keys, mode === 'local' ? (p.id ? moves.p2 : moves.p1) : mapControls(!!p.id));
         P = primary;
-        if (lim) { const p = players[1]; const mx = (p.x + P.x) / 2, my = (p.y + P.y) / 2; const ox = cl((p.x - P.x) / 2, -vw * .39, vw * .39), oy = cl((p.y - P.y) / 2, -vh * .36, vh * .36); p.x = mx + ox; P.x = mx - ox; p.y = my + oy; P.y = my - oy; if (riftMode) { boundArena(p); boundArena(P) } else { Art.resolve(p, seed); Art.resolve(P, seed) } }
+        if (lim) { const p = players[1]; const mx = (p.x + P.x) / 2, my = (p.y + P.y) / 2; const ox = cl((p.x - P.x) / 2, -vw * .39, vw * .39), oy = cl((p.y - P.y) / 2, -vh * .36, vh * .36); p.x = mx + ox; P.x = mx - ox; p.y = my + oy; P.y = my - oy; if (riftMode) { boundArena(p); boundArena(P) } else { World.resolve(p, seed); World.resolve(P, seed) } }
+        if (!riftMode) world?.tick(dt, seed, players, { claim: (p, o) => {
+            const old = p.hp; p.hp = Math.min(p.max, p.hp + o.heal); primary.xp += o.xp; score += 60;
+            FT.push({ x: o.x, y: o.y - 22, t: '+' + o.xp + ' XP / +' + Math.round(p.hp - old) + ' HP', l: 1.3, c: '#a4ffcf' });
+            fx(o.x, o.y, '#a4ffcf', 22, 120); sfx('lvl');
+        }, hurt });
+        if (st === 'ended') return;
+        if (!riftMode && !finalStarted && mainTime >= Foes.finalStart) startFinal();
+        if (P.xp >= P.next && st === 'playing') { lvUp(); return }
         for (const p of active()) attackPlayer(dt, p); P = primary;
-        if (!arena) {
+        if (!arena && !finalStarted) {
             if (portal && mainTime > portal.at) portal = null;
-            if (!portal && (mainTime >= nextPortalAt || P.lvl >= nextPortalLevel)) openPortal();
+            if (!portal && (mainTime >= nextPortalAt || mainTime >= portalGateAt && P.lvl >= nextPortalLevel)) openPortal();
             if (portal && active().some(p => hyp(p.x - portal.x, p.y - portal.y) < 34)) { enterRift(); return }
         }
         if (!arena) for (const dead of players) if (dead.hp <= 0) {
@@ -195,31 +278,32 @@
             spawnT -= dt;
             if (spawnT <= 0 && E.length < Math.min(115, 43 + wave * 7 + (players.length - 1) * 12)) {
                 spawnT = Math.max(.16, .88 - wave * .075 - waveT * .003);
-                for (let n = wave > 2 && R() < .35 ? 2 : 1; n--;) { const r = R(); spawn(wave > 1 && r > .86 ? 'tank' : wave > 1 && r > .72 ? 'runner' : wave > 2 && r > .6 ? 'shooter' : wave > 3 && r > .5 ? 'splitter' : 'drone') }
+                for (let n = wave > 2 && R() < .35 ? 2 : 1; n--;) spawn(Foes.choose(mainTime, wave, R));
             }
             if (waveT >= 33) nextWave();
         }
         if (boss) bossAI(dt);
-        if (arena?.failed || arena && T - arena.at >= RIFT_TIME) { returnFromRift(false); return }
+        if (arena?.failed || riftPhase === 'fight' && arena && T - arena.at >= RIFT_TIME) { returnFromRift(false); return }
         if (st === 'ended') return;
         for (let i = 0; i < E.length; i++) {
-            const e = E[i]; e.hit = Math.max(0, e.hit - dt); e.cd -= dt; e.oh = (e.oh || 0) - dt; e.ph += dt; const p = closestPlayer(e.x, e.y); if (!p) break; const dx = p.x - e.x, dy = p.y - e.y, d = hyp(dx, dy) || 1; if (d > Math.max(1600, Math.max(vw, vh) * 1.6)) { E.splice(i--, 1); continue } let ux = dx / d, uy = dy / d; if (e.t === 'shooter') { const k = d < 230 ? -1 : d > 320 ? 1 : 0, s = Math.sin(e.ph * .5) > 0 ? 1 : -1, nx = ux * k - uy * .45 * s; uy = uy * k + ux * .45 * s; ux = nx; e.atk -= dt; if (e.atk <= 0 && d < 540) { const a = Math.atan2(dy, dx); EB.push({ x: e.x, y: e.y, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, r: 4, life: 3 }); e.atk = 1.8 } }
-            const step = e.sp * dt; if (Art.solid(e.x + ux * (e.r + 7), e.y + uy * (e.r + 7), e.r, seed)) { const side = e.way || (e.way = Math.sin(e.ph) > 0 ? 1 : -1); e.x += (ux * .28 - uy * side) * step; e.y += (uy * .28 + ux * side) * step } else { e.way = 0; e.x += ux * step; e.y += uy * step } Art.resolve(e, seed); for (let j = i + 1; j < E.length; j++) { const f = E[j], q = e.r + f.r - hyp(e.x - f.x, e.y - f.y); if (q > 0) { const a = Math.atan2(e.y - f.y, e.x - f.x); e.x += Math.cos(a) * q * .5; e.y += Math.sin(a) * q * .5; f.x -= Math.cos(a) * q * .5; f.y -= Math.sin(a) * q * .5 } }
-            if (d < e.r + p.r && e.cd <= 0 && e.t !== 'shooter') { hurt(p, e.d); e.cd = .8 }
+            const e = E[i]; e.hit = Math.max(0, e.hit - dt); e.cd -= dt; e.oh = (e.oh || 0) - dt; e.ph += dt; const p = closestPlayer(e.x, e.y); if (!p) break; const dx = p.x - e.x, dy = p.y - e.y, d = hyp(dx, dy) || 1; if (d > Math.max(1600, Math.max(vw, vh) * 1.6)) { E.splice(i--, 1); continue } const { ux, uy, pace, contact } = Foes.steer(e, { dx, dy, d, dt }, b => { if (EB.length < 230) EB.push(b) });
+            e.slow = Math.max(0, (e.slow || 0) - dt);
+            const step = e.sp * pace * dt * (e.slow ? .48 : 1); if (World.solid(e.x + ux * (e.r + 7), e.y + uy * (e.r + 7), e.r, seed)) { const side = e.way || (e.way = Math.sin(e.ph) > 0 ? 1 : -1); e.x += (ux * .28 - uy * side) * step; e.y += (uy * .28 + ux * side) * step } else { e.way = 0; e.x += ux * step; e.y += uy * step } World.resolve(e, seed); for (let j = i + 1; j < E.length; j++) { const f = E[j], q = e.r + f.r - hyp(e.x - f.x, e.y - f.y); if (q > 0) { const a = Math.atan2(e.y - f.y, e.x - f.x); e.x += Math.cos(a) * q * .5; e.y += Math.sin(a) * q * .5; f.x -= Math.cos(a) * q * .5; f.y -= Math.sin(a) * q * .5 } }
+            if (hyp(p.x - e.x, p.y - e.y) < e.r + p.r && e.cd <= 0 && contact) { hurt(p, e.d); e.cd = .8 }
         }
         for (let i = B.length - 1; i >= 0; i--) {
             const b = B[i]; if (b.hm) { const t = nearest(b.x, b.y, 500); if (t) { const a = Math.atan2(t.y - b.y, t.x - b.x), c = Math.atan2(b.vy, b.vx), n = c + Math.atan2(Math.sin(a - c), Math.cos(a - c)) * Math.min(1, dt * 6); b.vx = Math.cos(n) * 340; b.vy = Math.sin(n) * 340 } }
-            b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; let gone = b.life <= 0 || !riftMode && Art.solid(b.x, b.y, b.r, seed); if (!gone) { for (const e of E) if (e !== b.ig && e.hp > 0 && hyp(e.x - b.x, e.y - b.y) < b.r + e.r) { dmg(e, b.d); fx(b.x, b.y, b.c, 3, 70); if (b.pi > 0) { b.pi--; b.ig = e } else { gone = true; break } } }
+            b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; let gone = b.life <= 0 || !riftMode && World.solid(b.x, b.y, b.r, seed); if (!gone) { for (const e of E) if (e !== b.ig && e.hp > 0 && hyp(e.x - b.x, e.y - b.y) < b.r + e.r) { dmg(e, b.d); fx(b.x, b.y, b.c, 3, 70); if (b.pi > 0) { b.pi--; b.ig = e } else { gone = true; break } } }
             if (!gone && boss && hyp(boss.x - b.x, boss.y - b.y) < b.r + boss.r) { dmg(boss, b.d); fx(b.x, b.y, '#ff4d9d', 4, 80); gone = true } if (gone) B.splice(i, 1)
         }
-        for (let i = EB.length - 1; i >= 0; i--) { const b = EB[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0 || !riftMode && Art.solid(b.x, b.y, b.r, seed)) { EB.splice(i, 1); continue } const p = closestPlayer(b.x, b.y); if (p && hyp(b.x - p.x, b.y - p.y) < b.r + p.r) { EB.splice(i, 1); hurt(p, 10) } }
+        for (let i = EB.length - 1; i >= 0; i--) { const b = EB[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0 || !riftMode && World.solid(b.x, b.y, b.r, seed)) { EB.splice(i, 1); continue } const p = closestPlayer(b.x, b.y); if (p && hyp(b.x - p.x, b.y - p.y) < b.r + p.r) { EB.splice(i, 1); hurt(p, b.damage ?? 10) } }
         if (arena?.failed) { returnFromRift(false); return }
         if (st === 'ended') return;
         for (let i = G.length - 1; i >= 0; i--) {
             const g = G[i], p = closestPlayer(g.x, g.y); if (!p) break; const d = hyp(p.x - g.x, p.y - g.y);
-            if (d < p.r + 6) { G.splice(i, 1); P.xp += g.v; score += 5; if (P.xp >= P.next && st === 'playing') lvUp(); continue }
-            if (d < p.mag || g.m) { g.m = 1; const a = Math.min(d, 420 * dt) / d; g.x += (p.x - g.x) * a; g.y += (p.y - g.y) * a }
-            if (d > Math.max(1800, Math.max(vw, vh) * 1.8)) G.splice(i, 1);
+            if (d < p.r + 6) { G.splice(i, 1); P.xp += g.v; score += 5; if (g.core) riftPhase = 'upgrades'; if (st === 'playing' && P.xp >= P.next) lvUp(); else if (g.core) openLvl(true); continue }
+            if (d < (g.core ? 140 : p.mag) || g.m) { g.m = 1; const a = Math.min(d, 420 * dt) / d; g.x += (p.x - g.x) * a; g.y += (p.y - g.y) * a }
+            if (!g.core && d > Math.max(1800, Math.max(vw, vh) * 1.8)) G.splice(i, 1);
         }
         for (let i = PK.length - 1; i >= 0; i--) {
             const k = PK[i], p = closestPlayer(k.x, k.y); if (!p) break; const d = hyp(k.x - p.x, k.y - p.y);
@@ -239,8 +323,8 @@
     function groundShadow(x, y, r) { block(x - r, y, r * 2, 4, '#080c18aa'); block(x - r + 4, y - 2, r * 2 - 8, 8, '#080c18aa') }
     function drawE(e) {
         if (!vis(e.x, e.y)) return;
-        const r = e.r, bob = (Math.sin(e.ph * 10) * 1.5) | 0, near = closestPlayer(e.x, e.y), scheme = ['#4a263d', e.c, '#ffe5ee'];
-        groundShadow(e.x, e.y + 8, r); Art.sprite(cx, e.t, e.x, e.y, e.t === 'tank' ? 3 : 2, scheme, { bob, flip: near && near.x < e.x, flash: e.hit > 0 });
+        const r = e.r, bob = (Math.sin(e.ph * 10) * 1.5) | 0, near = closestPlayer(e.x, e.y);
+        groundShadow(e.x, e.y + 8, r); Foes.draw(cx, e, T, { bob, flip: !!near && near.x < e.x, flash: e.hit > 0 });
         if (e.max > 4 && e.hp < e.max) { block(e.x - r, e.y - r - 9, r * 2, 4, '#090d19'); block(e.x - r, e.y - r - 9, r * 2 * Math.max(0, e.hp / e.max), 2, e.c) }
     }
     function drawP(p) {
@@ -261,7 +345,7 @@
         if (players.length > 1) { cx.font = 'bold 11px monospace'; cx.textAlign = 'center'; cx.fillStyle = c; cx.fillText(dead ? 'P' + (p.id + 1) + ' · CAÍDO' : 'P' + (p.id + 1), Math.round(x), Math.round(y + 27)) }
     }
     function drawB() {
-        const b = boss, c = b.k ? ['#5af4f5', '#fff', '#ff2e75'][b.ph] : ['#ff4d9d', '#bf62ff', '#ff853d'][b.ph]; cx.save(); if (b.dash && b.dash.w > 0) { cx.strokeStyle = '#ffb84d99'; cx.setLineDash([6, 6]); cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x + Math.cos(b.dash.a) * 320, b.y + Math.sin(b.dash.a) * 320); cx.stroke(); cx.setLineDash([]) }
+        const b = boss; if (b.final) { groundShadow(b.x, b.y + b.r * .6, b.r); Foes.draw(cx, { ...b, t: 'eternity' }, T, { flash: b.flash > 0, bob: Math.round(Math.sin(b.t * 4) * 4) }); return } const c = b.k ? ['#5af4f5', '#fff', '#ff2e75'][b.ph] : ['#ff4d9d', '#bf62ff', '#ff853d'][b.ph]; cx.save(); if (b.dash && b.dash.w > 0) { cx.strokeStyle = '#ffb84d99'; cx.setLineDash([6, 6]); cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x + Math.cos(b.dash.a) * 320, b.y + Math.sin(b.dash.a) * 320); cx.stroke(); cx.setLineDash([]) }
         if (b.la) { const L = b.la; cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x + Math.cos(L.a) * 1800, b.y + Math.sin(L.a) * 1800); if (L.w > 0) { cx.strokeStyle = '#ff4d9d88'; cx.setLineDash([8, 8]); cx.stroke() } else { cx.strokeStyle = '#fff'; cx.lineWidth = 10; cx.shadowBlur = 30; cx.shadowColor = '#ff4d9d'; cx.stroke(); cx.strokeStyle = '#ff4d9d'; cx.lineWidth = 4; cx.stroke() } } cx.restore();
         groundShadow(b.x, b.y + b.r * .55, b.r * .8);
         Art.sprite(cx, 'boss', b.x, b.y, b.k ? 5 : 4, [b.k ? '#294b63' : '#603653', c, b.k ? '#fff0c4' : '#ffc4e5'], { bob: Math.round(Math.sin(b.t * 4) * 4), flash: b.flash > 0 || b.tel > 0 && (b.t * 22 | 0) % 2 === 0 });
@@ -274,7 +358,7 @@
             block(x + dx, y + dy, 4 + (a % 3) * 2, 3, a % 3 === 0 ? '#e6a3ff' : a % 3 === 1 ? '#8a5dff' : '#5035a4');
         }
         cx.fillStyle = '#080916'; cx.beginPath(); cx.ellipse(x, y, 20, 15, 0, 0, TAU); cx.fill();
-        cx.fillStyle = '#e7b1ff'; cx.font = 'bold 11px monospace'; cx.textAlign = 'center'; cx.fillText('AGUJERO NEGRO', x, y - 45);
+
     }
     function drawRiftField() {
         cx.fillStyle = '#100b21'; cx.fillRect(0, 0, vw, vh);
@@ -286,13 +370,18 @@
         }
     }
     function draw() {
-        cx.save(); if (riftMode) drawRiftField(); else Art.drawWorld(cx, cam, vw, vh, seed);
+        cx.save(); if (riftMode) drawRiftField(); else World.drawWorld(cx, cam, vw, vh, seed);
         if (shake && prefs().shake !== false) cx.translate((R() - .5) * shake, (R() - .5) * shake);
-        cx.translate(-Math.round(cam.x), -Math.round(cam.y)); drawPortal();
-        for (const g of G) if (vis(g.x, g.y)) { block(g.x - 4, g.y - 2, 8, 4, '#29a5b0'); block(g.x - 2, g.y - 4, 4, 8, '#5af4f5'); block(g.x - 1, g.y - 1, 2, 2, '#d7ffff') }
+        cx.translate(-Math.round(cam.x), -Math.round(cam.y)); if (!riftMode) world?.draw(cx, cam, vw, vh, seed, T); drawPortal();
+        for (const g of G) if (vis(g.x, g.y)) { if (g.core) {
+            const p = 7 + (Math.sin(T * 6) * 3 | 0);
+            block(g.x - 12, g.y - 3, 24, 6, '#af6cfb'); block(g.x - 3, g.y - 12, 6, 24, '#af6cfb');
+            block(g.x - p, g.y - p, 2 * p, 2 * p, '#ead0ff'); block(g.x - 3, g.y - 3, 6, 6, '#fff');
+            continue;
+        } block(g.x - 4, g.y - 2, 8, 4, '#29a5b0'); block(g.x - 2, g.y - 4, 4, 8, '#5af4f5'); block(g.x - 1, g.y - 1, 2, 2, '#d7ffff') }
         for (const p of PK) if (vis(p.x, p.y)) { block(p.x - 8, p.y - 7, 16, 14, '#142d35'); block(p.x - 5, p.y - 2, 10, 4, '#8bffbd'); block(p.x - 2, p.y - 5, 4, 10, '#8bffbd') }
         for (const b of B) if (vis(b.x, b.y)) { const d = b.hm ? 8 : 4; block(b.x - b.vx * .012 - d / 2, b.y - b.vy * .012 - d / 2, d, d, b.c); block(b.x - d / 2, b.y - d / 2, d, d, '#e6ffff') }
-        for (const b of EB) if (vis(b.x, b.y)) { block(b.x - b.r, b.y - b.r, 2 * b.r, 2 * b.r, '#ff4d9d'); block(b.x - 2, b.y - 2, 4, 4, '#ffdae9') }
+        for (const b of EB) if (vis(b.x, b.y)) { block(b.x - b.r, b.y - b.r, 2 * b.r, 2 * b.r, b.color || '#ff4d9d'); block(b.x - 2, b.y - 2, 4, 4, '#ffdae9') }
         for (const e of E) drawE(e); if (boss) drawB(); for (const p of players) drawP(p);
         for (const g of RG) { cx.globalAlpha = g.l * 2; cx.strokeStyle = g.c; cx.lineWidth = 5; cx.beginPath(); cx.arc(g.x, g.y, g.r, 0, TAU); cx.stroke() }
         for (const p of (prefs().graphics === 'low' ? FX.slice(-110) : FX)) if (vis(p.x, p.y)) { cx.globalAlpha = Math.max(0, p.l / p.m); block(p.x, p.y, Math.ceil(p.s / 2) * 2, Math.ceil(p.s / 2) * 2, p.c) }
@@ -305,7 +394,10 @@
         mc.fillStyle = '#0a111e'; mc.fillRect(0, 0, size, size);
         for (let y = -4; y <= 4; y++)for (let x = -4; x <= 4; x++) {
             const px = (Math.floor(ox / 240) + x) * 240, py = (Math.floor(oy / 240) + y) * 240;
-            mc.fillStyle = riftMode ? '#392448' : Art.district(px, py, seed).edge; mc.fillRect(tx(px) + 2, ty(py) + 2, 240 * s - 4, 240 * s - 4)
+            mc.fillStyle = riftMode ? '#392448' : World.district(px, py, seed).edge; mc.fillRect(tx(px) + 2, ty(py) + 2, 240 * s - 4, 240 * s - 4)
+        }
+        if (!riftMode) for (const o of world?.points({ x: ox - 900, y: oy - 900 }, 1800, 1800, seed) || []) {
+            mc.fillStyle = o.type === 'sun' ? '#ff9257' : '#a4ffcf'; mc.fillRect(tx(o.x) - 2, ty(o.y) - 2, 4, 4);
         }
         mc.fillStyle = '#ff667d'; for (const e of E) mc.fillRect(tx(e.x) - 1, ty(e.y) - 1, 2, 2);
         if (portal) { mc.fillStyle = '#db9dff'; mc.fillRect(cl(tx(portal.x), 3, 194) - 3, cl(ty(portal.y), 3, 194) - 3, 6, 6) }
@@ -316,15 +408,18 @@
     }
     function hud() {
         if (fr++ % 5) return;
-        const p = actor() || P, ally = players.find(a => a !== p);
+        const p = actor() || P, ally = players.find(a => a !== p); paintSkillDeck(p);
         $('hpFill').style.width = p.hp / p.max * 100 + '%'; $('xpFill').style.width = cl(P.xp / P.next, 0, 1) * 100 + '%';
-        const secs = T | 0; const time = (secs / 60 | 0) + ':' + String(secs % 60).padStart(2, '0'); $('tTime').textContent = time; if ($('runClock')) $('runClock').textContent = time; syncPortalHint();
+        const secs = mainTime | 0; const time = (secs / 60 | 0) + ':' + String(secs % 60).padStart(2, '0'); $('tTime').textContent = time; if ($('runClock')) $('runClock').textContent = time; syncPortalHint();
         $('tWave').textContent = riftMode ? 'AGUJERO NEGRO · JEFE' : 'OLEADA ' + wave; $('tEn').textContent = 'Enemigos: ' + E.length;
         $('sHp').textContent = Math.ceil(p.hp) + '/' + p.max; $('sLvl').textContent = P.lvl; $('sScore').textContent = score;
-        $('aDash').textContent = p.dashCd > 0 ? p.dashCd.toFixed(1) + 's' : 'LISTO'; $('aX').textContent = p.xCd > 0 ? p.xCd.toFixed(1) + 's' : 'LISTO';
-        if (ally) { $('allyState').textContent = ally.hp > 0 ? 'P' + (ally.id + 1) + ' · ' + Math.ceil(ally.hp) + '/' + ally.max + ' HP' : 'P' + (ally.id + 1) + ' CAÍDO · ACÉRCATE'; $('allyFill').style.width = (ally.hp > 0 ? 100 * ally.hp / ally.max : 50 * ally.revive) + '%'; $('allyAbilities').textContent = ally.hp > 0 ? 'DASH ' + (ally.dashCd > 0 ? ally.dashCd.toFixed(1) + 's' : 'LISTO') + ' · NOVA ' + (ally.xCd > 0 ? ally.xCd.toFixed(1) + 's' : 'LISTA') : 'REANIMACIÓN · ' + Math.round(ally.revive * 50) + '%' }
+        if (ally) {
+            $('allyState').textContent = ally.hp > 0 ? 'P' + (ally.id + 1) + ' · ' + Math.ceil(ally.hp) + '/' + ally.max + ' HP' : 'P' + (ally.id + 1) + ' CAÍDO · ACÉRCATE';
+            $('allyFill').style.width = (ally.hp > 0 ? 100 * ally.hp / ally.max : 50 * ally.revive) + '%';
+            $('allyAbilities').textContent = ally.hp > 0 ? ally.slots.filter(s => s && !s.left).length + ' HABILIDADES LISTAS' : 'REANIMACIÓN · ' + Math.round(ally.revive * 50) + '%';
+        }
         if (boss) $('bossFill').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
-        $('sectorXY').textContent = Math.floor(p.x / Art.CELL) + ' : ' + Math.floor(p.y / Art.CELL); minimap()
+        $('sectorXY').textContent = Math.floor(p.x / World.CELL) + ' : ' + Math.floor(p.y / World.CELL); minimap()
     }
     // Keep network simulation running if the host browser is in a background tab.
     function stopHostClock() { if (hostTimer) { clearInterval(hostTimer); hostTimer = 0 } }
@@ -345,15 +440,110 @@
 
         if (guests() && now >= replicateAt) { replicateAt = now + 50; sendInput() }
         if (st === 'menu' || st === 'ended') return;
-        centerCam(false, dt); draw(); hud(); requestAnimationFrame(n => loop(n, id));
+        centerCam(false, dt); draw(); paintPortalMarker(); hud(); requestAnimationFrame(n => loop(n, id));
     }
-    function finish(w) { if (st === 'ended') return; stopHostClock(); st = 'ended'; $('retryBtn').firstChild.textContent = hosting() || guests() ? 'VOLVER A LA SALA ' : 'VOLVER A DESPLEGAR '; best = Math.max(best, score); try { localStorage.setItem(BK, best) } catch (_) { } $('endEyebrow').textContent = w ? 'SEÑAL RESTABLECIDA' : 'SEÑAL PERDIDA'; $('endTitle').innerHTML = w ? 'SEÑAL<br><em>RECUPERADA</em>' : 'MISIÓN<br><em>FALLIDA</em>'; $('endText').textContent = w ? 'La nave vuelve con el botín del vacío.' : `Caíste en la oleada ${wave}. Rupturas superadas: ${riftWins}.`; $('finalScore').textContent = String(score).padStart(6, '0'); $('finalBest').textContent = String(best).padStart(6, '0'); $('finalKills').textContent = String(kills).padStart(2, '0'); show('end'); try { Promise.resolve(window.NeonHangar?.recordRun?.({ time: Math.floor(T), score, kills, rifts: riftWins, mode: personalMode() })).catch(console.error) } catch (e) { console.error(e) } if (hosting()) sendSnapshot(w) }
-    function activate(p, skill) {
-        if (!p || p.hp <= 0 || st !== 'playing' || paused) return;
-        if (skill === 'dash' && p.dashCd <= 0) { p.dash = .18; p.dashCd = 2.4; p.inv = Math.max(p.inv, .3); fx(p.x, p.y, RIM[p.id], 16, 130); tone(240, .12, 'sawtooth') }
-        if (skill === 'nova' && p.xCd <= 0) { p.xCd = 8; RG.push({ x: p.x, y: p.y, r: 0, max: 340, l: .5, c: '#ffcf6a' }); for (const t of E) if (hyp(t.x - p.x, t.y - p.y) < 340) dmg(t, 14 * p.dmg); if (boss && hyp(boss.x - p.x, boss.y - p.y) < 340 + boss.r) dmg(boss, 40 * p.dmg); for (let i = EB.length - 1; i >= 0; i--)if (hyp(EB[i].x - p.x, EB[i].y - p.y) < 350) EB.splice(i, 1); shake = 16; sfx('boom') }
+    function finish(w) { if (st === 'ended') return; stopHostClock(); st = 'ended'; $('retryBtn').firstChild.textContent = hosting() || guests() ? 'VOLVER A LA SALA ' : 'VOLVER A DESPLEGAR '; best = Math.max(best, score); try { localStorage.setItem(BK, best) } catch (_) { } $('endEyebrow').textContent = w ? 'SEÑAL RESTABLECIDA' : 'SEÑAL PERDIDA'; $('endTitle').innerHTML = w ? 'SEÑAL<br><em>RECUPERADA</em>' : 'MISIÓN<br><em>FALLIDA</em>'; $('endText').textContent = w ? 'La nave vuelve con el botín del vacío.' : `Caíste en la oleada ${wave}. Rupturas superadas: ${riftWins}.`; $('finalScore').textContent = String(score).padStart(6, '0'); $('finalBest').textContent = String(best).padStart(6, '0'); $('finalKills').textContent = String(kills).padStart(2, '0'); show('end'); try { Promise.resolve(window.NeonHangar?.recordRun?.({ time: Math.floor(mainTime), score, kills, rifts: riftWins, mode: personalMode() })).catch(console.error) } catch (e) { console.error(e) } if (hosting()) sendSnapshot(w) }
+    function blast(p, radius, damage, color, slow = 0) {
+        RG.push({ x: p.x, y: p.y, r: 0, max: radius, l: .5, c: color });
+        for (const e of [...E, boss]) if (e && hyp(e.x - p.x, e.y - p.y) < radius + e.r) {
+            dmg(e, damage * p.dmg * (e === boss ? 1.65 : 1)); if (slow && e !== boss) e.slow = Math.max(slow, e.slow || 0);
+        }
     }
-    let net = null, netGuestLoadout = {}, guestActions = { dash: 0, nova: 0, pick: 0 }, hostActions = { dash: 0, nova: 0, pick: 0 };
+    function skillEffect(p, id) {
+        const color = Skills.catalog[id].color, target = nearest(p.x, p.y, 750);
+        const aim = target ? Math.atan2(target.y - p.y, target.x - p.x) : p.aim;
+        const shot = (a, v, power, pi = 0, hm = 0) => {
+            if (B.length < 380) B.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: hm ? 6 : 4, life: hm ? 2.7 : 1.2, d: power * p.dmg, pi, hm, c: color });
+        };
+        switch (id) {
+            case 'dash': p.dash = .19; p.inv = Math.max(p.inv, .38); fx(p.x, p.y, color, 18, 140); break;
+            case 'nova':
+                blast(p, 315, 11, color);
+                for (let i = EB.length - 1; i >= 0; i--) if (hyp(EB[i].x - p.x, EB[i].y - p.y) < 330) EB.splice(i, 1);
+                shake = 12; break;
+            case 'missiles': for (let i = -2; i <= 2; i++) shot(aim + i * .42, 320, 6, 0, 1); break;
+            case 'mend': p.hp = Math.min(p.max, p.hp + Math.max(12, p.max * .22)); fx(p.x, p.y, color, 24, 155); break;
+            case 'blink': {
+                const x = p.x, y = p.y;
+                for (let i = 0; i < 13; i++) {
+                    const nx = p.x + p.dirX * 14, ny = p.y + p.dirY * 14;
+                    if (riftMode && hyp(nx, ny) > RIFT_RADIUS - p.r || !riftMode && World.solid(nx, ny, p.r, seed)) break;
+                    p.x = nx; p.y = ny;
+                }
+                for (const e of [...E, boss]) if (e && segHit(x, y, p.x, p.y, e.x, e.y, e.r + 26)) dmg(e, 16 * p.dmg);
+                p.inv = Math.max(p.inv, .45); fx(x, y, color, 18, 100); fx(p.x, p.y, color, 22, 130); break;
+            }
+            case 'cryo': blast(p, 232, 9, color, 3.2); break;
+            case 'rail': {
+                const dx = Math.cos(aim), dy = Math.sin(aim);
+                for (const e of [...E, boss]) if (e && segHit(p.x, p.y, p.x + dx * 715, p.y + dy * 715, e.x, e.y, e.r + 12)) dmg(e, 22 * p.dmg);
+                for (let i = 12; i < 715; i += 23) fx(p.x + dx * i, p.y + dy * i, color, 2, 18);
+                break;
+            }
+            case 'aegis': p.shield = 18 + p.max * .22; p.shieldTime = 6; blast(p, 112, 6, color); break;
+            case 'surge': {
+                const near = [...E, boss].filter(e => e?.hp > 0 && hyp(e.x - p.x, e.y - p.y) < 460 + e.r).sort((a, b) => hyp(a.x - p.x, a.y - p.y) - hyp(b.x - p.x, b.y - p.y)).slice(0, 7);
+                let x = p.x, y = p.y;
+                for (const e of near) { dmg(e, 17 * p.dmg); for (let j = 0; j < 5; j++) fx(x + (e.x - x) * j / 5, y + (e.y - y) * j / 5, color, 2, 18); x = e.x; y = e.y }
+                break;
+            }
+            case 'vortex':
+                for (const e of E) { const d = hyp(e.x - p.x, e.y - p.y); if (d > 135 && d < 380) { e.x += (p.x - e.x) * .23; e.y += (p.y - e.y) * .23; if (!riftMode) World.resolve(e, seed) } }
+                blast(p, 310, 10, color, 1.7); break;
+            case 'barrage': for (let i = -4; i <= 4; i++) shot(aim + i * .145, 700, 4.8, 3); break;
+            case 'warp': p.phaseTime = 2.2; p.phaseBurst = true; p.inv = Math.max(p.inv, p.phaseTime); fx(p.x, p.y, color, 25, 115); break;
+        }
+    }
+    function activate(p, index) {
+        if (!p || p.hp <= 0 || st !== 'playing' || paused) return false;
+        const ok = Skills.use(p.slots, index, p.cooldownMod, id => skillEffect(p, id));
+        if (ok) { if (p === actor()) tone(280 + index * 90, .14, 'triangle', .05); return true }
+        return false;
+    }
+    let deck, marker;
+    function triggerSlot(index) {
+        if (st !== 'playing' || paused) return;
+        if (guests()) { guestActions['s' + index]++; sendInput() }
+        else activate(players[0], index);
+    }
+    function ensureHud() {
+        if (deck) return;
+        const surface = cv.parentElement; if (!surface) return;
+        deck = document.createElement('div'); deck.className = 'neon-skill-deck'; deck.setAttribute('role', 'group'); deck.setAttribute('aria-label', 'Habilidades. Teclas 1 a 4');
+        for (let i = 0; i < 4; i++) {
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'neon-skill';
+            b.innerHTML = '<i class="skill-charge"></i><kbd>' + (i + 1) + '</kbd><span class="skill-symbol" aria-hidden="true"></span><span class="skill-seconds" aria-hidden="true"></span>';
+            b.onclick = () => triggerSlot(i); deck.appendChild(b);
+        }
+        marker = document.createElement('div'); marker.className = 'neon-portal-marker'; marker.hidden = true; marker.setAttribute('aria-hidden', 'true');
+        surface.append(marker, deck);
+    }
+    function paintSkillDeck(p) {
+        if (!deck || !p?.slots) return;
+        for (let i = 0; i < 4; i++) {
+            const slot = p.slots[i], b = deck.children[i], icons = slot?.ids.map(id => Skills.catalog[id].icon).join('') || '–', cooling = (slot?.left || 0) > 0;
+            b.classList.toggle('is-cooling', cooling); b.classList.toggle('is-empty', !slot);
+            b.setAttribute('aria-disabled', String(!slot || cooling)); b.setAttribute('aria-label', (i + 1) + '. ' + Skills.label(slot) + (cooling ? ', recargando' : ''));
+            b.title = Skills.label(slot); b.style.setProperty('--skill-tint', slot ? Skills.catalog[slot.ids[0]].color : '#8690a9');
+            b.style.setProperty('--charge', (slot ? cooling ? cl(1 - slot.left / slot.total, 0, 1) * 100 : 100 : 0) + '%');
+            b.children[2].textContent = icons; b.children[3].textContent = cooling ? Math.ceil(slot.left) + 's' : '';
+        }
+    }
+    function paintPortalMarker() {
+        if (!marker) return;
+        const core = riftPhase === 'loot' ? G.find(g => g.core) : null, target = portal || core;
+        marker.hidden = !target; if (!target) return;
+        const x = target.x - cam.x, y = target.y - cam.y, dx = x - vw / 2, dy = y - vh / 2;
+        const outside = x < 42 || x > vw - 42 || y < 54 || y > vh - 52;
+        marker.classList.toggle('is-direction', outside);
+        if (!outside) { marker.style.left = x + 'px'; marker.style.top = y - (core ? 28 : 51) + 'px'; marker.textContent = core ? 'NÚCLEO · XP' : 'AGUJERO NEGRO'; return }
+        const t = Math.min(1, Math.max(0, vw / 2 - 38) / (Math.abs(dx) || 1), Math.max(0, vh / 2 - 52) / (Math.abs(dy) || 1));
+        marker.style.left = (vw / 2 + dx * t) + 'px'; marker.style.top = (vh / 2 + dy * t) + 'px';
+        const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+        marker.textContent = arrows[(Math.round(Math.atan2(dy, dx) / (TAU / 8)) + 8) % 8];
+    }
+    const emptyActions = () => ({ s0: 0, s1: 0, s2: 0, s3: 0, pick: 0 });
+    let net = null, netGuestLoadout = {}, guestActions = emptyActions(), hostActions = emptyActions();
     const actionCodes = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
     const netChoice = () => $('networkTransport')?.value === 'cloud' ? 'cloud' : 'lan';
     const netClient = () => netChoice() === 'cloud' ? window.NeonCloud : window.NeonNet;
@@ -367,7 +557,7 @@
             const ready = !!(info.host && info.guest);
             if (st === 'playing' || st === 'levelup') {
                 if (ready) netWasActive = true;
-                else if (netWasActive) { remoteKeys = {}; hostActions = { dash: 0, nova: 0, pick: 0 }; if (hosting()) setPause(true); bn(hosting() ? 'COMPAÑERO DESCONECTADO · ESC PARA SEGUIR' : 'ANFITRIÓN DESCONECTADO'); netWasActive = false }
+                else if (netWasActive) { remoteKeys = {}; hostActions = emptyActions(); if (hosting()) setPause(true); bn(hosting() ? 'COMPAÑERO DESCONECTADO · ESC PARA SEGUIR' : 'ANFITRIÓN DESCONECTADO'); netWasActive = false }
             }
         }
         if (!$('netLobby').open) return;
@@ -380,7 +570,7 @@
         $('netLaunch').classList.toggle('hidden', !net.isHost);
     }
     function openLobby() {
-        if (net) net.close(); net = null; netGuestLoadout = {}; mode = 'solo'; hostActions = { dash: 0, nova: 0, pick: 0 }; guestActions = { dash: 0, nova: 0, pick: 0 };
+        if (net) net.close(); net = null; netGuestLoadout = {}; mode = 'solo'; hostActions = emptyActions(); guestActions = emptyActions();
         if (st === 'ended') backToMenu();
         $('roomCard').classList.add('hidden'); $('netLaunch').disabled = true;
         const chooser = $('networkTransport'), cloud = window.NeonCloud?.status?.();
@@ -427,12 +617,11 @@
     }
     function sendSnapshot(w) {
         if (!net?.isHost) return;
-        net.send({ type: 'state', seed, st, w: typeof w === 'boolean' ? w : st === 'ended' ? $('endEyebrow').textContent === 'SEÑAL RESTABLECIDA' : null, paused, T, wave, kills, score, riftMode, portal, mainTime, riftWins, rewarding, pickSerial, arenaLeft: arena ? Math.max(0, Math.ceil(RIFT_TIME - (T - arena.at))) : 0, players, E, B: B.map(({ x, y, vx, vy, c, hm }) => ({ x, y, vx, vy, c, hm })), EB, G, PK, FX, FT, RG, boss, opts: opts.map(o => o.i) }, st === 'ended');
+        net.send({ type: 'state', seed, st, w: typeof w === 'boolean' ? w : st === 'ended' ? $('endEyebrow').textContent === 'SEÑAL RESTABLECIDA' : null, paused, T, wave, kills, score, riftMode, portal, mainTime, riftWins, riftPhase, world: world?.snapshot(), rewarding, pickSerial, arenaLeft: arena ? Math.max(0, Math.ceil(RIFT_TIME - (T - arena.at))) : 0, players, E, B: B.map(({ x, y, vx, vy, c, hm }) => ({ x, y, vx, vy, c, hm })), EB, G, PK, FX, FT, RG, boss, opts: opts.map(o => o.i) }, st === 'ended');
     }
     function guestUpgrade(ids) {
-        const m = $('lvlMenu'), available = Array.isArray(ids) ? ids.map(i => rewards[i]).filter(Boolean) : [];
-        m.innerHTML = '<h3>' + (rewarding ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + P.lvl + '!') + '</h3><div>' + available.map((o, i) => '<button data-i="' + i + '"><kbd>' + (i + 1) + '</kbd><b>' + o.n + '</b><small>' + o.d + '</small></button>').join('') + '</div>';
-        m.classList.remove('hidden'); m.onclick = e => { const b = e.target.closest('button'); if (b) pickRemote(+b.dataset.i) };
+        const available = Array.isArray(ids) ? ids.map(i => rewards[i]).filter(Boolean) : [];
+        showUpgrade(available, rewarding, pickRemote);
     }
     function pickRemote(i) { if (!guests() || st !== 'levelup' || !Number.isInteger(i) || i < 0 || i > 2) return; guestActions.pick++; guestActions.choice = i; guestActions.level = pickSerial; sendInput() }
     function onPacket(s) {
@@ -440,12 +629,12 @@
         if (s.type === 'input' && net.isHost) {
             if (s.loadout && typeof s.loadout === 'object') {
                 netGuestLoadout = s.loadout;
-                if (hosting() && T < 2 && players[1]) { const p = players[1], set = makePlayer(1, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed }) }
+                if (hosting() && T < 2 && players[1]) { const p = players[1], set = makePlayer(1, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod }) }
             }
             if (!hosting()) return;
             remoteKeys = {}; for (const k of Array.isArray(s.keys) ? s.keys : []) if (actionCodes.includes(k)) remoteKeys[k] = true;
-            for (const a of ['dash', 'nova', 'pick']) if (Number.isSafeInteger(s[a]) && s[a] > hostActions[a]) {
-                hostActions[a] = s[a]; if (a === 'pick') { if (s.level === pickSerial) pickLv(s.choice) } else activate(players[1], a)
+            for (const a of ['s0', 's1', 's2', 's3', 'pick']) if (Number.isSafeInteger(s[a]) && s[a] > hostActions[a]) {
+                hostActions[a] = s[a]; if (a === 'pick') { if (s.level === pickSerial) pickLv(s.choice) } else activate(players[1], Number(a[1]))
             }
             return;
         }
@@ -453,11 +642,11 @@
         const initial = !guests() || st === 'menu';
         if (initial) { start('guest', s.seed); netWasActive = true; $('netLobby').close() }
         const old = remoteBrief;
-        seed = s.seed; T = s.T; wave = s.wave; kills = s.kills; score = s.score; riftMode = !!s.riftMode; portal = s.portal; mainTime = s.mainTime; riftWins = s.riftWins || 0; rewarding = !!s.rewarding; pickSerial = s.pickSerial || 0; arenaLeft = s.arenaLeft || 0;
+        seed = s.seed; T = s.T; wave = s.wave; kills = s.kills; score = s.score; riftMode = !!s.riftMode; portal = s.portal; mainTime = s.mainTime; riftWins = s.riftWins || 0; riftPhase = s.riftPhase || ''; world?.restore(s.world); rewarding = !!s.rewarding; pickSerial = s.pickSerial || 0; arenaLeft = s.arenaLeft || 0;
         players = s.players; P = players[0]; E = s.E; B = s.B; EB = s.EB; G = s.G; PK = s.PK; FX = s.FX; FT = s.FT; RG = s.RG; boss = s.boss;
         if (initial || old?.rift !== riftMode) centerCam(true);
-        if (old?.rift !== riftMode && riftMode) bn('ENTRANDO EN LA RUPTURA'); else if (old?.rift && !riftMode && s.st !== 'levelup') bn('VUELTA A LA RUN · SIN RECOMPENSA');
-        if (boss) { $('bossBar').classList.remove('hidden'); $('bossName').textContent = boss.nm } else $('bossBar').classList.add('hidden');
+        if (old?.rift !== riftMode && riftMode) bn('ENTRANDO EN LA RUPTURA'); else if (old?.rift && !riftMode && s.st !== 'levelup') bn(riftWins > old.wins ? 'RUPTURA SUPERADA · VUELTA A LA RUN' : 'VUELTA A LA RUN · SIN RECOMPENSA');
+        if (boss) { $('bossBar').classList.remove('hidden'); $('bossName').textContent = boss.nm + (boss.final ? mainTime < Foes.finalUnlock ? ' · RESISTE HASTA 45:00' : ' · NÚCLEO EXPUESTO' : '') } else $('bossBar').classList.add('hidden');
         if (!old || old.wave !== wave) bn('OLEADA ' + wave);
         if (!old?.portal && portal) bn('AGUJERO NEGRO DETECTADO · SIGUE LA FLECHA');
         if (old && old.hp > actor().hp) { hurtF = .8; shake = 7; sfx('hurt') }
@@ -467,7 +656,7 @@
         if (st === 'levelup') {
             if (!old || old.st !== 'levelup' || old.pickSerial !== pickSerial) guestUpgrade(s.opts)
         } else $('lvlMenu').classList.add('hidden');
-        remoteBrief = { wave, paused: s.paused, hp: actor().hp, pickSerial, rift: riftMode, portal: !!portal, st };
+        remoteBrief = { wave, paused: s.paused, hp: actor().hp, pickSerial, rift: riftMode, portal: !!portal, wins: riftWins, st };
         hurtF = Math.max(0, hurtF - .11); shake = Math.max(0, shake - 1.6);
     }
     window.addEventListener('keydown', e => {
@@ -477,12 +666,12 @@
         if (e.code === 'Escape' && st === 'playing' && !e.repeat) { if (guests()) { bn('SOLO EL ANFITRIÓN PUEDE PAUSAR'); return } setPause(!paused); return }
         if (st === 'levelup' && /^Digit[1-3]$/.test(e.code)) { const i = +e.code[5] - 1; if (guests()) pickRemote(i); else pickLv(i); return }
         if (st !== 'playing' || paused || e.repeat) return;
-        const a = e.code === 'Space' ? 'dash' : e.code === 'KeyX' ? 'nova' : null;
-        if (guests()) { const allowed = mapControls().filter(Boolean); if (a) { guestActions[a]++; sendInput() } else if (allowed.includes(e.code)) sendInput(); return }
-        if (a) activate(players[0], a);
+        const p1 = e.code === 'Space' ? 0 : e.code === 'KeyX' ? 1 : /^Digit[1-4]$/.test(e.code) ? Number(e.code[5]) - 1 : -1;
+        if (guests()) { const allowed = mapControls().filter(Boolean); if (p1 >= 0) triggerSlot(p1); else if (allowed.includes(e.code)) sendInput(); return }
+        if (p1 >= 0) triggerSlot(p1);
         if (mode === 'local' && players[1]) {
-            if (e.code === 'ShiftRight') activate(players[1], 'dash');
-            if (e.code === 'Enter') activate(players[1], 'nova');
+            const p2 = ({ ShiftRight: 0, Enter: 1, Digit7: 0, Digit8: 1, Digit9: 2, Digit0: 3 })[e.code] ?? (/^Numpad[1-4]$/.test(e.code) ? Number(e.code[6]) - 1 : -1);
+            if (p2 >= 0) activate(players[1], p2);
         }
     });
     window.addEventListener('keyup', e => { delete keys[e.code]; if (guests() && actionCodes.includes(e.code)) sendInput() });

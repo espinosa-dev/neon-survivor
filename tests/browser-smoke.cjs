@@ -40,6 +40,7 @@ async function tab(port) {
         async shot(name) { const { data } = await call('Page.captureScreenshot', { format: 'png' }); await fs.writeFile(name, Buffer.from(data, 'base64')) }
     }
 }
+const cooling = (tab, slot) => tab.js('document.querySelectorAll(".neon-skill")[' + slot + '].classList.contains("is-cooling")');
 const text = (tab, id) => tab.js("document.getElementById(" + JSON.stringify(id) + ").textContent");
 async function main() {
     const exe = apps.find(p => p && existsSync(p)); if (!exe) throw Error('Chrome/Edge no encontrado. Define CHROME_PATH.');
@@ -70,6 +71,9 @@ async function main() {
         if (process.argv.includes('--preview')) await h.shot('preview-menu.png');
         await h.click('startBtn'); await until(() => text(h, 'district'), 'distrito inicial');
         assert.equal(await text(h, 'runMode'), 'EN SOLITARIO');
+        await until(() => h.js('document.querySelectorAll(".neon-skill").length===4'), 'cuatro habilidades');
+        await h.key('Digit1', true); await h.key('Digit1', false);
+        await until(() => cooling(h, 0), 'recarga de impulso');
         assert.ok(await h.js("(()=>{const r=document.querySelector('#gameCanvas').getBoundingClientRect();return Math.abs(r.width-innerWidth)<=1&&Math.abs(r.height-innerHeight)<=1})()"), 'Canvas ocupa todo el viewport');
         await until(async () => (await h.js("(()=>{const c=document.querySelector('#gameCanvas');const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return new Set(Array.from({length:500},(_,i)=>a[(i*251*4)%a.length])).size})()")) > 8, 'primer fotograma con el mapa dibujado');
         await h.key('KeyA', true); await until(async () => Number((await text(h, 'sectorXY')).split(':')[0]) < 0, 'cruzar origen hacia coordenadas negativas', 6500); await h.key('KeyA', false);
@@ -78,8 +82,8 @@ async function main() {
         await h.click('localBtn'); assert.equal(await text(h, 'runMode'), 'COOPERATIVO LOCAL');
         await until(async () => /P2.*100\/100/.test(await text(h, 'allyState')), 'HUD local');
         await h.key('ArrowDown', true); await h.key('Enter', true); await h.key('Enter', false); await delay(230); await h.key('ArrowDown', false);
-        await until(async () => /NOVA [0-9]/.test(await text(h, 'allyAbilities')), 'Nova de P2 en el mismo teclado');
-        assert.equal(await text(h, 'aX'), 'LISTO', 'La Nova de P2 no consume la de P1');
+        await until(async () => /3 HABILIDADES LISTAS/.test(await text(h, 'allyAbilities')), 'Nova de P2 en el mismo teclado');
+        assert.equal(await cooling(h, 1), false, 'La Nova de P2 no consume la de P1');
         console.log('OK: modo individual sin servidor, mapa con coordenadas negativas y cooperativo local.');
 
         const base = 'http://127.0.0.1:' + serverPort + '/';
@@ -93,9 +97,9 @@ async function main() {
         await until(async () => /P1.+HP/.test(await text(g, 'allyState')), 'HUD de invitado');
         const initial = await text(g, 'sectorXY'); await g.key('KeyD', true);
         await until(async () => (await text(g, 'sectorXY')) !== initial, 'movimiento del invitado transmitido', 6000); await g.key('KeyD', false);
-        await g.key('KeyX', true); await g.key('KeyX', false);
-        await until(async () => (await text(g, 'aX')) !== 'LISTO', 'Nova del invitado transmitida');
-        assert.equal(await text(h, 'aX'), 'LISTO', 'Las recargas son independientes en red');
+        await g.key('Digit2', true); await g.key('Digit2', false);
+        await until(async () => await cooling(g, 1), 'Nova del invitado transmitida');
+        assert.equal(await cooling(h, 1), false, 'Las recargas son independientes en red');
         const started = await text(g, 'tTime'); await until(async () => (await text(g, 'tTime')) !== started, 'reloj sincronizado');
         await g.click('leaveNet');
         await until(() => h.js("!document.querySelector('#pauseMenu').classList.contains('hidden')"), 'pausa al salir el compañero');

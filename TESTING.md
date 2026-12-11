@@ -15,22 +15,24 @@ npm run test:browser
 
 ### Qué comprueban las pruebas
 
-- Terreno espacial determinista, zona inicial segura y colisión con meteoritos/planetas.
-- Derrota de agujero negro sin perder la run; victoria, fusión, órbitas ligadas al jugador y retorno de los dos pilotos.
-- Oleadas sin límite fijo; la run no acaba al pasar la oleada 5.
-- Configuración no expone claves privadas; arranque y API de salud de la versión alojada.
-- Navegador: juego ocupa el viewport, render procedural y avance a coordenadas negativas. Controles de los dos pilotos desde el mismo teclado. Partida en red con tercero rechazado, reloj sincronizado, inputs y Nova separada, salida y reconexión.
-- Hangar: las pruebas en Chrome comprueban moneda, misiones, aspecto Vacío, ambas tablas y persistencia de ajustes. La prueba de interfaz de cuenta con adaptador simulado confirma que el saldo de invitado no se modifica al comprar como usuario.
+- Mundo determinista: cuatro cuadrantes y mezcla de color, menos obstáculos, área inicial segura, satélites con tiempo continuo (reinicio, recompensa única y replicación), y daño térmico por proximidad.
+- Rupturas: marcador fuera de cámara, vuelta sin perder la run al caer, y regreso solo después del núcleo de XP y las elecciones al vencer.
+- Habilidades: efectos, recarga, mejoras iniciales y fusiones irreversibles de hasta tres efectos. Los orbes se mantienen pegados al piloto en movimiento.
+- Oleadas sin límite fijo; jefe a los 20:00, invocación de minijefes y bloqueo hasta 45:00. El test adelanta el reloj; no sustituye una sesión humana de 45 minutos para afinar la dificultad.
+- Chrome: viewport completo, mapa y coordenadas negativas, habilidades y recargas separadas en el mismo teclado y en dos clientes LAN; sala de dos plazas, reloj, reconexión y cierre.
+- Hangar: animación y movimiento reducido, paneles, color equipado, compras, moneda, ranking y sonido persistente. El progreso de cuenta se verifica con adaptador simulado.
 
 ## PostgreSQL de desarrollo
 
-La migración y el archivo `tests/supabase-check.sql` se probaron en PostgreSQL efímero con adaptadores mínimos de autenticación y Realtime. Para repetirlo en un proyecto Supabase de **desarrollo** ya migrado, ejecuta las consultas de ese archivo con permisos de migración. Usa usuarios sintéticos y termina en `ROLLBACK`. Las verificaciones cubren aislamiento, duplicados, economía, misiones, rankings y dos miembros autorizados por sala. Esto no sustituye la comprobación de una conexión Realtime real.
+La migración y el archivo `tests/supabase-check.sql` se probaron en PostgreSQL efímero con adaptadores mínimos de autenticación y Realtime. Para repetirlo en un proyecto Supabase de **desarrollo** ya migrado, ejecuta las consultas de ese archivo con permisos de migración. Usa usuarios sintéticos y termina en `ROLLBACK`. Las verificaciones cubren aislamiento, duplicados, economía, nuevas mejoras permanentes, misiones, rankings y dos miembros autorizados por sala. Esto no sustituye la comprobación de una conexión Realtime real.
 
 ## Prueba manual de aceptación online
 
+Aplica las tres migraciones en orden en el proyecto de prueba antes de abrir el preview.
+
 1. Abre el mismo preview en dos perfiles de navegador diferentes. Crea dos nombres de usuario de prueba e inicia sesión. Confirma alias, cierre de sesión y que uno no ve el hangar del otro.
-2. Crea una sala por Internet, entra con el código de seis caracteres desde el segundo perfil e inicia. Prueba movimiento, Nova, caída y reanimación en ambos equipos.
-3. Entra por el agujero negro y prueba una victoria y una derrota. Comprueba el traslado, la cuenta atrás de la arena, las recompensas y la vuelta a la posición de entrada.
+2. Crea una sala por Internet, entra con el código de seis caracteres desde el segundo perfil e inicia. Prueba movimiento, las cuatro habilidades, caída y reanimación en ambos equipos.
+3. Entra por el agujero negro y prueba una victoria y una derrota. Comprueba el traslado, la cuenta atrás, núcleo de XP, mejoras y fusión y la vuelta a la posición de entrada.
 4. Termina una run elegible, comprueba los neones y las tablas, reclama una misión y compra un aspecto o una mejora. Recarga para comprobar persistencia.
 5. Si falla el alta, comprueba que el hook esté activo y que el proyecto de prueba permita alta sin confirmar correo. Si falla la sala, comprueba configuración pública, migración, canal privado y autorización Realtime. No desactives la seguridad para probar.
 
