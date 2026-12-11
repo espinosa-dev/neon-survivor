@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEON SURVIVOR · Láminas del juego</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#080e1a;color:#def3ff}
+body{max-width:1280px;padding:24px;margin:auto} canvas{display:block;width:100%;height:auto;margin:12px 0 42px}
+a{color:#8cffdb} canvas{image-rendering:pixelated}
+</style>
+<h1>Láminas de NEON SURVIVOR</h1>
+<p>Arte ampliado directamente desde los renderizadores del juego. Para regenerar los archivos del README, guarda cada lámina y sustituye su WebP.</p>
+<a id="best-download" download="bestiario.webp">Descargar bestiario</a>
+<canvas id="best" role="img" aria-label="Los tres jefes y los doce enemigos de NEON SURVIVOR"></canvas>
+<a id="suits-download" download="taquilla.webp">Descargar lámina de taquilla</a>
+<canvas id="suits" role="img" aria-label="Los trajes, colores, estampados y perfiles del piloto"></canvas>
+<script src="../../public/game/mob-art.js"></script>
+<script src="../../public/game/boss-art.js"></script>
+<script src="../../public/game/suits.js"></script>
+<script src="../../public/game/sprite-art.js"></script>
+<script>
+'use strict';
+const W = 1280, M = 48, GAP = 13;
+const ink = '#eff7ff', mist = '#a4b9d1', mint = '#84fadb';
+const Art = window.NeonSpriteArt, Cosmetics = window.NeonSuits;
+const $ = id => document.getElementById(id);
+function rect(c,x,y,w,h,fill) { c.fillStyle=fill; c.fillRect(x,y,w,h) }
+function text(c,s,x,y,n,color=ink,weight=700,align='left',font='system-ui') {
+  c.fillStyle=color; c.font=weight+' '+n+'px '+font; c.textAlign=align; c.textBaseline='alphabetic'; c.fillText(s,x,y);
+}
+function mono(c,s,x,y,n,color=mint,align='left') {text(c,s,x,y,n,color,700,align,'Consolas,monospace')}
+function plate(c,h,index,title,subtitle) {
+  const b=c.createLinearGradient(0,0,W,h);
+  b.addColorStop(0,'#101e31'); b.addColorStop(.64,'#090f1d'); b.addColorStop(1,'#151326');
+  rect(c,0,0,W,h,b);
+  for(let x=0;x<W;x+=32) rect(c,x,0,1,h,'#527da417');
+  for(let y=0;y<h;y+=32) rect(c,0,y,W,1,'#527da417');
+  c.strokeStyle='#253c59'; c.lineWidth=2; c.strokeRect(17,17,W-34,h-34);
+  for(const x of [17,W-31]) { rect(c,x,17,14,3,mint); rect(c,x,h-20,14,3,mint); }
+  mono(c,'◈   NEON SURVIVOR   /   ARCHIVOS DE VUELO',M,56,17);
+  mono(c,index+'  /  02',W-M,56,17,mist,'right');
+  text(c,title,M,111,52);
+  text(c,subtitle,M,146,21,mist,500);
+}
+function separator(c,y,label,extra='') {
+  rect(c,M,y+10,W-2*M,1,'#3b5273');
+  const labelW=label.length*11+23;
+  rect(c,M,y-8,labelW,27,'#0e192c');
+  mono(c,label,M+9,y+10,17);
+  if(extra) {
+    const w=extra.length*9+22;
+    rect(c,W-M-w,y-8,w,26,'#0e192c');
+    mono(c,extra,W-M-9,y+10,14,mist,'right');
+  }
+}
+function glowCard(c,x,y,w,h,color,{special=false,id='',mark=''}={}) {
+  const g=c.createRadialGradient(x+w*.5,y+h*.45,11,x+w*.5,y+h*.45,w*.6);
+  g.addColorStop(0,color+'65'); g.addColorStop(.55,color+'25'); g.addColorStop(1,'#14223a');
+  rect(c,x,y,w,h,g);
+  c.strokeStyle=special?color+'ca':'#35506a'; c.lineWidth=special?2:1;
+  c.strokeRect(x+.5,y+.5,w-1,h-1);
+  rect(c,x+1,y+1,special?48:19,3,color);
+  if(id) mono(c,id,x+9,y+19,13,special?color:mist);
+  if(mark) mono(c,mark,x+w-9,y+19,12,color,'right');
+}
+function columns(n) {
+  const w=Math.floor((W-2*M-GAP*(n-1))/n);
+  return [w,i=>M+i*(w+GAP)];
+}
+function setup(id,h) {
+  const cvs=$(id); cvs.width=W; cvs.height=h;
+  const c=cvs.getContext('2d',{alpha:false}); c.imageSmoothingEnabled=false;
+  return {cvs,c};
+}
+function scan(c,x,y,w,col) {
+  rect(c,x-w/2,y,w,1,col+'55'); rect(c,x-w/2,y-2,4,4,col+'97'); rect(c,x+w/2-4,y-2,4,4,col+'97');
+}
+function coverBest() {
+  const {cvs,c}=setup('best',846);
+  plate(c,cvs.height,'01','Bestiario del Vacío','Tres jefes, tres minijefes y nueve enemigos que cambian el ritmo de cada oleada.');
+  separator(c,170,'JEFES','01–03   /   RUPTURAS Y ESPEJO CELESTE');
+  const bosses=[
+    ['guardian','Guardián del Horizonte','RUPTURA  /  ATAQUE FRONTAL','#ffa66d'],
+    ['core','Núcleo del Vacío','RUPTURA  /  LÁSER Y PROYECTILES','#8debec'],
+    ['eternity','La Eternidad','JEFE FINAL  /  ESPEJO CELESTE','#f39fdb']
+  ];
+  {
+    const [w,X]=columns(bosses.length);
+    bosses.forEach(([key,name,detail,color],i)=>{
+      const x=X(i), y=196, h=226;
+      glowCard(c,x,y,w,h,color,{special:i===2,id:'B-'+(i+1),mark:i===2?'FINAL':''});
+      const mid=x+w/2;
+      scan(c,mid,y+165,145,color);
+      if(!Art.drawBoss(c,key,mid,y+91,168)) throw Error('Sprite de jefe ausente: '+key);
+      text(c,name,mid,y+190,24,ink,740,'center');
+      mono(c,detail,mid,y+211,13,color,'center');
+    });
+  }
+  separator(c,443,'RESTO DEL BESTIARIO','E-01–09   /   M-01–03');
+  const enemies=[
+    ['drone','Dron','#ff678e'],['runner','Corredor','#ff4fa6'],['tank','Tanque','#a481ff'],
+    ['shooter','Tirador','#ffbd64'],['splitter','Divisor','#8ced7b'],['charger','Cargador','#ff7652'],
+    ['sniper','Francotirador','#ffd576'],['leech','Sanguijuela','#6eeed9'],['warden','Centinela','#63abff'],
+    ['herald','Heraldo','#ff72bc'],['reaver','Segador','#ff9258'],['oracle','Oráculo','#aff5ff']
+  ];
+  {
+    const [w,X]=columns(6);
+    enemies.forEach(([key,name,color],i)=>{
+      const x=X(i%6), y=472+Math.floor(i/6)*157, h=146, elite=i>=9;
+      glowCard(c,x,y,w,h,color,{special:elite,id:elite?'M-0'+(i-8):'E-0'+(i+1),mark:elite?'MINIJEFE':''});
+      const mid=x+w/2;
+      scan(c,mid,y+107,75,color);
+      if(!Art.drawMob(c,key,mid,y+66,i===8||elite?100:109)) throw Error('Sprite ausente: '+key);
+      text(c,name,mid,y+133,19,ink,720,'center');
+    });
+  }
+  mono(c,'ARTE ORIGINAL DEL JUEGO   /   SPRITES SIN SUAVIZADO',M,812,14,mist);
+  return cvs;
+}
+function coverSuits() {
+  const {cvs,c}=setup('suits',1054);
+  plate(c,cvs.height,'02','Taquilla de pilotos','Prueba gratis la combinación. Compra con neones y guarda el aspecto que elijas.');
+  separator(c,170,'CONJUNTOS','4 CONJUNTOS   /   1 ESPECIAL NAVIDEÑO');
+  const sets=[
+    ['default','Explorador','INCLUIDO','#b9ddee'],['ember','Brasa','120 NEONES','#ff9a74'],
+    ['ion','Ion','220 NEONES','#a4aaff'],['void','Vacío','340 NEONES','#f6a4ef'],
+    ['holiday','Nochebuena','2.000 NEONES','#ff867f']
+  ];
+  {
+    const [w,X]=columns(5);
+    sets.forEach(([key,name,detail,color],i)=>{
+      const x=X(i), y=198, h=187, mid=x+w/2;
+      glowCard(c,x,y,w,h,color,{special:key==='holiday',mark:key==='holiday'?'ESPECIAL':''});
+      scan(c,mid,y+129,88,color);
+      Art.drawPilot(c,mid,y+75,key,0,{size:112});
+      text(c,name,mid,y+153,23,ink,750,'center'); mono(c,detail,mid,y+176,13,color,'center');
+    });
+  }
+  separator(c,406,'FORMAS','MISMO COLOR   /   DISTINTAS SILUETAS');
+  {
+    const forms=Object.entries(Cosmetics.shapes), [w,X]=columns(forms.length);
+    forms.forEach(([key,opt],i)=>{
+      const x=X(i),y=433,h=162,mid=x+w/2,color=['#8dc6ff','#b3dcff','#bcadfb','#ceb0f2'][i];
+      glowCard(c,x,y,w,h,color);
+      scan(c,mid,y+112,77,color);
+      Art.drawPilot(c,mid,y+64,{...Cosmetics.fullSet('ion'),shape:key},0,{size:104});
+      text(c,opt.name,mid,y+136,20,ink,750,'center');
+      mono(c,opt.price?opt.price+' NEONES':'INCLUIDA',mid,y+153,12,color,'center');
+    });
+  }
+  separator(c,614,'ESTAMPADOS','PETO, CASCO Y BOTAS SEGÚN EL DISEÑO');
+  {
+    const patterns=Object.entries(Cosmetics.patterns), [w,X]=columns(8);
+    patterns.forEach(([key,opt],i)=>{
+      const x=X(i),y=641,h=166,mid=x+w/2,color=opt.hex||'#8bc5df';
+      glowCard(c,x,y,w,h,color);
+      // Zoom the upper body, leaving boot decals visible on risk stripes.
+      c.save(); c.beginPath(); c.rect(x+2,y+7,w-4,109); c.clip();
+      Art.drawPilot(c,mid,y+(key==='hazard'?63:76),{...Cosmetics.fullSet('default'),pattern:key},0,{size:key==='hazard'?124:140});
+      c.restore();
+      const long=opt.name.length>14;
+      text(c,opt.name,mid,y+135,long?13:15,ink,700,'center');
+      mono(c,opt.price?opt.price+' NEONES':'INCLUIDO',mid,y+154,11,color,'center');
+    });
+  }
+  separator(c,826,'COLORES POR PIEZA','CASCO   /   PETO   /   BOTAS   /   VISOR');
+  {
+    const colors=Object.entries(Cosmetics.colours).filter(([id])=>id!=='holiday'), [w,X]=columns(6);
+    colors.forEach(([id,opt],i)=>{
+      const x=X(i),y=853,h=78,mid=x+w/2;
+      glowCard(c,x,y,w,h,opt.hex);
+      rect(c,x+12,y+15,28,30,opt.hex);
+      rect(c,x+12,y+15,28,4,'#ffffff50'); rect(c,x+12,y+40,28,5,'#18273c7d');
+      text(c,opt.name,x+50,y+30,17,ink,730);
+      mono(c,Cosmetics.price('helmet',id)?Cosmetics.price('helmet',id)+' NEONES':'INCLUIDO',x+50,y+48,12,mist);
+    });
+  }
+  rect(c,M,951,W-2*M,58,'#172a3d');
+  rect(c,M,951,4,58,mint);
+  Art.drawPilot(c,79,981,{helmet:'eclipse',body:'aurora',boots:'ember',visor:'ion',pattern:'stars',shape:'spectre'},0,{size:56});
+  mono(c,'EJEMPLO DE MEZCLA  /  ESPECTRO',117,975,15,mint);
+  text(c,'Casco Eclipse · peto Aurora · botas Brasa · visor Ion · estampado Constelación',117,997,17,mist,520);
+  mono(c,'RENDER REAL DE NEON SURVIVOR   /   SIN CAMBIOS EN ESTADÍSTICAS',M,1031,13,mist);
+  return cvs;
+}
+for(const [id,canvas] of Object.entries({best:coverBest(),suits:coverSuits()})){
+  $(id+'-download').href=canvas.toDataURL('image/webp',.98);
+}
+</script>
+</html>

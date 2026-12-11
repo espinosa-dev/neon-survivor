@@ -8,6 +8,30 @@ Abre [`index.html`](index.html) desde la raíz o directamente [`public/index.htm
 
 El campo de juego ocupa la ventana completa. El botón de pantalla completa durante la partida, o **Ajustes → Audio y vídeo → Modo pantalla completa**, permite ocultar también la interfaz del navegador si este lo admite. La pestaña usa un [favicon SVG del juego](public/favicon.svg), incluido en la compilación.
 
+## Galería
+
+![Partida de dos pilotos contra La Eternidad en el Espejo Celeste: arena azul claro, dos pilares y el HUD del juego.](docs/media/espejo-celeste.png)
+
+*Dos pilotos ante La Eternidad en el Espejo Celeste. Captura del cooperativo local.*
+
+### Bestiario del Vacío
+
+[![Lámina de NEON SURVIVOR con sus 9 enemigos, 3 minijefes y 3 jefes grandes.](docs/media/bestiario.webp)](docs/media/bestiario.webp)
+
+**Jefes:** Guardián del Horizonte, Núcleo del Vacío y La Eternidad. **Minijefes:** Heraldo, Segador y Oráculo. **Enemigos:** Dron, Corredor, Tanque, Tirador, Divisor, Cargador, Francotirador, Sanguijuela y Centinela.
+
+### Trajes y personalización
+
+[![Lámina de la Taquilla: cinco trajes, cuatro formas, ocho estampados y seis colores para mezclar por pieza.](docs/media/taquilla.webp)](docs/media/taquilla.webp)
+
+Prueba sin gastar: mezcla el color de **casco, peto, botas y visor**, añade un estampado y cambia la silueta. Empieza con **Explorador** o desbloquea con neones **Brasa**, **Ion**, **Vacío** o el especial **Nochebuena** (gorro, abeto y visor verde menta). Las piezas cambian el aspecto, no las estadísticas.
+
+Formas: Original, Aerofilo, Bastión y Espectro. Estampados: Liso, Franja solar, Circuito, Constelación, Doble destello, Galones, Nebulosa y Zona de riesgo. Colores por pieza: Explorador, Brasa, Ion, Vacío, Aurora y Eclipse.
+
+Abre [la fuente de las láminas](docs/media/render-atlas.html) en tu navegador para regenerarlas con los sprites del juego.
+
+## Cómo se juega
+
 ### Hangar
 
 El mapa animado de fondo muestra al piloto con su traje equipado. A la derecha está la consola del hangar: **Tienda**, **Taquilla**, **Mejoras**, **Misiones** y **Ranking** en una sola fila. **Cuenta** y **Ajustes** también abren su contenido dentro del mismo recuadro. Pulsa de nuevo la sección activa o pulsa **Esc** para plegarla. La sala de cooperativo en red sí tiene un diálogo propio.
@@ -38,7 +62,7 @@ El disparo es automático. En cooperativo se comparten experiencia, oleadas y el
 - **Supervivencia.** El mapa sin bordes se divide en cuatro biomas cuyo color se funde al cruzar los ejes. Los meteoritos y planetas bloquean el paso; los escasos soles y agujeros de gusano atraen al piloto si entra en su halo y hacen más daño cerca del núcleo. Los agujeros de gusano no teletransportan. Hay un 50 % de probabilidad de encontrar un satélite por cuadrante, como máximo uno. Quédate dentro de su círculo 2,8 s seguidos para conseguir XP y hasta 28 HP de curación. Si te alejas, el progreso se reinicia; una vez reclamado desaparece para esa run.
 - **Habilidades.** Empiezas con cuatro ranuras vacías. La primera subida de nivel permite elegir una de tres habilidades del catálogo. Las equipadas no se sustituyen. En siguientes subidas puedes obtener otra habilidad si queda hueco, subir de rango o elegir una mejora del piloto. Cada habilidad puede alcanzar el rango 4; el gris de la ranura muestra la recarga y el borde azul indica que todos sus efectos están al máximo. Una recarga nunca baja de 2 s. Los orbes orbitan al piloto también en movimiento.
 - **Rupturas.** El reloj cuenta tiempo activo en el mapa principal y el combate final, no pausas, elecciones ni arenas de agujero negro. Puede aparecer un portal por el temporizador de 3:05 o antes si alcanzas el nivel requerido, respetando al menos dos minutos entre apariciones. Si queda fuera de cámara, verás una flecha con su distancia. En la arena tienes 90 s para derrotar al jefe: recoge su núcleo de XP, elige tus mejoras y vuelve al punto de entrada. Una fusión irreversible combina hasta tres efectos en una ranura, conserva sus rangos y deja libre otra. Si no vences a tiempo o cae todo el equipo, vuelves al mapa sin el botín y la run continúa.
-- **La Eternidad.** A los **20:00** te lleva al **Espejo Celeste**, una arena cerrada azul claro, más amplia que las rupturas y con dos pilares. Su vida escala con el nivel y el tamaño del equipo. Cambia de fase al 75 %, 50 % y 25 % de vida e invoca minijefes cada vez más deprisa. Puedes vencerla en cuanto agotes su vida: no hay minuto mínimo de victoria.
+- **La Eternidad.** A los **20:00** te lleva al **Espejo Celeste**, una arena cerrada azul claro, más amplia que las rupturas y con dos pilares. Su vida escala con el nivel y el tamaño del equipo. Cambia de fase al 75 %, 50 % y 25 % de vida e invoca minijefes cada vez más deprisa. Además de disparar, salta fuera de la vista, marca el punto de caída con un círculo rosa y golpea al aterrizar. Sal del círculo antes de que se llene. Puedes vencerla en cuanto agotes su vida: no hay minuto mínimo de victoria.
 - **Neones y contratos.** Ganas neones por resultados y recompensas. Hay dos contratos diarios y dos semanales activos: los diarios se renuevan a las 00:00 UTC y los semanales el lunes a las 00:00 UTC. El momento en que termina la run determina a qué periodo suma. Reclama antes de que caduquen. El progreso de invitado se queda en el navegador; el de una cuenta se guarda en Supabase y no se mezcla con el de invitado.
 
 ## Cooperativo en dos equipos
