@@ -78,10 +78,13 @@
     const credit = num(p.neons); if ($('wallet').textContent !== credit) $('wallet').textContent = credit;
     const complete = recurring(p).filter(m => !m.claimed && m.progress >= m.goal).length;
     $('missionBadge').textContent = complete ? '! ' + complete : '';
-    $('pilotBtn').textContent = me.signedIn ? (me.name || 'CUENTA') : 'PILOTO INVITADO';
+    const name = me.signedIn ? (me.name || 'CUENTA') : 'PILOTO INVITADO';
+    const label = $('pilotName');
+    if (label.textContent !== name) { label.textContent = name; $('pilotBtn').title = name; }
     const look = JSON.stringify(p.suit);
     if (displayedSkin !== look) {
       displayedSkin = look;
+      paintAvatar($('pilotPortrait'), p.suit, 42);
       window.dispatchEvent(new CustomEvent('neon:loadout', { detail: { skin: p.skin, suit: p.suit } }));
     }
   }

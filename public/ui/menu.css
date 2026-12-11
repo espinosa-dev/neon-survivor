@@ -43,7 +43,10 @@
     padding: 6px 9px;
 }
 
-.menu-screen .top-actions .pilot-btn { max-width: min(230px, calc(100vw - 120px)); }
+.menu-screen .top-actions .pilot-btn { max-width:min(230px,calc(100vw - 120px)); display:inline-flex; align-items:center; gap:7px; padding-block:4px; padding-inline-start:5px; }
+.menu-screen .top-actions .pilot-name { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+#pilotPortrait { display:block; width:27px; height:27px; flex:none; image-rendering:pixelated;
+    background:radial-gradient(ellipse at 55% 40%,#293f59,#10172a); border:1px solid #56859a; box-shadow:inset 0 0 0 1px #0f182a; }
 .menu-screen .gear-btn { width: 38px; display: grid; place-items: center; }
 .pixel-icon { width: 16px; height: 16px; flex: 0 0 16px; shape-rendering: crispEdges; }
 .menu-screen .mode-btn .pixel-icon { color: var(--pink); }

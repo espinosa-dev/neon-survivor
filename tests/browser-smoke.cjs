@@ -151,6 +151,13 @@ async function main() {
         assert.deepEqual(await h.js(walletPosition), { left:true, amount:'0', glow:true, mark:'#neonCurrency' });
         await h.js("window.NeonHangar.recordRun({time:80, score:200, kills:8, rifts:0, mode:'solo'})");
         assert.deepEqual(await h.js(walletPosition), { left:true, amount:'12', glow:true, mark:'#neonCurrency' });
+        const portraitOkay = `(() => {
+            const c=document.querySelector('#pilotPortrait'), b=document.querySelector('#pilotBtn'), r=c.getBoundingClientRect();
+            return c && b.textContent.includes('PILOTO INVITADO') && r.width>=24 && r.height>=24 &&
+                r.left>=b.getBoundingClientRect().left && r.right<=b.getBoundingClientRect().right &&
+                c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0);
+        })()`;
+        assert.ok(await h.js(portraitOkay),'retrato pixel art dibujado junto a la cuenta');
         const closedDesktop = await h.js(consoleLayout);
         assert.ok(closedDesktop.idle && closedDesktop.oneRow && closedDesktop.height>=460);
         if (process.env.NEON_HANGAR_PREVIEW) await h.shot(process.env.NEON_HANGAR_PREVIEW);
@@ -213,6 +220,7 @@ async function main() {
         await h.viewport(320,740);
         try {
             const closedMobile = await h.js(consoleLayout);
+            assert.ok(await h.js(portraitOkay),'el retrato y el nombre siguen visibles a 320 px');
             assert.ok(closedMobile.idle && closedMobile.oneRow && closedMobile.height>=425);
             assert.deepEqual(await h.js(walletPosition), { left:true, amount:'12', glow:true, mark:'#neonCurrency' });
             await h.js("document.querySelector('[data-panel=locker]').click()");
@@ -232,9 +240,9 @@ async function main() {
             if (process.env.NEON_LOCKER_PREVIEW) await h.shot(process.env.NEON_LOCKER_PREVIEW);
             assert.ok(await h.js(`(() => {
                 const read=()=>document.querySelector('.locker-preview canvas').toDataURL();
-                const before=read(), beforeState=JSON.stringify(NeonHangar.loadout().suit);
+                const before=read(), portrait=document.querySelector('#pilotPortrait'), face=portrait.toDataURL(), beforeState=JSON.stringify(NeonHangar.loadout().suit);
                 [...document.querySelectorAll('.suit-options button')].find(x=>x.textContent==='Probar'&&!x.disabled).click();
-                return read()!==before && JSON.stringify(NeonHangar.loadout().suit)===beforeState &&
+                return read()!==before && portrait.toDataURL()===face && JSON.stringify(NeonHangar.loadout().suit)===beforeState &&
                     document.querySelector('.locker-preview').textContent.includes('SIN EQUIPAR');
             })()`));
             assert.ok(await h.js(`(() => {

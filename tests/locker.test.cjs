@@ -29,11 +29,12 @@ function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile
     const doc = { createElement: k => new Element(k), createTextNode: t => Object.assign(new Element(), { textContent: t }),
         getElementById: id, querySelectorAll: () => Object.values(triggers), addEventListener() {},
         createElementNS: (namespaceURI, tag) => Object.assign(new Element(tag), { namespaceURI }) };
-    const window = { NeonCloud: cloud, dispatchEvent() {}, addEventListener() {} };
+    const portraits=[]; id('pilotPortrait').getContext=()=>({clearRect(){}});
+    const window = { NeonSpriteArt: {drawPilot: (_ctx,_x,_y,suit)=>portraits.push(suit)}, NeonCloud: cloud, dispatchEvent() {}, addEventListener() {} };
     const context = createContext({ window, document: doc, CustomEvent: class {},
         localStorage: { getItem: k => values.get(k), setItem: (k, v) => values.set(k, v) } });
     for(const f of ['game/suits.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
-    return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), wallet: id('wallet'), status: id('hangarMessage'), triggers, values };
+    return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), wallet: id('wallet'), status: id('hangarMessage'), name:id('pilotName'), portraits, triggers, values };
 }
 const itemStarts = (view, name) => view.body.find(e => e.tag === 'article' && e.text.trimStart().startsWith(name)).find(e => e.tag === 'button');
 
@@ -194,11 +195,14 @@ test('Nochebuena appears in Tienda for 2.000 neons, previews for free and persis
     assert.match(view.body.text,/VISTA PREVIA · SIN EQUIPAR/);
     assert.equal(view.api.loadout().suit.helmet,'default');
     assert.equal(view.wallet.textContent,'2.101');
+    assert.equal(view.name.textContent,'PILOTO INVITADO');
+    assert.equal(view.portraits.at(-1).helmet,'default', 'la prueba no altera el retrato');
     await find('2.000',row()).click();
     assert.equal(view.wallet.textContent,'101');
     assert.equal(view.api.loadout().suit.helmet,'default');
     await find('Equipar',row()).click();
-    assert.equal(hangar({},null,view.values).api.loadout().suit.helmet,'holiday');
+    assert.equal(view.portraits.at(-1).helmet,'holiday', 'el retrato cambia al equipar');
+    assert.equal(hangar({},null,view.values).portraits.at(-1).helmet,'holiday');
     const empty=hangar({neons:1999}); empty.triggers.shop.click();
     empty.body.find(e=>e.tag==='article' && e.text.trimStart().startsWith('Nochebuena')).find(e=>e.tag==='button').click();
     assert.equal(find('2.000',empty.body).disabled,true);
