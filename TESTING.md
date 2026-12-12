@@ -50,6 +50,13 @@ Aplica en orden todas las migraciones de [`supabase/migrations/`](supabase/migra
 
 Las pruebas usan usuarios sintéticos en transacciones con `ROLLBACK`. La verificación en PostgreSQL efímero con adaptadores mínimos de autenticación y Realtime comprueba el SQL, no el transporte Realtime de un servicio alojado. No ejecutes estas pruebas sobre producción.
 
+### Cuatro plazas online
+
+- `npm test`: cuatro pilotos en la simulación, entradas separadas por plaza, baja y regreso de un invitado, y la arena final al minuto 20. El adaptador de Realtime simulado comprueba los cuatro retratos y el reparto de desplazamientos.
+- `NEON_CREW_PREVIEW=1` con `npm run test:browser`: sala de prueba con 1, 2, 4 y 3 pilotos, a 360 y 1240 px. No se conecta a producción.
+- `tests/supabase-crew.sql`: cinco identidades sintéticas; comprueba el rechazo del quinto, acceso al canal solo de miembros, reutilización de plaza, bloqueo al iniciar y cierre. Ejecutar solo en una base de desarrollo con las migraciones aplicadas.
+- En Supabase de prueba: entra desde cuatro cuentas, comprueba los retratos equipados, arranca y verifica que cada piloto mueve solo a su personaje. La prueba de navegador independiente sigue cubriendo LAN a dos.
+
 ## Aceptación manual online
 
 1. Configura un despliegue de prueba y sigue la [guía de cuentas](docs/USUARIOS_Y_SOPORTE.md). Abre la misma URL en dos perfiles y crea usuarios distintos. Confirma alias, acceso, cierre de sesión y separación de saldos.

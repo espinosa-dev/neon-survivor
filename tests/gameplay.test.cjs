@@ -6,7 +6,7 @@ const here = path.join(__dirname, '..', 'public', 'game');
 const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
 const libs = ['world.js', 'enemies.js', 'skills.js', 'suits.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
-window.__test={start,update,onPacket,sendSnapshot,connect:connection=>{net=connection;},finalAI,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
+window.__test={start,update,onPacket,updateLobby,actor,sendSnapshot,connect:connection=>{net=connection;},finalAI,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
  get:()=>({P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
  set:o=>{if('mainTime' in o)mainTime=o.mainTime;if('t' in o)T=o.t;if('portal' in o)portal=o.portal;if('waveT' in o)waveT=o.waveT;if('spawnT' in o)spawnT=o.spawnT;}
 };})();`);
@@ -15,7 +15,7 @@ function setup(finalStart) {
     const map = new Map(), reports = [], listeners = {}; let starts = 0;
     function el(id) {
         if (map.has(id)) return map.get(id); const flags = new Set(), styles = {};
-        const v = { getContext: () => draws, getBoundingClientRect: () => ({ width: 1000, height: 620 }), style: styles, textContent: '', firstChild: { textContent: '' }, classList: { add: k => flags.add(k), remove: k => flags.delete(k), contains: k => flags.has(k), toggle: (k, on) => { if (on ?? !flags.has(k)) flags.add(k); else flags.delete(k) } }, setAttribute() { }, addEventListener() { }, close() { } };
+        const v = { children: [], getContext: () => draws, getBoundingClientRect: () => ({ width: 1000, height: 620 }), style: styles, textContent: '', firstChild: { textContent: '' }, classList: { add: k => flags.add(k), remove: k => flags.delete(k), contains: k => flags.has(k), toggle: (k, on) => { if (on ?? !flags.has(k)) flags.add(k); else flags.delete(k) } }, setAttribute() { }, addEventListener() { }, close() { } };
         v.appendChild = () => {}; v.append = () => {}; if (id === 'gameCanvas') v.parentElement = el('game-surface'); map.set(id, v); return v;
     }
     const sandbox = {
@@ -244,4 +244,38 @@ test('a late-phase leap keeps its landing point clear of the celestial pillars',
     const landing=boss.leap; assert.ok(landing && landing.r===162);
     assert.ok(landing.damage>34 && landing.duration>=1);
     assert.equal(world.skySolid(landing.x,landing.y,boss.r),false);
+});
+
+
+test('online host drives four distinct pilots, and a guest follows its own seat', () => {
+    const {g} = setup();
+    const outbound = [], roster = [0, 1, 2, 3].map(slot => ({ slot, name: 'pilot_' + slot, loadout: slot === 3 ? { hp: 2 } : {} }));
+    g.connect({isHost: true, transport: 'cloud', slot: 0, send: s => outbound.push(s)});
+    g.updateLobby({seats: roster});
+    g.start('host', 72, roster);
+    assert.deepEqual(Array.from(g.get().players, p => p.id), [0, 1, 2, 3]);
+    assert.ok(g.get().players[3].max > g.get().players[2].max);
+    const pos = g.get().players.map(p => [p.x,p.y]);
+    g.onPacket({type:'input',slot:1,keys:['KeyW']});
+    g.onPacket({type:'input',slot:2,keys:['KeyS']});
+    g.onPacket({type:'input',slot:3,keys:['KeyD']});
+    g.set({spawnT:Infinity}); g.update(.01);
+    const player = g.get().players;
+    assert.ok(player[1].y < pos[1][1] && player[2].y > pos[2][1] && player[3].x > pos[3][0]);
+    g.sendSnapshot();
+    for (const slot of [1, 2, 3]) {
+        const other = setup().g;
+        other.connect({isHost:false, transport:'cloud', slot, send(){}});
+        other.onPacket(structuredClone(outbound.at(-1)));
+        assert.equal(other.actor().id, slot);
+        assert.equal(other.get().players.length, 4);
+    }
+    g.updateLobby({seats: roster.filter(s => s.slot !== 2)});
+    assert.equal(player[2].offline, true);
+    assert.equal(player[1].offline, false);
+    g.updateLobby({seats: roster});
+    assert.equal(player[2].offline, false);
+    g.set({ mainTime:1199.999 }); g.update(.01);
+    assert.equal(g.get().boss.nm,'LA ETERNIDAD');
+    assert.equal(new Set(g.get().players.map(p => p.x)).size,4);
 });

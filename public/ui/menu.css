@@ -269,3 +269,17 @@
     .neon-balance { padding-inline:7px; gap:5px; }
     .neon-balance .neon-currency { width:20px; height:14px; }
 }
+
+
+/* Four Internet seats. The same pixel-art renderer draws the equipped pilot. */
+.room-slots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; padding:0; margin:9px 0; list-style:none; }
+.room-slots.hidden { display:none; }
+.room-slots li { display:flex; align-items:center; gap:7px; min-width:0; padding:5px; background:#101f36; border:1px solid #396381; }
+.room-slots li:first-child:not(.is-waiting) { border-color:#54ebdc; }
+.room-slots canvas { width:42px; height:42px; flex:none; image-rendering:pixelated; background:#090e1e; }
+.room-slots li.is-waiting { border-color:#344252; color:#b3bfce; background:#141c2b; }
+.room-slots li.is-waiting canvas { filter:grayscale(1); opacity:.52; }
+.room-slots li div { min-width:0; }
+.room-slots .room-pilot-name { display:block; line-height:1.35; overflow-wrap:anywhere; }
+.room-slots li small { display:block; margin-bottom:3px; }
+@media (max-width:380px) { .room-slots li { gap:4px; padding:4px; } .room-slots canvas { width:31px; height:31px; } }

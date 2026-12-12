@@ -2,11 +2,11 @@
 
 <img src="public/favicon.svg" width="92" height="92" alt="Casco azul del piloto de NEON SURVIVOR">
 
-Arcade de supervivencia espacial en pixel art. Sobrevive a las oleadas, equipa tu piloto y cruza agujeros negros para conseguir recompensas y fusionar habilidades. Juega solo, con otra persona en el mismo teclado o en una sala privada de dos pilotos por LAN o Internet.
+Arcade de supervivencia espacial en pixel art. Sobrevive a las oleadas, equipa tu piloto y cruza agujeros negros para conseguir recompensas y fusionar habilidades. Juega solo, con otra persona en el mismo teclado o en una sala privada de dos pilotos por LAN o de hasta cuatro por Internet.
 
 ## Jugar
 
-Abre [`index.html`](index.html) desde la raíz o directamente [`public/index.html`](public/index.html). **Solitario** y **Cooperativo · Mismo teclado** no necesitan instalación, cuenta ni conexión. Para LAN e Internet, sigue los pasos de [Cooperativo en dos equipos](#cooperativo-en-dos-equipos).
+Abre [`index.html`](index.html) desde la raíz o directamente [`public/index.html`](public/index.html). **Solitario** y **Cooperativo · Mismo teclado** no necesitan instalación, cuenta ni conexión. Para LAN e Internet, sigue los pasos de [Cooperativo en red](#cooperativo-en-red).
 
 El campo de juego ocupa la ventana completa. El botón de pantalla completa durante la partida, o **Ajustes → Audio y vídeo → Modo pantalla completa**, permite ocultar también la interfaz del navegador si este lo admite. La pestaña usa un [favicon SVG del juego](public/favicon.svg), incluido en la compilación.
 
@@ -67,7 +67,7 @@ El disparo es automático. En cooperativo se comparten experiencia, oleadas y el
 - **La Eternidad.** A los **20:00** te lleva al **Espejo Celeste**, una arena cerrada azul claro, más amplia que las rupturas y con dos pilares. Su vida escala con el nivel y el tamaño del equipo. Cambia de fase al 75 %, 50 % y 25 % de vida e invoca minijefes cada vez más deprisa. Además de disparar, salta fuera de la vista, marca el punto de caída con un círculo rosa y golpea al aterrizar. Sal del círculo antes de que se llene. Puedes vencerla en cuanto agotes su vida: no hay minuto mínimo de victoria.
 - **Neones y contratos.** Ganas neones por resultados y recompensas. Hay dos contratos diarios y dos semanales activos: los diarios se renuevan a las 00:00 UTC y los semanales el lunes a las 00:00 UTC. El momento en que termina la run determina a qué periodo suma. Reclama antes de que caduquen. El progreso de invitado se queda en el navegador; el de una cuenta se guarda en Supabase y no se mezcla con el de invitado.
 
-## Cooperativo en dos equipos
+## Cooperativo en red
 
 ### Red local (LAN)
 
@@ -91,7 +91,7 @@ Prepara y prueba el flujo primero en proyectos de **desarrollo**:
    8. [`202612110006_holiday_suit.sql`](supabase/migrations/202612110006_holiday_suit.sql): conjunto Nochebuena por 2.000 neones.
 2. En **Realtime Settings**, deshabilita **Allow public access** solo en el proyecto dedicado. Las salas online usan canales privados autorizados para sus dos integrantes.
 3. Importa el repositorio en Vercel o usa un despliegue de prueba. [`vercel.json`](vercel.json) usa `npm ci`, `npm run build` y publica `dist/`. Configura `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en el entorno correspondiente. Usa solo una clave publicable, nunca `service_role` ni una clave secreta.
-4. Abre el **mismo despliegue** en dos perfiles, inicia sesión con usuarios diferentes y elige **Cooperativo en red → Internet**. Comparte con el segundo piloto el enlace y el código de seis caracteres.
+4. Abre el **mismo despliegue** en dos a cuatro perfiles, inicia sesión con usuarios diferentes y elige **Cooperativo en red → Internet**. Comparte el enlace y el código de seis caracteres. El anfitrión ocupa la primera plaza; las otras tres muestran el nombre y el aspecto equipado de cada piloto conectado. La partida puede empezar con dos, tres o cuatro y se cierra a nuevos jugadores al iniciarla.
 
 Para probar la cuenta en localhost, copia [`.env.example`](.env.example) a `.env.local`, completa las variables públicas y ejecuta `npm ci`, `npm run build` y `npm start`. El valor opcional `NEON_SUPPORT_FORM_ID` activa la solicitud privada de ayuda; no se configura con un correo electrónico.
 

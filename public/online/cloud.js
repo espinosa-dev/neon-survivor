@@ -102,27 +102,38 @@
     }
     async function open(code, handlers) {
         const db = await need();
-        const room = await rpc(code ? 'neon_room_join' : 'neon_room_create', code ? { p_code: code } : {});
-        if (!room?.topic || !room?.code || !['host', 'guest'].includes(room.role)) throw Error('El servidor no devolvió una sala válida.');
-        const isHost = room.role === 'host';
+        const room = await rpc('neon_crew_connect', { p_code: code || null });
+        if (!room?.topic || !room?.code || !Number.isInteger(room.slot) || room.slot < 0 || room.slot > 3 || (room.slot === 0 ? room.role !== 'host' : room.role !== 'guest')) throw Error('El servidor no devolvió una sala válida.');
+        const isHost = room.slot === 0, uid = session.user.id;
+        const info = () => ({ slot: room.slot, name: state.name, loadout: window.NeonHangar?.loadout?.() || {} });
         const channel = db.channel(room.topic, { config: { private: true, broadcast: { ack: false, self: false }, presence: { key: session.user.id } } });
-        let active = false, closed = false, readyOnce = false, peerGone = false, lastSend = 0, timer = null, pending = null;
-        const peer = isHost ? 'guest' : 'host';
+        let active = false, closed = false, readyOnce = false, lastSend = 0, timer = null, pending = null;
+        const departed = new Set();
+        let seats = [];
         function lobby() {
             if (!active || closed) return;
-            const list = Object.values(channel.presenceState()).flat();
-            handlers.lobby({ host: isHost || (!peerGone && list.some(p => p.role === 'host')), guest: !isHost || (!peerGone && list.some(p => p.role === 'guest')) })
+            const bySlot = new Map([[room.slot, { ...info(), uid }]]);
+            for (const [member, entries] of Object.entries(channel.presenceState())) {
+                if (member === uid || departed.has(member)) continue;
+                const p = entries.at(-1);
+                if (!p || !Number.isInteger(p.slot) || p.slot < 0 || p.slot > 3 || bySlot.has(p.slot)) continue;
+                bySlot.set(p.slot, { uid: member, slot: p.slot, name: /^[a-z0-9][a-z0-9_]{2,23}$/i.test(p.name) ? p.name : 'Piloto ' + (p.slot + 1), loadout: p.loadout || {} });
+            }
+            seats = [...bySlot.values()].sort((a,b) => a.slot - b.slot);
+            handlers.lobby({ seats });
         }
         channel.on('presence', { event: 'sync' }, () => {
-            if (Object.values(channel.presenceState()).flat().some(p => p.role === peer)) peerGone = false;
+            for (const member of departed) if (!channel.presenceState()[member]) departed.delete(member);
             lobby();
         });
-        channel.on('broadcast', { event: 'leave' }, ({ payload }) => { if (payload?.role === peer) { peerGone = true; lobby() } });
-        channel.on('broadcast', { event: 'packet' }, ({ payload }) => { if (!closed && payload?.type === (isHost ? 'input' : 'state')) handlers.packet(payload) });
+        channel.on('broadcast', { event: 'leave' }, ({ payload }) => { if (seats.some(s => s.uid === payload?.uid && s.slot === payload.slot)) { departed.add(payload.uid); lobby() } });
+        channel.on('broadcast', { event: 'packet' }, ({ payload }) => { if (!closed && payload?.type === (isHost ? 'input' : 'state') && seats.some(s => s.uid === payload.sender && s.slot === payload.slot && (isHost ? s.slot > 0 : s.slot === 0))) handlers.packet(payload) });
         async function dispose() {
+            clearInterval(lease);
             await db.removeChannel(channel);
-            try { await rpc('neon_room_leave', { p_code: room.code }) } catch { }
+            try { await rpc('neon_crew_leave', { p_code: room.code }) } catch { }
         }
+        const lease = isHost ? null : setInterval(() => { if (!closed && active) void rpc('neon_crew_touch', { p_code: room.code }).catch(() => handlers.error()); }, 15000);
         let posting = false;
         function flush() {
             if (!active || closed || !pending || posting) return;
@@ -138,7 +149,7 @@
                     if (closed) return;
                     if (status === 'SUBSCRIBED') {
                         active = true;
-                        void channel.track({ role: room.role }).then(track => {
+                        void channel.track(info()).then(track => {
                             if (closed) return;
                             if (track !== 'ok') { if (!readyOnce) { clearTimeout(timeout); reject(Error('No se pudo anunciar el piloto en la sala.')) } else handlers.error(); return }
                             if (!readyOnce) { readyOnce = true; clearTimeout(timeout); resolve() }
@@ -154,15 +165,16 @@
             });
         } catch (error) { closed = true; void dispose(); throw error }
         return {
-            code: room.code, isHost, transport: 'cloud',
+            code: room.code, isHost, slot: room.slot, transport: 'cloud', lobby,
+            launch: slots => rpc('neon_crew_launch', { p_code: room.code, p_slots: slots }),
             send(frame, urgent = false) {
                 if (closed || frame?.type !== (isHost ? 'state' : 'input')) return;
-                if (pending?.st === 'ended' && !urgent) return; pending = frame; flush()
+                if (pending?.st === 'ended' && !urgent) return; pending = { ...frame, sender: uid, slot: room.slot }; flush()
             },
             close() {
                 if (closed) return; closed = true; clearTimeout(timer); pending = null;
                 if (active) {
-                    const send = channel.send({ type: 'broadcast', event: 'leave', payload: { role: room.role } });
+                    const send = channel.send({ type: 'broadcast', event: 'leave', payload: { uid, slot: room.slot } });
                     void Promise.race([send, new Promise(r => setTimeout(r, 500))]).catch(() => { }).then(dispose);
                 } else void dispose();
             }

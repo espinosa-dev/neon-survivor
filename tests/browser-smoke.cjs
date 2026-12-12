@@ -74,7 +74,7 @@ const checkWordmark = tab => tab.js(`(() => {
 })()`);
 async function acquireFirst(tab, pick = tab, inspect) {
     // Only the disposable test copy of game.js exposes this deterministic XP fixture.
-    await tab.js("window.__smokeLevel()");
+    await tab.js("window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeLevel()");
     await until(() => tab.js("!document.querySelector('#lvlMenu').classList.contains('hidden')"), 'primera mejora por XP', 40000);
     assert.equal(await tab.js("document.querySelectorAll('#lvlMenu .choice-row').length"), 3);
     if (inspect) await inspect(tab);
@@ -92,13 +92,40 @@ async function main() {
         const gameFile = path.join(fixture, 'public', 'game', 'game.js');
         const game = await fs.readFile(gameFile,'utf8');
         assert.match(game, /\}\)\(\);\s*$/);
-        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; P.xp = P.next; lvUp(); }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
+        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; P.xp = P.next; lvUp(); }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
         server = spawn(process.execPath, ['server/lan.cjs'], { cwd: fixture, env: { ...process.env, PORT: '0', HOST: '127.0.0.1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
         let captured = ''; server.stdout.on('data', d => captured += d.toString());
         const serverPort = await until(() => captured.match(/localhost:(\d+)/)?.[1], 'arranque del servidor');
         browser = spawn(exe, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--disable-background-networking', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--window-size=1240,805', 'about:blank'], { windowsHide: true, stdio: 'ignore' });
         const port = await until(async () => (await fs.readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split(/\r?\n/)[0], 'arranque de Chrome');
         const h = await tab(port); tabs.push(h);
+
+        if (process.env.NEON_CREW_PREVIEW) {
+            await h.visit('http://127.0.0.1:' + serverPort + '/');
+            for (const width of [1240, 360]) {
+                await h.viewport(width, 800);
+                for (const count of [1, 2, 4, 3]) {
+                    await h.js('window.__smokeCrew(' + count + ')');
+                    const info = await h.js(`(() => {
+                        const board = document.querySelector('#roomSlots');
+                        const tl = [...board.children];
+                        return { names: tl.map(t=>t.querySelector('.room-pilot-name').textContent),
+                          waiting: tl.filter(t=>t.classList.contains('is-waiting')).length,
+                          faded: tl.length===4 && tl.filter(t=>t.classList.contains('is-waiting')).every(t=>getComputedStyle(t.querySelector('canvas')).filter.includes('grayscale')),
+                          pixels: tl.every(t=>{const c=t.querySelector('canvas');return c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0)}),
+                          over: board.scrollWidth-board.clientWidth,
+                          canLaunch: !document.querySelector('#netLaunch').disabled };
+                    })()`);
+                    assert.deepEqual(info.names, Array.from({length:4},(_,i)=>i<count?'tripulante_'+i:'Esperando piloto'));
+                    assert.equal(info.waiting, 4-count);
+                    assert.ok(info.faded && info.pixels && info.over <= 1);
+                    assert.equal(info.canLaunch, count>=2);
+                }
+            }
+            console.log('OK: cuatro plazas online, espera gris, retratos, entrada/salida y 360/1240 px.');
+            return;
+        }
+
         if (process.env.NEON_TEST_URL) {
             const url = new URL(process.env.NEON_TEST_URL);
             if (url.protocol !== 'https:') throw Error('NEON_TEST_URL debe usar HTTPS.');

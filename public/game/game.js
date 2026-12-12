@@ -14,9 +14,9 @@
     new ResizeObserver(resize).observe(cv);
     const connected = () => location.protocol === 'http:' || location.protocol === 'https:';
     const guests = () => mode === 'guest'; const hosting = () => mode === 'host';
-    const actor = () => players[guests() ? 1 : 0];
-    const active = () => players.filter(p => p.hp > 0);
-    function closestPlayer(x, y) { let chosen = null, d = Infinity; for (const p of players) if (p.hp > 0) { const q = (p.x - x) ** 2 + (p.y - y) ** 2; if (q < d) { d = q; chosen = p } } return chosen }
+    const actor = () => guests() ? players.find(p => p.id === (net?.slot ?? 1)) : players[0];
+    const active = () => players.filter(p => p.hp > 0 && !p.offline);
+    function closestPlayer(x, y) { let chosen = null, d = Infinity; for (const p of active()) { const q = (p.x - x) ** 2 + (p.y - y) ** 2; if (q < d) { d = q; chosen = p } } return chosen }
     function makePlayer(id, provided = {}) { const spec = window.NeonSuits.startingStats(provided); return { id, ...spec, suit: window.NeonSuits?.normalize(provided.suit, provided.skin), skin: Object.hasOwn(window.NeonSuits.colours, provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp: spec.max, lvl: 1, xp: 0, next: 6, inv: 0, dash: 0, slots: Skills.create(), shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, rate: 1, multi: 1, pierce: 0, mag: 95, orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
     const moves = {
         solo: ['KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft', 'KeyS', 'ArrowDown', 'KeyW', 'ArrowUp'],
@@ -89,7 +89,8 @@
         au = au || (window.AudioContext ? new AudioContext() : null); au?.resume().catch(() => { });
         show('game'); resize(); st = 'playing'; paused = false; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = []; keys = {}; T = 0; wave = 1; waveT = 0; kills = 0; score = 0; boss = null; spawnT = .65; shake = 0; hurtF = 0; opts = []; portal = null; arena = null; riftMode = false; riftWins = 0; mainTime = 0; nextPortalAt = RIFT_EVERY; nextPortalLevel = 7; portalGateAt = RIFT_MIN_GAP; riftPhase = ''; world = World.createRun?.(); finalStarted = false; rewarding = false; pickSerial = 0; arenaLeft = 0; syncPortalHint();
         try { void Promise.resolve(window.NeonCloud?.beginRun?.()).catch(console.error) } catch (e) { console.error(e) }
-        players = Array.from({ length: mode === 'solo' ? 1 : 2 }, (_, i) => makePlayer(i, i ? (mode === 'host' ? coopLoadout : {}) : upgrades())); P = players[0];
+        const seats = mode === 'host' && Array.isArray(coopLoadout) ? coopLoadout : mode === 'solo' ? [] : [{ slot: 1, loadout: mode === 'host' ? coopLoadout : {} }];
+        players = [makePlayer(0, upgrades()), ...seats.filter(s => s.slot > 0).map(s => makePlayer(s.slot, s.loadout))]; P = players[0];
         setModeUI(); refreshLayers(); ensureHud(); centerCam(true); bn(mode === 'solo' ? 'OLEADA 1' : 'OPERACIÓN COOPERATIVA'); last = performance.now();
         const id = run; if (hosting()) startHostClock(id); requestAnimationFrame(now => loop(now, id));
     }
@@ -135,7 +136,7 @@
     function enterRift() {
         arena = { players: players.map(p => ({ ...p, slots: Skills.clone(p.slots) })), E, B, EB, G, PK, FX, FT, RG, boss, at: T, failed: false };
         riftMode = true; riftPhase = 'fight'; portal = null; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = [];
-        players = players.map((p, i) => ({ ...p, slots: Skills.clone(p.slots), x: i ? 42 : -42, y: 140, hp: p.hp > 0 ? Math.max(p.hp, p.max * .65) : p.max * .3, inv: 1.25, revive: 0, dash: 0, shoot: 0 }));
+        players = players.map((p, i) => ({ ...p, slots: Skills.clone(p.slots), x: players.length === 1 ? -42 : (i - (players.length - 1) / 2) * 84, y: 140, hp: p.hp > 0 ? Math.max(p.hp, p.max * .65) : p.max * .3, inv: 1.25, revive: 0, dash: 0, shoot: 0 }));
         P = players[0]; spawnBoss(riftWins % 2); centerCam(true); syncPortalHint();
     }
     function returnFromRift(won) {
@@ -180,7 +181,7 @@
         if (!active().length) return;
         finalStarted = true; portal = null; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = [];
         for (const p of players) {
-            p.x = players.length > 1 ? (p.id ? 53 : -53) : 0; p.y = 147;
+            p.x = (players.indexOf(p) - (players.length - 1) / 2) * 106; p.y = 147;
             p.dash = 0; p.inv = Math.max(p.inv, 1.5);
         }
         const hp = Foes.finalHealth(P.lvl, players.length);
@@ -309,11 +310,11 @@
     function update(dt) {
         T += dt; if (!riftMode) { if (!finalStarted) waveT += dt; mainTime += dt } hurtF = Math.max(0, hurtF - dt * 2); shake = Math.max(0, shake - dt * 30);
         const primary = players[0], lim = mode === 'local' && players[1] && primary.hp > 0 && players[1].hp > 0;
-        for (const p of players) if (p.hp > 0) movePlayer(dt, p, p.id ? (mode === 'local' ? keys : remoteKeys) : keys, mode === 'local' ? (p.id ? moves.p2 : moves.p1) : mapControls(!!p.id));
+        for (const p of active()) movePlayer(dt, p, p.id ? (mode === 'local' ? keys : remoteKeys[p.id] || {}) : keys, mode === 'local' ? (p.id ? moves.p2 : moves.p1) : mapControls(!!p.id));
         P = primary;
         if (lim) { const p = players[1]; const mx = (p.x + P.x) / 2, my = (p.y + P.y) / 2; const ox = cl((p.x - P.x) / 2, -vw * .39, vw * .39), oy = cl((p.y - P.y) / 2, -vh * .36, vh * .36); p.x = mx + ox; P.x = mx - ox; p.y = my + oy; P.y = my - oy; resolveBattle(p); resolveBattle(P) }
         if (!riftMode && !finalStarted && mainTime >= finalStart) startFinal();
-        if (!riftMode && !finalStarted) world?.tick(dt, seed, players, { claim: (p, o) => {
+        if (!riftMode && !finalStarted) world?.tick(dt, seed, active(), { claim: (p, o) => {
             const old = p.hp; p.hp = Math.min(p.max, p.hp + o.heal); primary.xp += o.xp; score += 60;
             FT.push({ x: o.x, y: o.y - 22, t: '+' + o.xp + ' XP / +' + Math.round(p.hp - old) + ' HP', l: 1.3, c: '#a4ffcf' });
             fx(o.x, o.y, '#a4ffcf', 22, 120); sfx('lvl');
@@ -326,7 +327,7 @@
             if (!portal && (mainTime >= nextPortalAt || mainTime >= portalGateAt && P.lvl >= nextPortalLevel)) openPortal();
             if (portal && active().some(p => hyp(p.x - portal.x, p.y - portal.y) < 34)) { enterRift(); return }
         }
-        if (!arena) for (const dead of players) if (dead.hp <= 0) {
+        if (!arena) for (const dead of players) if (dead.hp <= 0 && !dead.offline) {
             const ally = closestPlayer(dead.x, dead.y);
             dead.revive = ally && hyp(ally.x - dead.x, ally.y - dead.y) < 66 ? dead.revive + dt : Math.max(0, dead.revive - dt * 1.2);
             if (dead.revive >= 2) { dead.hp = Math.ceil(dead.max * .3); dead.inv = 2; dead.revive = 0; fx(dead.x, dead.y, '#94ffc2', 24, 120); sfx('lvl'); bn('P' + (dead.id + 1) + ' REANIMADO') }
@@ -376,7 +377,8 @@
     }
     const outfits = { ember: ['#ffd4c3', '#a15a4f', '#fff085', '#c2544f'], ion: ['#dfecfd', '#5057a6', '#a4ffef', '#645bc5'], void: ['#ead7ff', '#62448c', '#fc95e9', '#78449b'] };
     const COLOR = [['#d9e7f2', '#638aab', '#6affed', '#2a657d'], ['#ffcadc', '#976b99', '#fff1a7', '#915279']];
-    const RIM = ['#5af4f5', '#ff8ab7'];
+    COLOR.push(['#c6f0bf','#518b70','#c7ff9a','#34583b'],['#e3ceff','#916caf','#efc2ff','#593d7d']);
+    const RIM = ['#5af4f5', '#ff8ab7', '#b7ff99', '#d6afff'];
     const vis = (x, y, pad = 110) => x >= cam.x - pad && x <= cam.x + vw + pad && y >= cam.y - pad && y <= cam.y + vh + pad;
     function block(x, y, w, h, c) { cx.fillStyle = c; cx.fillRect(Math.round(x), Math.round(y), w, h) }
     function groundShadow(x, y, r) { block(x - r, y, r * 2, 4, '#080c18aa'); block(x - r + 4, y - 2, r * 2 - 8, 8, '#080c18aa') }
@@ -484,7 +486,7 @@
     }
     function hud() {
         if (fr++ % 5) return;
-        const p = actor() || P, ally = players.find(a => a !== p); paintSkillDeck(p);
+        const p = actor() || P, allies = players.filter(a => a !== p), ally = allies.find(a => !a.offline) || allies[0]; paintSkillDeck(p);
         $('hpFill').style.width = p.hp / p.max * 100 + '%'; $('xpFill').style.width = cl(P.xp / P.next, 0, 1) * 100 + '%';
         paintClock(); syncPortalHint();
         $('sHp').textContent = Math.ceil(p.hp) + '/' + p.max;
@@ -493,7 +495,7 @@
         if (ally) {
             $('allyState').textContent = ally.hp > 0 ? 'P' + (ally.id + 1) + ' · ' + Math.ceil(ally.hp) + '/' + ally.max + ' HP' : 'P' + (ally.id + 1) + ' CAÍDO · ACÉRCATE';
             $('allyFill').style.width = (ally.hp > 0 ? 100 * ally.hp / ally.max : 50 * ally.revive) + '%';
-            $('allyAbilities').textContent = ally.hp > 0 ? ally.slots.filter(s => s && !s.left).length + ' HABILIDADES LISTAS' : 'REANIMACIÓN · ' + Math.round(ally.revive * 50) + '%';
+            $('allyAbilities').textContent = allies.length > 1 ? allies.map(a => 'P' + (a.id + 1) + ' ' + (a.offline ? '—' : Math.ceil(a.hp) + ' HP')).join(' · ') : ally.hp > 0 ? ally.slots.filter(s => s && !s.left).length + ' HABILIDADES LISTAS' : 'REANIMACIÓN · ' + Math.round(ally.revive * 50) + '%';
         }
         if (boss) $('bossFill').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
         $('sectorXY').textContent = Math.floor(p.x / World.CELL) + ' : ' + Math.floor(p.y / World.CELL)
@@ -624,13 +626,56 @@
         marker.style.left = (vw / 2 + dx * t) + 'px'; marker.style.top = (vh / 2 + dy * t) + 'px';
     }
     const emptyActions = () => ({ s0: 0, s1: 0, s2: 0, s3: 0, pick: 0 });
-    let net = null, netGuestLoadout = {}, guestActions = emptyActions(), hostActions = emptyActions();
+    let net = null, netGuestLoadout = {}, crewSeats = [], launching = false, guestActions = emptyActions(), hostActions = {};
     const actionCodes = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
     const netChoice = () => $('networkTransport')?.value === 'cloud' ? 'cloud' : 'lan';
     const netClient = () => netChoice() === 'cloud' ? window.NeonCloud : window.NeonNet;
     function lobbyText(t) { $('netStatus').textContent = t }
+
+    function paintRoomSlots(seats = []) {
+        const board = $('roomSlots');
+        if (!board) return;
+        board.classList.toggle('hidden', net?.transport !== 'cloud');
+        const bySlot = new Map(seats.map(p => [p.slot, p]));
+        for (const tile of board.children) {
+            const slot = Number(tile.dataset.slot), pilot = bySlot.get(slot);
+            const c = tile.querySelector('canvas'), name = tile.querySelector('.room-pilot-name');
+            const loadout = pilot?.loadout || {};
+            const suit = window.NeonSuits.normalize(loadout.suit, loadout.skin);
+            const signature = JSON.stringify([pilot?.name, suit]);
+            if (tile.dataset.painted === signature) continue;
+            tile.dataset.painted = signature;
+            tile.classList.toggle('is-waiting', !pilot);
+            name.textContent = pilot?.name || 'Esperando piloto';
+            const ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, c.width, c.height);
+            window.NeonSpriteArt?.drawPilot(ctx, c.width / 2, c.height / 2, suit, 0, { size: 37 });
+        }
+    }
+    function updateCrewLobby(info) {
+        crewSeats = info.seats;
+        paintRoomSlots(crewSeats);
+        const liveSlots = new Set(crewSeats.map(p => p.slot));
+        $('netLaunch').disabled = launching || !net.isHost || !liveSlots.has(0) || liveSlots.size < 2;
+        if (hosting() && players.length && (st === 'playing' || st === 'levelup')) {
+            for (const p of players.slice(1)) {
+                const offline = !liveSlots.has(p.id);
+                if (offline && !p.offline) { delete remoteKeys[p.id]; bn('P' + (p.id + 1) + ' DESCONECTADO') }
+                p.offline = offline;
+            }
+        }
+        if (guests() && !liveSlots.has(0) && netWasActive) {
+            bn('ANFITRIÓN DESCONECTADO');
+            netWasActive = false;
+        }
+        if (!$('netLobby').open) return;
+        lobbyText(net.isHost ? liveSlots.size + '/4 PILOTOS CONECTADOS' :
+            (liveSlots.has(0) ? 'Esperando a que el anfitrión inicie la partida.' : 'Esperando conexión con el anfitrión.'));
+    }
+
     function updateLobby(info) {
         if (!net || !info) return;
+        if (net.transport === 'cloud' && Array.isArray(info.seats)) { updateCrewLobby(info); return }
         $('roomToken').textContent = net.code;
         $('netLaunch').disabled = !net.isHost || !info.host || !info.guest;
         if (!net.isHost && info.host && info.guest) net.send({ type: 'input', keys: [], loadout: upgrades() });
@@ -638,7 +683,7 @@
             const ready = !!(info.host && info.guest);
             if (st === 'playing' || st === 'levelup') {
                 if (ready) netWasActive = true;
-                else if (netWasActive) { remoteKeys = {}; hostActions = emptyActions(); if (hosting()) setPause(true); bn(hosting() ? 'COMPAÑERO DESCONECTADO · ESC PARA SEGUIR' : 'ANFITRIÓN DESCONECTADO'); netWasActive = false }
+                else if (netWasActive) { remoteKeys = {}; hostActions = {}; if (hosting()) setPause(true); bn(hosting() ? 'COMPAÑERO DESCONECTADO · ESC PARA SEGUIR' : 'ANFITRIÓN DESCONECTADO'); netWasActive = false }
             }
         }
         if (!$('netLobby').open) return;
@@ -646,12 +691,13 @@
     }
     function showCode() {
         $('roomCard').classList.remove('hidden'); $('roomToken').textContent = net.code;
+        paintRoomSlots();
         $('roomURL').textContent = location.origin; $('roomURL').href = location.origin;
         const hint = $('roomShareHint'); if (hint) hint.firstChild.textContent = net.transport === 'cloud' ? 'Comparte el código y esta dirección: ' : 'En otro PC usa la dirección «En la red local» de la terminal. Este PC: ';
         $('netLaunch').classList.toggle('hidden', !net.isHost);
     }
     function openLobby() {
-        if (net) net.close(); net = null; netGuestLoadout = {}; mode = 'solo'; hostActions = emptyActions(); guestActions = emptyActions();
+        if (net) net.close(); net = null; netGuestLoadout = {}; crewSeats = []; mode = 'solo'; hostActions = {}; guestActions = emptyActions();
         if (st === 'ended') backToMenu();
         $('roomCard').classList.add('hidden'); $('netLaunch').disabled = true;
         const chooser = $('networkTransport'), cloud = window.NeonCloud?.status?.();
@@ -671,15 +717,15 @@
         lobbyText(online ? 'Crea una sala por Internet o únete con el código.' : 'Crea una sala en la misma red o únete con el código.');
     }
     window.addEventListener('neon:account', () => { if ($('netLobby').open && !net && !$('networkTransport').disabled) syncNetChooser() });
-    $('networkTransport')?.addEventListener('change', () => { $('networkTransport').dataset.chosen = '1'; if (net) net.close(); net = null; netGuestLoadout = {}; $('roomCard').classList.add('hidden'); $('netLaunch').disabled = true; syncNetChooser() });
+    $('networkTransport')?.addEventListener('change', () => { $('networkTransport').dataset.chosen = '1'; if (net) net.close(); net = null; netGuestLoadout = {}; crewSeats = []; $('roomCard').classList.add('hidden'); $('netLaunch').disabled = true; syncNetChooser() });
     async function requestRoom(code) {
         if (!netClient()?.open) return;
-        if (net) net.close(); net = null; netGuestLoadout = {};
+        if (net) net.close(); net = null; netGuestLoadout = {}; crewSeats = [];
         const transport = netChoice(), selector = $('networkTransport'); selector.disabled = true;
         $('netCreate').disabled = $('netJoin').disabled = true; lobbyText('Conectando…');
         try {
             const conn = await netClient().open(code, { lobby: updateLobby, packet: onPacket, error: () => lobbyText('Intentando recuperar la conexión…') });
-            if (!$('netLobby').open) { conn.close(); return } net = Object.assign({}, conn, { transport }); showCode(); lobbyText(conn.isHost ? 'Sala lista. Comparte el código.' : 'Conectado. Esperando al anfitrión.');
+            if (!$('netLobby').open) { conn.close(); return } net = Object.assign({}, conn, { transport }); showCode(); lobbyText(conn.isHost ? 'Sala lista. Comparte el código.' : 'Conectado. Esperando al anfitrión.'); conn.lobby?.();
         } catch (e) { lobbyText(e.message || 'No se pudo conectar al servidor.') }
         finally { selector.disabled = false; $('netCreate').disabled = $('netJoin').disabled = false }
     }
@@ -688,9 +734,23 @@
     $('joinForm').onsubmit = e => { e.preventDefault(); const code = $('roomCode').value.trim().toUpperCase(); const size = netChoice() === 'cloud' ? 6 : 5; if (new RegExp('^[A-Z0-9]{' + size + '}$').test(code)) requestRoom(code); else lobbyText('Introduce un código válido de ' + size + ' caracteres.') };
     $('netClose').onclick = () => $('netLobby').close();
     $('netLobby').addEventListener('close', () => { if (net && st === 'menu') { net.close(); net = null } });
-    $('netLaunch').onclick = () => {
-        if (!net?.isHost || $('netLaunch').disabled) return;
-        start('host', undefined, netGuestLoadout); netWasActive = true; $('netLobby').close(); sendSnapshot()
+    $('netLaunch').onclick = async () => {
+        if (!net?.isHost || $('netLaunch').disabled || launching) return;
+        const conn = net;
+        let team = netGuestLoadout;
+        if (conn.transport === 'cloud') {
+            team = crewSeats.filter(s => s.slot > 0);
+            if (!team.length) return;
+            launching = true; $('netLaunch').disabled = true;
+            try {
+                if (!await conn.launch(team.map(s => s.slot))) throw Error('La sala cambió. Comprueba los pilotos conectados.');
+            } catch (e) {
+                if (net === conn) { $('netLaunch').disabled = false; lobbyText(e.message); }
+                return;
+            } finally { launching = false; }
+            if (net !== conn) return;
+        }
+        start('host', undefined, team); netWasActive = true; $('netLobby').close(); sendSnapshot()
     };
     function sendInput() {
         if (!net || !guests()) return;
@@ -708,18 +768,21 @@
     function onPacket(s) {
         if (!net || !s) return;
         if (s.type === 'input' && net.isHost) {
+            const slot = net.transport === 'cloud' ? s.slot : 1;
+            if (net.transport === 'cloud' && !crewSeats.some(p => p.slot === slot && slot > 0)) return;
+            const player = players.find(p => p.id === slot);
             if (s.loadout && typeof s.loadout === 'object') {
-                netGuestLoadout = s.loadout;
-                if (hosting() && T < 2 && players[1]) { const p = players[1], set = makePlayer(1, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod }) }
+                if (net.transport !== 'cloud') netGuestLoadout = s.loadout;
+                if (hosting() && T < 2 && player) { const p = player, set = makePlayer(slot, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod }) }
             }
-            if (!hosting()) return;
-            remoteKeys = {}; for (const k of Array.isArray(s.keys) ? s.keys : []) if (actionCodes.includes(k)) remoteKeys[k] = true;
-            for (const a of ['s0', 's1', 's2', 's3', 'pick']) if (Number.isSafeInteger(s[a]) && s[a] > hostActions[a]) {
-                hostActions[a] = s[a]; if (a === 'pick') { if (s.level === pickSerial) pickLv(s.choice) } else activate(players[1], Number(a[1]))
+            if (!hosting() || !player || player.offline) return;
+            const controls = remoteKeys[slot] = {}, actions = hostActions[slot] ||= emptyActions(); for (const k of Array.isArray(s.keys) ? s.keys : []) if (actionCodes.includes(k)) controls[k] = true;
+            for (const a of ['s0', 's1', 's2', 's3', 'pick']) if (Number.isSafeInteger(s[a]) && s[a] > actions[a]) {
+                actions[a] = s[a]; if (a === 'pick') { if (s.level === pickSerial) pickLv(s.choice) } else activate(player, Number(a[1]))
             }
             return;
         }
-        if (s.type !== 'state' || net.isHost || !Array.isArray(s.players) || s.players.length !== 2) return;
+        if (s.type !== 'state' || net.isHost || !Array.isArray(s.players) || s.players.length < 2 || s.players.length > (net.transport === 'cloud' ? 4 : 2) || s.players[0]?.id !== 0 || !s.players.some(p => p?.id === (net.slot ?? 1)) || new Set(s.players.map(p => p?.id)).size !== s.players.length || s.players.some(p => !Number.isInteger(p?.id) || p.id < 0 || p.id > 3)) return;
         // LAN and Internet use the same host state. Do not enter the final arena
         // from a host that is still running the old 30-second test page.
         if ((s.finalStarted || s.boss?.final) && (!Number.isFinite(s.mainTime) || s.mainTime < finalStart)) {
@@ -730,7 +793,7 @@
         }
 
         const initial = !guests() || st === 'menu';
-        if (initial) { start('guest', s.seed); netWasActive = true; $('netLobby').close() }
+        if (initial) { start('guest', s.seed); netWasActive = true; $('netLobby').close() } else netWasActive = true;
         const old = remoteBrief;
         seed = s.seed; T = s.T; wave = s.wave; kills = s.kills; score = s.score; riftMode = !!s.riftMode; finalStarted = !!(s.finalStarted || s.boss?.final); portal = s.portal; mainTime = s.mainTime; riftWins = s.riftWins || 0; riftPhase = s.riftPhase || ''; world?.restore(s.world); rewarding = !!s.rewarding; pickSerial = s.pickSerial || 0; arenaLeft = s.arenaLeft || 0;
         players = s.players; P = players[0]; E = s.E; B = s.B; EB = s.EB; G = s.G; PK = s.PK; FX = s.FX; FT = s.FT; RG = s.RG; boss = s.boss;
