@@ -44,7 +44,7 @@
     async function rpc(name, args = {}, account = true) {
         const db = await need(account);
         const { data, error } = await db.rpc(name, args);
-        if (error) throw Error(why(error));
+        if (error) throw Object.assign(Error(why(error)), { code: error.code });
         return data;
     }
     function pilotName(value) {
@@ -98,7 +98,16 @@
         const issued = await ticket;
         if (!issued || issued.uid !== session?.user?.id) throw Error('No se pudo sincronizar el inicio de esta partida. No se publicó su resultado.');
         const int = (k) => Math.max(0, Math.floor(Number(result[k]) || 0));
-        return rpc('neon_submit_run', { p_run: issued.id, p_time: int('time'), p_score: int('score'), p_kills: int('kills'), p_rifts: int('rifts'), p_mode: result.mode });
+        const params = { p_run: issued.id, p_time: int('time'), p_score: int('score'), p_kills: int('kills'), p_rifts: int('rifts'), p_mode: result.mode };
+        const damage = Number.isFinite(result.eternityDamage) ? Math.min(1e8, int('eternityDamage')) : 0;
+        if (params.p_time < 1200 || !damage) return rpc('neon_submit_run', params);
+        try { return await rpc('neon_submit_eternity', { ...params, p_eternity_damage: damage }); }
+        catch (error) {
+            // Old deployments can still credit the standard result; never retry a rejected mark.
+            if (error.code !== 'PGRST202') throw error;
+            const progress = await rpc('neon_submit_run', params);
+            return { ...progress, eternityUnpublished: true };
+        }
     }
     async function open(code, handlers) {
         const db = await need();

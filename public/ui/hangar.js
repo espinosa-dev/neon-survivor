@@ -37,11 +37,14 @@
     return { neons: cap(x.neons), skins, skin: skins.includes(x.skin) ? x.skin : 'default', ...Object.fromEntries(Object.keys(STATS).map(id => [id, cap(x[id], 5)])), starterSlots: cap(x.starterSlots, 2), starter: window.NeonSuits.normalizeStarter(x.starter, cap(x.starterSlots, 2)),
       hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 3), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 4) : null }
   }
-  function cleanResult(x = {}) { return { time: cap(x.time, 86400), score: cap(x.score, 1e8), kills: cap(x.kills, 100000), rifts: cap(x.rifts, 100), mode: MODES.has(x.mode) ? x.mode : 'solo' } }
+  function cleanResult(x = {}) {
+    const time = cap(x.time, 86400), eternityDamage = time >= 1200 && Number.isFinite(x.eternityDamage) ? cap(x.eternityDamage, 1e8) : 0;
+    return { time, score: cap(x.score, 1e8), kills: cap(x.kills, 100000), rifts: cap(x.rifts, 100), mode: MODES.has(x.mode) ? x.mode : 'solo', eternityDamage };
+  }
   function cleanRow(o) { return { ...cleanResult(o), name: (typeof o.name === 'string' ? o.name : 'Piloto').slice(0, 24) } }
   function list(o) { return (Array.isArray(o) ? o : []).filter(x => x && typeof x === 'object').slice(0, 10).map(cleanRow) }
   const stored = read(LOCAL_KEY);
-  let local = cleanProfile(stored?.profile), localRows = (Array.isArray(stored?.rows) ? stored.rows : []).filter(x => x && typeof x === 'object').slice(0, 20).map(cleanRow), account = null, cloudRows = null, panel = '', revision = 0, busy = false;
+  let local = cleanProfile(stored?.profile), localRows = (Array.isArray(stored?.rows) ? stored.rows : []).filter(x => x && typeof x === 'object').slice(0, 30).map(cleanRow), account = null, cloudRows = null, panel = '', revision = 0, busy = false;
   const existing = read(SETTINGS_KEY);
   let options = Object.fromEntries(Object.keys(DEFAULT_SETTINGS).map(k => [k, (['sound', 'shake'].includes(k) ? typeof existing?.[k] === 'boolean' : k === 'graphics' ? ['low', 'high'].includes(existing?.[k]) : ['wasd', 'arrows', 'both'].includes(existing?.[k])) ? existing[k] : DEFAULT_SETTINGS[k]]));
   let saveOK = true;
@@ -51,10 +54,13 @@
   const isCloud = () => cloudStatus().signedIn;
   const profile = () => isCloud() ? account || cleanProfile() : local;
   const recurring = p => isCloud() ? Missions.remote(p.recurring) : Missions.view(p.missionLedger);
-  function localRank() {
-    const time = [...localRows].sort((a, b) => b.time - a.time || b.score - a.score).slice(0, 10), score = [...localRows].sort((a, b) => b.score - a.score || b.time - a.time).slice(0, 10);
-    return { time, score }
+  function rankRows(rows) {
+    const time = [...rows].sort((a, b) => b.time - a.time || b.score - a.score).slice(0, 10);
+    const score = [...rows].sort((a, b) => b.score - a.score || b.time - a.time).slice(0, 10);
+    const eternity = rows.filter(row => row.eternityDamage > 0).sort((a, b) => b.eternityDamage - a.eternityDamage || a.time - b.time).slice(0, 10);
+    return { time, score, eternity };
   }
+  const localRank = () => rankRows(localRows);
   const currentRank = () => cloudRows || localRank();
   function elem(tag, cls, content) { const e = document.createElement(tag); if (cls) e.className = cls; if (content !== undefined) e.textContent = content; return e }
   function put(box, ...nodes) { box.append(...nodes); return box }
@@ -101,7 +107,7 @@
     const [p, r] = await Promise.allSettled([me.signedIn ? api.profile() : null, api.ranking()]);
     if (token !== revision) return;
     if (p.status === 'fulfilled' && p.value) account = cleanProfile(p.value); else if (!me.signedIn) account = null;
-    if (r.status === 'fulfilled' && r.value) cloudRows = { time: list(r.value.time), score: list(r.value.score) }; else cloudRows = null;
+    if (r.status === 'fulfilled' && r.value) cloudRows = { time: list(r.value.time), score: list(r.value.score), eternity: Array.isArray(r.value.eternity) ? list(r.value.eternity).filter(row => row.eternityDamage > 0) : null }; else cloudRows = null;
     drawHeader();
     if (redraw && panel && panel !== 'account') render()
   }
@@ -403,12 +409,22 @@
   }
   function renderRanking() {
     const r = currentRank();
-    const blocks = [['MAYOR TIEMPO', 'time'], ['MAYOR PUNTUACIÓN', 'score']].map(([title, k]) => {
+    function board(title, key, rows) {
       const e = put(elem('section', 'rank-pane'), elem('h3', '', title));
-      if (!r[k].length) return put(e, elem('p', '', 'Todavía no hay resultados.'));
-      return put(e, put(elem('ol', 'rank-list'), ...r[k].map((row, i) => put(elem('li'), elem('span', '', String(i + 1).padStart(2, '0')), elem('span', '', row.name), elem('b', '', k === 'time' ? timer(row.time) : num(row.score) + ' pts')))));
-    });
-    return [elem('p', 'module-caption', cloudRows ? 'Clasificación online · 10 mejores marcas por categoría.' : 'Clasificación de invitado · marcas de este navegador.'), put(elem('div', 'pane-columns'), ...blocks)]
+      if (key === 'eternity') put(e, elem('p', '', 'Daño acumulado contra el jefe final a partir del minuto 20.'));
+      if (!rows) return put(e, elem('p', '', 'La clasificación de daño todavía no está activada en el servidor.'));
+      if (!rows.length) return put(e, elem('p', '', 'Todavía no hay resultados.'));
+      return put(e, put(elem('ol', 'rank-list'), ...rows.map((row, i) => put(elem('li'), elem('span', '', String(i + 1).padStart(2, '0')), elem('span', '', row.name), elem('b', '',
+        key === 'time' ? timer(row.time) : key === 'eternity' ? num(row.eternityDamage) + ' daño' : num(row.score) + ' pts')))));
+    }
+    const menu = [elem('p', 'module-caption', cloudRows ? 'Clasificación online · 10 mejores marcas por categoría.' : 'Clasificación de invitado · marcas de este navegador.'),
+      put(elem('div', 'pane-columns'), board('MAYOR TIEMPO', 'time', r.time), board('MAYOR PUNTUACIÓN', 'score', r.score)),
+      board('DAÑO A LA ETERNIDAD', 'eternity', r.eternity)];
+    if (cloudRows && !isCloud()) {
+      const guest = localRank().eternity;
+      if (guest.length) menu.push(board('DAÑO A LA ETERNIDAD · INVITADO', 'eternity', guest));
+    }
+    return menu;
   }
   function setSetting(key, value) {
     let valid = false;
@@ -540,16 +556,19 @@
     if (!x.time && !x.score && !x.kills && !x.rifts) { output.textContent = 'RUN SIN RECOMPENSA'; return }
     if (isCloud()) {
       output.textContent = 'GUARDANDO RESULTADO ONLINE…';
-      try { await cloud().run(x); output.textContent = 'RESULTADO ONLINE GUARDADO · +' + num(reward) + ' NEONES'; await refresh() }
+      try {
+        const saved = await cloud().run(x);
+        output.textContent = 'RESULTADO ONLINE GUARDADO · +' + num(reward) + ' NEONES' + (saved?.eternityUnpublished ? ' · RANKING DE DAÑO NO DISPONIBLE' : '');
+        await refresh();
+      }
       catch { output.textContent = 'NO SE PUDO GUARDAR EL RESULTADO ONLINE' }
       return
     }
     local.neons += reward; local.runs++; local.kills += x.kills; local.rifts += x.rifts; local.time += x.time;
     local.missionLedger = Missions.addRun(local.missionLedger, x);
     const candidates = [...localRows, { ...x, name: 'Invitado' }];
-    const byTime = [...candidates].sort((a, b) => b.time - a.time || b.score - a.score).slice(0, 10);
-    const byScore = [...candidates].sort((a, b) => b.score - a.score || b.time - a.time).slice(0, 10);
-    localRows = [...new Set([...byTime, ...byScore])]; localSave(); drawHeader();
+    const { time, score, eternity } = rankRows(candidates);
+    localRows = [...new Set([...time, ...score, ...eternity])]; localSave(); drawHeader();
     output.textContent = '+' + num(reward) + ' NEONES'
   }
   window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
