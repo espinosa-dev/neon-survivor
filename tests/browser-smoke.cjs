@@ -37,7 +37,7 @@ async function tab(port) {
         async click(id) { await js("document.getElementById(" + JSON.stringify(id) + ").click()") },
         js,
         async viewport(width, height) { await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }) },
-        async key(code, down) { await call('Input.dispatchKeyEvent', { type: down ? 'rawKeyDown' : 'keyUp', code, key: code.startsWith('Key') ? code.slice(3).toLowerCase() : code, windowsVirtualKeyCode: code === 'ArrowDown' ? 40 : code === 'ArrowUp' ? 38 : code === 'Space' ? 32 : code === 'Enter' ? 13 : code === 'ShiftRight' ? 16 : code.startsWith('Key') ? code.charCodeAt(3) : 0 }) },
+        async key(code, down) { await call('Input.dispatchKeyEvent', { type: down ? 'rawKeyDown' : 'keyUp', code, key: code.startsWith('Key') ? code.slice(3).toLowerCase() : code, windowsVirtualKeyCode: code === 'ArrowDown' ? 40 : code === 'ArrowUp' ? 38 : code === 'Space' ? 32 : code === 'Enter' ? 13 : code === 'Tab' ? 9 : code === 'ShiftRight' ? 16 : code.startsWith('Key') ? code.charCodeAt(3) : 0 }) },
         async shot(name) { const { data } = await call('Page.captureScreenshot', { format: 'png' }); await fs.writeFile(name, Buffer.from(data, 'base64')) }
     }
 }
@@ -96,7 +96,7 @@ async function main() {
         const gameFile = path.join(fixture, 'public', 'game', 'game.js');
         const game = await fs.readFile(gameFile,'utf8');
         assert.match(game, /\}\)\(\);\s*$/);
-        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeKit = op => { const p = actor() || P; if (op === 'setup') { Skills.acquire(p.slots,'dash',0); Skills.acquire(p.slots,'nova',1); Skills.acquire(p.slots,'aegis',2); Skills.acquire(p.slots,'rail',3); openLvl(true,p); return; } if (op === 'second') { openLvl(true,p); return; } if (op === 'score') { mainTime = finalStart + 13; startFinal(); boss.x = -122; boss.y = -62; boss.t = 4; p.x = 75; p.y = 95; p.weapon = Object.values(Ships.variants)[0].weapon; dmg(boss,1842,p); boss.flash=0; bn('ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR'); makeEternityEcho('herald',boss); const wave = boss.special = beginFinalAttack(boss,p,{index:0},'wave'); wave.left=0; wave.r=235; paused=true; centerCam(true); draw(); fr=0; hud(); return; } if (op === 'finish') { finish(false); return; } return p.slots.map(x => x?.ids ?? []); }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
+        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeKit = op => { const p = actor() || P; if (op === 'setup') { Skills.acquire(p.slots,'dash',0); Skills.acquire(p.slots,'nova',1); Skills.acquire(p.slots,'aegis',2); Skills.acquire(p.slots,'rail',3); openLvl(true,p); return; } if (op === 'second') { openLvl(true,p); return; } if (op === 'score') { mainTime = finalStart + 13; startFinal(); boss.x = -122; boss.y = -62; boss.t = 4; p.x = 75; p.y = 95; p.weapon = Object.values(Ships.variants)[0].weapon; dmg(boss,1842,p); boss.flash=0; bn('ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR'); makeEternityEcho('herald',boss); const wave = boss.special = beginFinalAttack(boss,p,{index:0},'wave'); wave.left=0; wave.r=235; paused=true; centerCam(true); draw(); fr=0; hud(); return; } if (op === 'finish') { finish(false); return; } return p.slots.map(x => x?.ids ?? []); }; window.__smokeUpgradeArt = goingMax => { const p = actor() || P; Skills.acquire(p.slots,'vortex',0); const slot = p.slots.find(s => s?.ids.includes('vortex')); slot.ranks.vortex = goingMax ? 3 : 1; p.lvl = goingMax ? 12 : 4; mainTime = goingMax ? 142 : 49; paintClock(); st = 'levelup'; showUpgrade([skillRewards.vortex.rank, UPS[4], UPS[0]],false,() => {},p); }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
         server = spawn(process.execPath, ['server/lan.cjs'], { cwd: fixture, env: { ...process.env, PORT: '0', HOST: '127.0.0.1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
         let captured = ''; server.stdout.on('data', d => captured += d.toString());
         const serverPort = await until(() => captured.match(/localhost:(\d+)/)?.[1], 'arranque del servidor');
@@ -130,6 +130,43 @@ async function main() {
             return;
         }
 
+
+
+        if (process.env.NEON_UPGRADE_ART_TEST) {
+            await h.viewport(780,620);
+            await h.visit('http://127.0.0.1:' + serverPort + '/');
+            await h.click('startBtn');
+            await h.js('window.__smokeUpgradeArt(false)');
+            await h.key('Tab', true); await h.key('Tab', false);
+            const values = () => h.js(`(() => {
+                const rows = [...document.querySelectorAll('#lvlMenu .choice-row')];
+                return {ready:rows.every(r => r.querySelector('img')?.naturalWidth===32), distinct:new Set(rows.map(r=>r.querySelector('img')?.src)).size,
+                    tags:rows.map(r=>r.querySelector('.choice-rank')?.textContent ?? ''),
+                    edge:rows.map(r=>getComputedStyle(r).borderTopColor),
+                    highlight:getComputedStyle(rows.find(r=>r.matches(':focus-visible')) || rows[0]).outlineColor,
+                    recommendation:document.querySelector('#lvlMenu').textContent.includes('Favorable con'),
+                    inside:rows.every(r=>{const box=r.getBoundingClientRect();return box.left >= 0 && box.right <= innerWidth;})};
+            })()`);
+            await until(async()=> (await values()).ready,'carga de sprites de mejoras');
+            let view=await values();
+            assert.equal(view.distinct,3); assert.equal(view.recommendation,false);
+            assert.deepEqual(view.tags,['SUBE A NIVEL 2','','']);
+            assert.equal(view.highlight,'rgb(139, 255, 246)'); assert.ok(!view.edge.includes('rgb(255, 210, 107)'));
+            await h.viewport(380,640);
+            await h.js('window.__smokeUpgradeArt(true)');
+            await until(async()=> (await values()).ready,'carga de sprites de nivel máximo');
+            view=await values();
+            assert.deepEqual(view.tags,['NIVEL MÁXIMO','','']);
+            assert.equal(view.edge[0],'rgb(255, 210, 107)'); assert.ok(!view.edge.slice(1).includes(view.edge[0]));
+            assert.ok(view.inside);
+            if (process.env.NEON_UPGRADE_ART_SHOT) {
+                await h.viewport(780,620);
+                await h.shot(process.env.NEON_UPGRADE_ART_SHOT);
+            }
+            assert.deepEqual(errors,[]);
+            console.log('OK: sprites distintos, rango visible, borde dorado solo en máximo, sin sugerencias.');
+            return;
+        }
 
         if (process.env.NEON_ETERNITY_TEST) {
             await h.viewport(1240,805);

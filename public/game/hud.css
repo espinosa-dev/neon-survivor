@@ -55,7 +55,10 @@
 .choice-copy{display:grid;gap:3px;min-width:0}
 #lvlMenu .choice-copy b{font-size:clamp(13px,3vw,19px);color:#f5fbff;letter-spacing:.02em}
 #lvlMenu .choice-copy small{font-size:clamp(10px,2.65vw,13px);line-height:1.25;color:#cad7ec}
-.choice-pair{justify-self:start;padding:2px 5px;background:#1f4946;border:1px solid #548982;color:#b8ffdd;font:800 clamp(8px,2.5vw,11px)/1.2 ui-monospace,monospace}
+.choice-rank{justify-self:start;padding:2px 5px;background:#1d344b;border:1px solid #416681;color:#c3eaff;font:800 clamp(8px,2.5vw,11px)/1.2 ui-monospace,monospace}
+#lvlMenu button.choice-row:focus-visible{outline:2px solid #8bfff6;outline-offset:2px}
+#lvlMenu button.choice-row.choice-max{border:2px solid #ffd26b;box-shadow:2px 2px #050713,inset 0 0 0 1px #704f24}
+#lvlMenu .choice-max .choice-rank{background:#3e3022;border-color:#946a31;color:#ffdd91}
 .choice-row kbd{font:bold clamp(9px,2.6vw,12px)/1 ui-monospace,monospace;padding:4px 5px;border:1px solid #627997;color:#d9ebff}
 .game-screen .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:450px){#clockPixels{max-width:28vw}.game-screen .bars{left:8px;width:32vw;gap:6px}.game-screen .bar{--cell:11px;padding:3px}.game-screen .bar span{padding:0 5px}.game-screen .district-readout{font-size:7px;max-width:22vw}.clock-meta i{padding:0}}

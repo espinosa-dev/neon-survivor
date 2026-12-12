@@ -185,12 +185,106 @@
         }
         p.dot(3,10,m);p.dot(29,21,l);
     }
-    const icons=Object.freeze({dash,nova,missiles,mend,blink,cryo,rail,aegis,surge,vortex,barrage,warp,standard:weapon,rockets:weapon,burst:weapon,lance:weapon,scatter:weapon});
+
+    const upgradePalettes = Object.freeze({
+        cannon:['#52446f','#d37b43','#ffc568','#fff4ba'], trigger:['#563b69','#b761ab','#ff9bd0','#ffe9f8'],
+        engine:['#333f75','#3d9ce0','#79e5fc','#f1ffff'], suit:['#233d60','#598cd2','#ade3ff','#edfaff'],
+        magnet:['#832b49','#e2575e','#ff8d8a','#ffe0c3'], regen:['#244e4b','#40b184','#82f3ab','#e9ffd6'],
+        helmet:['#324467','#6d92b6','#a8f3fa','#ecfeff'], recharge:['#363d7d','#6b7fec','#b8b8ff','#edf1ff'],
+        xp:['#414179','#8e6eed','#ca9bff','#ffefff'], medkit:['#762f50','#d35974','#ff97a8','#fff3e6'],
+        fang:['#332f5d','#8559c7','#bb91ff','#fff3ff'], orbNova:['#492f77','#af57ef','#f3a5ff','#fff0ff'],
+        core:['#322858','#7e53cb','#c694fa','#fff1ff'], combine:['#244f69','#49a9c5','#a0f4e3','#eafff5'],
+        back:['#324466','#668dbb','#a6dcff','#edffff']
+    });
+    function upgradeArt(p,[s,m,l,w],id) {
+        const {dot,rect,poly,line,circle,ring}=p;
+        if(id==='cannon'){
+            poly([[2,12],[5,7],[20,7],[23,9],[29,9],[30,22],[22,22],[19,24],[13,24],[12,28],[6,28],[7,23],[2,21]],ink);
+            poly([[4,13],[7,9],[19,9],[22,12],[27,12],[27,19],[22,19],[19,22],[5,22]],s);
+            rect(6,10,14,3,metal);rect(6,14,14,6,m);rect(8,15,12,2,l);rect(10,15,6,1,w);
+            rect(21,11,3,10,dark);rect(24,12,4,8,metal);rect(27,13,2,6,l);
+            rect(8,22,4,4,metal);rect(3,14,2,5,m);dot(23,13,w);dot(18,19,w);
+        } else if(id==='trigger'){
+            poly([[7,6],[24,6],[27,9],[27,16],[22,19],[21,26],[15,29],[9,27],[9,21],[14,20],[15,18],[6,17],[4,13],[4,9]],ink);
+            rect(6,9,18,6,s);rect(8,8,15,3,m);rect(10,9,11,2,l);rect(23,10,3,6,metal);
+            line(21,17,19,23,m,4);line(18,24,15,25,l,3);line(16,26,12,25,m,2);
+            rect(9,12,5,3,w);rect(15,13,4,1,m);sparkle(p,26,22,l);dot(5,22,l);dot(26,5,w);
+        } else if(id==='engine'){
+            poly([[7,3],[14,3],[16,8],[18,3],[25,3],[27,7],[26,18],[23,22],[20,22],[16,18],[12,22],[8,22],[5,18],[5,7]],ink);
+            for(const x of [6,18]){
+                poly([[x+2,5],[x+7,5],[x+9,8],[x+8,17],[x+6,21],[x+2,20],[x,17],[x,8]],s);
+                rect(x+1,8,7,5,metal);rect(x+3,6,4,2,l);rect(x+2,13,5,4,m);rect(x+3,15,3,3,w);
+                poly([[x+1,20],[x+7,20],[x+6,26],[x+4,30],[x+3,26]],m);
+                line(x+4,21,x+4,27,l,2);dot(x+4,23,w);
+            }
+            rect(14,11,4,5,metal);rect(15,12,2,2,l);
+        } else if(id==='suit'){
+            poly([[9,4],[12,4],[16,7],[20,4],[23,4],[27,8],[30,18],[26,23],[25,19],[24,28],[8,28],[7,19],[5,23],[2,18],[5,8]],ink);
+            poly([[9,6],[12,6],[16,9],[20,6],[23,6],[26,9],[27,16],[24,19],[22,15],[22,26],[10,26],[10,15],[7,19],[5,16],[6,9]],s);
+            poly([[8,9],[12,8],[16,11],[21,8],[24,9],[23,13],[19,16],[13,16],[9,13]],m);
+            line(8,9,12,8,l,2);line(19,9,23,9,w);rect(13,17,6,7,metal);rect(14,19,4,3,l);rect(10,25,11,1,m);
+            line(6,12,7,16,l);line(25,11,25,15,l);dot(16,21,w);
+        } else if(id==='magnet'){
+            poly([[4,6],[13,6],[13,18],[15,21],[18,21],[20,18],[20,6],[29,6],[29,19],[26,25],[21,28],[12,28],[7,25],[4,20]],ink);
+            poly([[6,8],[11,8],[11,19],[14,23],[19,23],[22,19],[22,8],[27,8],[27,19],[24,24],[20,26],[13,26],[9,23],[6,19]],m);
+            rect(6,8,5,6,metal);rect(22,8,5,6,metal);rect(6,8,5,2,w);rect(22,8,5,2,w);
+            line(6,15,7,20,l,2);line(9,22,13,24,l,2);line(25,16,24,21,s,2);rect(14,24,5,1,l);
+            gem(p,16,10,3,s,l,w);dot(15,5,l);dot(17,16,w);dot(3,13,l);dot(29,13,w);
+        } else if(id==='regen'){
+            poly([[11,4],[21,4],[25,8],[25,12],[28,15],[28,24],[24,28],[8,28],[4,24],[4,15],[8,12],[8,8]],ink);
+            rect(12,6,8,3,metal);rect(10,8,12,4,s);rect(7,15,18,9,s);rect(10,12,12,13,m);
+            poly([[10,19],[13,16],[15,19],[17,16],[18,21],[21,17],[23,18],[23,23],[9,23]],l);
+            line(9,20,12,20,w);line(12,20,14,17,w);line(14,17,17,22,w);line(17,22,19,18,w);line(19,18,23,18,w);
+            line(8,13,8,22,metal,2);line(24,15,24,22,l,2);rect(11,25,10,1,l);dot(12,9,w);
+        } else if(id==='helmet'){
+            poly([[9,4],[23,4],[28,9],[30,16],[28,23],[23,23],[21,28],[12,28],[9,23],[4,23],[2,16],[4,9]],ink);
+            poly([[10,6],[22,6],[26,10],[28,16],[25,21],[22,21],[20,26],[13,26],[10,21],[6,21],[4,16],[6,10]],m);
+            poly([[8,13],[15,12],[24,13],[24,20],[20,22],[12,22],[8,19]],s);
+            line(6,10,10,7,l,2);line(10,7,17,6,w,2);line(18,7,23,8,metal,2);
+            line(9,15,16,15,l,2);line(16,15,23,14,l,2);dot(23,14,w);
+            rect(13,24,7,1,l);rect(5,15,2,4,metal);rect(26,15,2,4,metal);
+        } else if(id==='recharge'){
+            ring(16,16,14,ink,4);ring(16,16,12,m,2);ring(16,16,9,s,2);
+            for(const [x,y] of [[16,3],[29,16],[16,29],[3,16]])rect(x-1,y-1,3,3,l);
+            poly([[17,6],[10,17],[15,17],[13,26],[23,13],[18,13],[21,6]],ink);
+            poly([[17,8],[13,15],[17,15],[16,21],[21,14],[17,14],[19,8]],l);
+            line(17,9,14,14,w);dot(19,15,w);dot(7,7,l);dot(25,25,l);
+        } else if(id==='xp'){
+            poly([[6,6],[13,6],[13,4],[19,4],[19,6],[26,6],[26,12],[28,12],[28,19],[26,19],[26,25],[20,25],[20,28],[12,28],[12,25],[6,25],[6,19],[4,19],[4,12],[6,12]],ink);
+            rect(8,8,16,16,s);rect(10,10,12,12,m);rect(11,11,10,10,s);rect(12,17,2,3,l);
+            rect(15,14,2,6,m);rect(18,12,2,8,l);line(12,16,19,11,w);dot(19,12,w);
+            for(const x of [11,16,21]){rect(x,6,1,2,l);rect(x,24,1,2,m);}
+            for(const y of [11,16,21]){rect(6,y,2,1,l);rect(24,y,2,1,m);}
+        } else if(id==='medkit'){
+            poly([[5,9],[11,9],[11,5],[21,5],[21,9],[27,9],[30,12],[30,25],[27,28],[5,28],[2,25],[2,12]],ink);
+            rect(13,7,6,3,metal);rect(5,11,22,14,s);rect(6,13,20,11,m);rect(6,11,20,2,l);
+            rect(13,14,6,10,s);rect(11,16,10,6,s);rect(15,14,3,9,w);rect(12,17,9,3,w);
+            rect(5,13,2,10,metal);rect(25,13,2,10,metal);dot(8,24,l);dot(23,24,l);dot(6,12,w);
+        } else if(id==='fang'){
+            ring(16,16,12,m,2);ring(16,16,9,s,2);gem(p,16,16,6,m,l,w);
+            for(const [x,y] of [[6,8],[24,22]]){poly([[x-4,y],[x,y-4],[x+5,y],[x-1,y+5]],ink);line(x-2,y+2,x+3,y-1,l,2);dot(x+1,y-1,w);}
+        } else if(id==='orbNova'){
+            ring(16,16,13,s,2);ring(16,16,12,m,2);ring(16,16,8,m,1);
+            gem(p,16,16,7,m,l,w);gem(p,6,8,4,s,l,w);gem(p,26,23,4,s,l,w);sparkle(p,23,6,w);dot(7,25,l);
+        } else if(id==='core'){
+            gem(p,16,16,14,s,m,w);gem(p,16,16,10,m,l,w);
+            poly([[16,7],[22,14],[18,22],[14,24],[11,15]],s);line(16,9,13,15,l,2);line(13,15,15,21,m);line(16,12,18,15,w,2);
+            sparkle(p,5,10,l);sparkle(p,26,22,l);
+        } else if(id==='combine'){
+            gem(p,9,12,8,s,l,w);gem(p,23,12,8,s,l,w);gem(p,16,22,8,m,l,w);line(14,11,18,11,l,2);
+            dot(16,12,w);sparkle(p,16,6,m);dot(4,23,l);dot(28,23,l);
+        } else {
+            poly([[13,5],[3,14],[13,23],[13,18],[22,18],[25,20],[25,24],[29,24],[29,19],[25,13],[13,13]],ink);
+            poly([[12,8],[6,14],[12,20],[12,17],[23,17],[27,21],[27,19],[24,15],[12,15]],m);
+            line(7,14,11,11,l);line(11,15,22,15,l);dot(10,13,w);dot(26,21,w);dot(24,9,l);dot(20,23,s);
+        }
+    }
+    const icons=Object.freeze({dash,nova,missiles,mend,blink,cryo,rail,aegis,surge,vortex,barrage,warp,standard:weapon,rockets:weapon,burst:weapon,lance:weapon,scatter:weapon,...Object.fromEntries(Object.keys(upgradePalettes).map(id=>[id,upgradeArt]))});
     const svgCache=new Map(), uriCache=new Map();
     function svg(id) {
         if(!Object.hasOwn(icons,id))return '';
         if(!svgCache.has(id)){
-            const p=chip();icons[id](p,palettes[id],id);svgCache.set(id,p.markup());
+            const p=chip();icons[id](p,palettes[id] || upgradePalettes[id],id);svgCache.set(id,p.markup());
         }
         return svgCache.get(id);
     }

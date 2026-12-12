@@ -51,7 +51,9 @@ El mapa animado de fondo muestra al piloto con su traje equipado. A la derecha e
 
 ![Atlas pixel art de doce habilidades y cinco armas, incluido el Pulsador de serie](docs/media/iconos-pixel.png)
 
-Las armas de abordaje aparecen a la izquierda de las habilidades cuando se equipan. El disparo básico no ocupa una casilla. Los proyectiles de enemigos y jefes se distinguen por su forma y sus avisos en el suelo.
+Las armas de abordaje aparecen a la izquierda de las habilidades cuando se equipan. El disparo básico no ocupa una casilla. Los proyectiles de enemigos y jefes se distinguen por su forma y sus avisos en el suelo. Las mejoras de partida también tienen sprites propios; solo las cartas que llevan una habilidad al nivel máximo usan un contorno dorado.
+
+![Menú de combate: Vórtice al nivel máximo con borde dorado, e Imán de Datos y Cañón Pesado con sprites propios](docs/media/mejoras-pixel.png)
 
 ## Controles
 

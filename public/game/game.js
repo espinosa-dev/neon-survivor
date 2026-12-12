@@ -58,38 +58,38 @@
         E.push({ ...s, x: u.x, y: u.y, t, hit: 0, cd: 0, atk: 1 + R() * 1.5, ph: R() * 6 });
     }
     const UPS = [
-        { n: 'CAÑÓN PESADO', icon: '◆', d: '+18% del daño inicial.', f: () => P.dmg += .18 * P.baseStats.dmg },
-        { n: 'GATILLO NEURAL', icon: '»', d: '+15% de cadencia base acumulable.', f: () => { const n = (P.runUpgrades.rate || 0) + 1; P.runUpgrades.rate = n; P.rate = 1 / (1 + n * .15) } },
-        { n: 'PROPULSORES', icon: '➤', d: '+8% de la velocidad inicial.', f: () => P.speed += .08 * P.baseStats.speed },
-        { n: 'TRAJE DE SUPERVIVENCIA', icon: '✚', d: '+15% de vida máxima inicial y cura esa cantidad.', f: () => { const bonus = Math.max(1, Math.round(P.baseStats.max * .15)); P.max += bonus; P.hp = Math.min(P.max, P.hp + bonus) } },
-        { n: 'IMÁN DE DATOS', icon: '⊕', d: '+20% del alcance de imán inicial.', f: () => P.mag += .2 * (P.baseStats.mag || 95) },
-        { n: 'NANO-REGEN', icon: '✚', d: '+0,6 HP/s de regeneración.', f: () => P.regen += .6 },
-        { n: 'CASCO REFORZADO', icon: '⬡', describe: p => { const next = helmetArmor(p); return 'Protección ' + (p.armor * 100).toFixed(1) + '% → ' + (next * 100).toFixed(1) + '% · reduce un 8% del daño restante.' }, f: () => { P.armor = helmetArmor(P); P.runUpgrades.armor = (P.runUpgrades.armor || 0) + 1 } },
-        { n: 'NÚCLEO DE RECARGA', icon: 'ϟ', d: '+8% de la tasa de recarga inicial · mínimo 2 s por habilidad.', f: () => { const n = (P.runUpgrades.cooldown || 0) + 1; P.runUpgrades.cooldown = n; P.cooldownMod = P.baseStats.cooldownMod / (1 + n * .08) } },
-        { n: 'APRENDIZAJE TÁCTICO', icon: '◈', d: '+10% de la experiencia inicial ganada.', f: () => P.xpGain += .1 * (P.baseStats.xpGain || 1) }
+        { n: 'CAÑÓN PESADO', iconId: 'cannon', d: '+18% del daño inicial.', f: () => P.dmg += .18 * P.baseStats.dmg },
+        { n: 'GATILLO NEURAL', iconId: 'trigger', d: '+15% de cadencia base acumulable.', f: () => { const n = (P.runUpgrades.rate || 0) + 1; P.runUpgrades.rate = n; P.rate = 1 / (1 + n * .15) } },
+        { n: 'PROPULSORES', iconId: 'engine', d: '+8% de la velocidad inicial.', f: () => P.speed += .08 * P.baseStats.speed },
+        { n: 'TRAJE DE SUPERVIVENCIA', iconId: 'suit', d: '+15% de vida máxima inicial y cura esa cantidad.', f: () => { const bonus = Math.max(1, Math.round(P.baseStats.max * .15)); P.max += bonus; P.hp = Math.min(P.max, P.hp + bonus) } },
+        { n: 'IMÁN DE DATOS', iconId: 'magnet', d: '+20% del alcance de imán inicial.', f: () => P.mag += .2 * (P.baseStats.mag || 95) },
+        { n: 'NANO-REGEN', iconId: 'regen', d: '+0,6 HP/s de regeneración.', f: () => P.regen += .6 },
+        { n: 'CASCO REFORZADO', iconId: 'helmet', describe: p => { const next = helmetArmor(p); return 'Protección ' + (p.armor * 100).toFixed(1) + '% → ' + (next * 100).toFixed(1) + '% · reduce un 8% del daño restante.' }, f: () => { P.armor = helmetArmor(P); P.runUpgrades.armor = (P.runUpgrades.armor || 0) + 1 } },
+        { n: 'NÚCLEO DE RECARGA', iconId: 'recharge', d: '+8% de la tasa de recarga inicial · mínimo 2 s por habilidad.', f: () => { const n = (P.runUpgrades.cooldown || 0) + 1; P.runUpgrades.cooldown = n; P.cooldownMod = P.baseStats.cooldownMod / (1 + n * .08) } },
+        { n: 'APRENDIZAJE TÁCTICO', iconId: 'xp', d: '+10% de la experiencia inicial ganada.', f: () => P.xpGain += .1 * (P.baseStats.xpGain || 1) }
     ];
     const helmetArmor = p => Math.min(1 - Number.EPSILON, 1 - (1 - p.baseStats.armor) * .92 ** ((p.runUpgrades.armor || 0) + 1));
     const RIFT_UPS = [
-        { n: 'COLMILLO ORBITAL', d: '+2 orbes anclados al traje', f: () => P.orbs = Math.min(12, P.orbs + 2) },
-        { n: 'FUSIÓN: ORBE NOVA', d: 'Fusiona órbita y pulso: los orbes lanzan ondas al golpear', f: () => { P.orbs = Math.max(1, P.orbs); P.fusion = true } },
-        { n: 'NÚCLEO DEL VACÍO', d: '+35% daño, +20 vida máxima y regeneración', f: () => { P.dmg *= 1.35; P.max += 20; P.hp = Math.min(P.max, P.hp + 20); P.regen += .75 } }
+        { n: 'COLMILLO ORBITAL', iconId: 'fang', d: '+2 orbes anclados al traje', f: () => P.orbs = Math.min(12, P.orbs + 2) },
+        { n: 'FUSIÓN: ORBE NOVA', iconId: 'orbNova', d: 'Fusiona órbita y pulso: los orbes lanzan ondas al golpear', f: () => { P.orbs = Math.max(1, P.orbs); P.fusion = true } },
+        { n: 'NÚCLEO DEL VACÍO', iconId: 'core', d: '+35% daño, +20 vida máxima y regeneración', f: () => { P.dmg *= 1.35; P.max += 20; P.hp = Math.min(P.max, P.hp + 20); P.regen += .75 } }
     ];
     const skillRewards = Object.fromEntries(Object.entries(Skills.catalog).map(([id, sk]) => [id, {
         new: { n: sk.name, icon: sk.icon, skill: id, d: 'Nueva habilidad · ' + sk.desc, f: () => Skills.acquire(P.slots, id) },
-        rank: { n: sk.name, icon: sk.icon, skill: id, describe: p => {
+        rank: { n: sk.name, skill: id, nextRank: p => Skills.rank(p.slots.find(s => s?.ids.includes(id)), id) + 1, describe: p => {
             const slot = p.slots.find(s => s?.ids.includes(id)), next = Skills.rank(slot,id) + 1;
             const before = Skills.cooldown(slot.ids, slot.ranks, p.cooldownMod), after = Skills.cooldown(slot.ids, { ...slot.ranks, [id]: next }, p.cooldownMod);
             const power = 'Potencia +' + Math.round(100 * (Skills.power(next) / Skills.power(next - 1) - 1)) + '%';
-            return Skills.rankName(next) + ' · ' + power + (after < before ? ' · Recarga ' + before.toFixed(1) + ' → ' + after.toFixed(1) + ' s' : ' · Recarga ' + after.toFixed(1) + ' s');
+            return power + (after < before ? ' · Recarga ' + before.toFixed(1) + ' → ' + after.toFixed(1) + ' s' : ' · Recarga ' + after.toFixed(1) + ' s');
         }, f: () => Skills.upgrade(P.slots, id) }
     }]));
-    UPS.push({ n: 'BOTIQUÍN ESTELAR', icon: '✚', d: 'Recupera 40 HP al instante.', f: () => P.hp = Math.min(P.max, P.hp + 40) });
+    UPS.push({ n: 'BOTIQUÍN ESTELAR', iconId: 'medkit', d: 'Recupera 40 HP al instante.', f: () => P.hp = Math.min(P.max, P.hp + 40) });
     const iconUrl = id => window.NeonAbilityArt?.uri(id) || '';
     function iconMarkup(ids) {
         return ids.map(id => { const url = iconUrl(id); return url ? '<span class="pixel-icon-cell"><img alt="" decoding="async" src="' + url + '"></span>' : '<span class="pixel-icon-cell" aria-hidden="true"></span>' }).join('');
     }
-    const fuseMenu = { n: 'FUSIONAR HABILIDADES', d: 'Elige dos ranuras. Conservarás sus rangos y liberarás un hueco. Hasta cuatro efectos.', icon: '⊞', fusion: 'menu' };
-    const fuseBack = { n: 'VOLVER AL BOTÍN', d: 'Aún no has fusionado nada.', icon: '↶', fusion: 'back' };
+    const fuseMenu = { n: 'FUSIONAR HABILIDADES', d: 'Elige dos ranuras. Conservarás sus rangos y liberarás un hueco. Hasta cuatro efectos.', iconId: 'combine', fusion: 'menu' };
+    const fuseBack = { n: 'VOLVER AL BOTÍN', d: 'Aún no has fusionado nada.', iconId: 'back', fusion: 'back' };
     const fuseRewards = [];
     for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) fuseRewards.push({
         n: 'RANURAS ' + (a + 1) + ' + ' + (b + 1), fusion: 'pair',
@@ -461,13 +461,12 @@
     function nextWave() { wave++; waveT = 0; bn('OLEADA ' + wave) }
     function showUpgrade(options, isRift, pick, recipient = actor() || P) {
         const m = $('lvlMenu'), combining = options.some(o => o.fusion === 'pair'), title = combining ? 'ELIGE DOS RANURAS' : isRift ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + recipient.lvl + '!';
-        const owned = Skills.idsOf(recipient.slots);
         m.innerHTML = '<section class="choice-console"><header><span>◆ ' + (isRift ? 'RECOMPENSA DE RUPTURA' : 'MEJORA DE COMBATE') + (players.length > 1 ? ' · P' + (recipient.id + 1) : '') + '</span><h3 id="choiceTitle">' + title + '</h3></header><div class="choice-rows">' + options.map((o, i) => {
-            const pair = o.skill && owned.find(id => Skills.related(id, o.skill));
-            const ids = o.art?.(recipient) || (o.skill ? [o.skill] : []);
+            const nextRank = o.nextRank?.(recipient), maxRank = nextRank === Skills.MAX;
+            const id = o.skill || o.iconId, ids = o.art?.(recipient) || (id ? [id] : []);
             const key = o.fusion === 'back' ? 'ESC' : mode === 'local' && recipient.id === 1 ? ['7','8','9','0','N5','N6'][i] : i + 1;
-            return '<button type="button" class="choice-row' + (o.fusion === 'pair' ? ' choice-fusion' : '') + '" data-i="' + i + '"><span class="choice-icon' + (ids.length ? ' pixel-icon-grid' : '') + (ids.length > 1 ? ' is-fused' : '') + '" aria-hidden="true">' + (ids.length ? iconMarkup(ids) : o.icon || (isRift ? '◈' : '◆')) + '</span><span class="choice-copy">' +
-                (pair ? '<span class="choice-pair">Favorable con ' + Skills.catalog[pair].name + '</span>' : '') +
+            return '<button type="button" class="choice-row' + (o.fusion === 'pair' ? ' choice-fusion' : '') + (maxRank ? ' choice-max' : '') + '" data-i="' + i + '"><span class="choice-icon' + (ids.length ? ' pixel-icon-grid' : '') + (ids.length > 1 ? ' is-fused' : '') + '" aria-hidden="true">' + (ids.length ? iconMarkup(ids) : o.icon || (isRift ? '◈' : '◆')) + '</span><span class="choice-copy">' +
+                (nextRank ? '<span class="choice-rank">' + (maxRank ? 'NIVEL MÁXIMO' : 'SUBE A NIVEL ' + nextRank) + '</span>' : '') +
                 '<b>' + o.n + '</b><small>' + (o.describe ? o.describe(recipient) : o.d) + '</small></span><kbd>' + key + '</kbd></button>';
         }).join('') + '</div></section>';
         m.classList.toggle('is-fusion-picker', combining); m.classList.remove('hidden');
