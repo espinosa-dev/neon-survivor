@@ -48,7 +48,7 @@
         const ux = dx / (d || 1), uy = dy / (d || 1), a = Math.atan2(dy, dx);
         const line = (aa, speed, r, damage, color = e.c) => emit({
             x: e.x, y: e.y, vx: Math.cos(aa) * speed, vy: Math.sin(aa) * speed,
-            r, damage, color, life: 3
+            r, damage, color, life: 3, art: type
         });
         const orbit = (ideal, pace, strafe) => {
             const direction = d < ideal - 40 ? -1 : d > ideal + 35 ? 1 : 0;
@@ -141,9 +141,13 @@
         const rowWidth = rows[0].length, x = Math.round(e.x), y = Math.round(e.y);
         if (e.wind > 0 && Number.isFinite(e.guideAngle)) {
             const length = ['sniper', 'oracle'].includes(key) ? 670 : 245;
-            ctx.save(); ctx.strokeStyle = c; ctx.globalAlpha = .35 + .35 * Math.abs(Math.sin(time * 16));
-            ctx.lineWidth = 2; ctx.setLineDash([8, 7]); ctx.beginPath(); ctx.moveTo(x, y);
-            ctx.lineTo(x + Math.cos(e.guideAngle) * length, y + Math.sin(e.guideAngle) * length); ctx.stroke(); ctx.restore();
+            const attacks = globalThis.window?.NeonCombatArt;
+            if (attacks) attacks.drawAim(ctx, { ...e, x, y, c }, length, time);
+            else {
+                ctx.save(); ctx.strokeStyle = c; ctx.globalAlpha = .35 + .35 * Math.abs(Math.sin(time * 16));
+                ctx.lineWidth = 2; ctx.setLineDash([8, 7]); ctx.beginPath(); ctx.moveTo(x, y);
+                ctx.lineTo(x + Math.cos(e.guideAngle) * length, y + Math.sin(e.guideAngle) * length); ctx.stroke(); ctx.restore();
+            }
         }
         const bob = options.bob ?? Math.round(Math.sin(time * 9 + (e.ph || 0)) * 1.5);
         const hd = globalThis.window?.NeonSpriteArt;
