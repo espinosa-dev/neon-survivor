@@ -26,6 +26,10 @@ Si PowerShell bloquea `npm.ps1`, usa `npm.cmd` en los mismos comandos. Si el nav
 
 El navegador abre primero el juego real. Después usa una copia temporal que recibe XP de prueba para elegir una habilidad sin depender de cuánto se tarde en subir de nivel. La compilación normal no contiene ese acceso. Para comprobar manualmente el fondo de portada, observa al piloto moverse y activa la preferencia del sistema para reducir el movimiento: el fondo debe quedar estático.
 
+### Temporizador final
+
+La prueba de regresión pasa por 00:30, 19:59 y 20:00 en solitario, cooperativo de teclado, anfitrión LAN y anfitrión online. También reproduce en ambos transportes la recepción de una partida normal y de un estado prematuro de una versión antigua. Hace avanzar el reloj de forma controlada y no crea cuentas ni salas en Supabase. Si alguien conserva una partida antigua abierta, el anfitrión debe recargar y crear una sala nueva.
+
 ### Exportar el bestiario
 
 La lámina incluye los 20 sprites actuales de pilotos, enemigos, minijefes y jefes. Sigue la [guía de enemigos](docs/GUIA_ENEMIGOS.md) para añadir o retocar dibujos.

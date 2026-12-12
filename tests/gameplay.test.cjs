@@ -6,7 +6,7 @@ const here = path.join(__dirname, '..', 'public', 'game');
 const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
 const libs = ['world.js', 'enemies.js', 'skills.js', 'suits.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
-window.__test={start,update,finalAI,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
+window.__test={start,update,onPacket,sendSnapshot,connect:connection=>{net=connection;},finalAI,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
  get:()=>({P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
  set:o=>{if('mainTime' in o)mainTime=o.mainTime;if('t' in o)T=o.t;if('portal' in o)portal=o.portal;if('waveT' in o)waveT=o.waveT;if('spawnT' in o)spawnT=o.spawnT;}
 };})();`);
@@ -15,7 +15,7 @@ function setup(finalStart) {
     const map = new Map(), reports = [], listeners = {}; let starts = 0;
     function el(id) {
         if (map.has(id)) return map.get(id); const flags = new Set(), styles = {};
-        const v = { getContext: () => draws, getBoundingClientRect: () => ({ width: 1000, height: 620 }), style: styles, textContent: '', firstChild: { textContent: '' }, classList: { add: k => flags.add(k), remove: k => flags.delete(k), contains: k => flags.has(k), toggle: (k, on) => { if (on ?? !flags.has(k)) flags.add(k); else flags.delete(k) } }, setAttribute() { }, addEventListener() { } };
+        const v = { getContext: () => draws, getBoundingClientRect: () => ({ width: 1000, height: 620 }), style: styles, textContent: '', firstChild: { textContent: '' }, classList: { add: k => flags.add(k), remove: k => flags.delete(k), contains: k => flags.has(k), toggle: (k, on) => { if (on ?? !flags.has(k)) flags.add(k); else flags.delete(k) } }, setAttribute() { }, addEventListener() { }, close() { } };
         v.appendChild = () => {}; v.append = () => {}; if (id === 'gameCanvas') v.parentElement = el('game-surface'); map.set(id, v); return v;
     }
     const sandbox = {
@@ -185,12 +185,37 @@ test('portal labels are crisp DOM text and the direction marker stays on the vie
     assert.equal(marker.classList.contains('is-direction'), false); assert.equal(marker.textContent, 'AGUJERO NEGRO');
 });
 
-test('HTML exhibition override starts La Eternidad at 00:30, not earlier', () => {
-    const {g} = setup('30'); g.start('solo',17);
-    g.set({mainTime:29.9,spawnT:Infinity}); g.update(.01); assert.equal(g.get().finalStarted,false);
-    g.set({mainTime:29.995}); g.update(.01); assert.equal(g.get().finalStarted,true);
-    assert.equal(g.get().boss.nm,'LA ETERNIDAD');
-});
+for (const [mode, transport] of [['solo', null], ['local', null], ['host', 'lan'], ['host', 'cloud']]) {
+    test('La Eternidad respects 20:00 even with stale exhibition HTML: ' + (transport || mode), () => {
+        const { g, el } = setup('30');
+        const frames = [];
+        if (transport) g.connect({ isHost: true, transport, send: frame => frames.push(frame) });
+        g.start(mode, 17);
+        g.set({ mainTime: 29.995, spawnT: Infinity }); g.update(.01);
+        assert.equal(g.get().finalStarted, false, 'no final boss at 00:30');
+        g.set({ mainTime: 1199.97 }); g.update(.01);
+        assert.equal(g.get().finalStarted, false, 'no final boss at 19:59');
+        g.set({ mainTime: 1199.995 }); g.update(.01);
+        assert.equal(g.get().boss.nm, 'LA ETERNIDAD');
+        assert.equal(g.get().finalStarted, true);
+        if (!transport) return;
+
+        g.sendSnapshot();
+        const finalFrame = structuredClone(frames.at(-1));
+        const guest = setup('30');
+        guest.g.connect({ isHost: false, transport, send() {} });
+        const before = { ...finalFrame, finalStarted: false, boss: null, mainTime: 30, T: 30 };
+        guest.g.onPacket(before);
+        assert.equal(guest.g.get().finalStarted, false);
+        guest.g.onPacket({ ...finalFrame, mainTime: 30, T: 30 });
+        assert.equal(guest.g.get().finalStarted, false, 'reject a stale host final at 00:30');
+        assert.match(guest.el('netStatus').textContent, /recargar/i);
+        guest.g.onPacket(finalFrame);
+        assert.equal(guest.g.get().boss.nm, 'LA ETERNIDAD');
+        assert.equal(guest.el('district').textContent, 'ESPEJO CELESTE');
+        assert.equal(el('district').textContent, 'ESPEJO CELESTE');
+    });
+}
 
 test('sky leap marks a fixed zone, ignores hits while airborne, then damages only pilots inside once', () => {
     const {g,world} = setup(); g.start('local',31); g.set({mainTime:1200}); g.update(.01);

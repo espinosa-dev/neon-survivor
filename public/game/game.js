@@ -1,9 +1,7 @@
 (() => {
     'use strict';
     const $ = i => document.getElementById(i), cv = $('gameCanvas'), cx = cv.getContext('2d'), SC = { menu: $('menu'), game: $('game'), end: $('endScreen') }, BK = 'neonSurvivorBest', Art = window.NeonArt, World = window.NeonWorld || Art, Skills = window.NeonSkills, Foes = window.NeonEnemies, TAU = Math.PI * 2, R = Math.random, hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
-    // Optional exhibition setting. Remove the HTML attribute to restore the normal timer.
-    const finalOverride = Number(document.body?.dataset?.eternityStartSeconds);
-    const finalStart = Number.isInteger(finalOverride) && finalOverride > 0 ? finalOverride : Foes.finalStart;
+    const finalStart = Foes.finalStart;
     const RIFT_TIME = 90, RIFT_RADIUS = 620, RIFT_EVERY = 185, RIFT_MIN_GAP = 120;
     const prefs = () => window.NeonHangar?.settings?.() || {};
     const upgrades = () => window.NeonHangar?.loadout?.() || {};
@@ -722,6 +720,15 @@
             return;
         }
         if (s.type !== 'state' || net.isHost || !Array.isArray(s.players) || s.players.length !== 2) return;
+        // LAN and Internet use the same host state. Do not enter the final arena
+        // from a host that is still running the old 30-second test page.
+        if ((s.finalStarted || s.boss?.final) && (!Number.isFinite(s.mainTime) || s.mainTime < finalStart)) {
+            const message = 'El anfitrión debe recargar el juego y crear una sala nueva.';
+            lobbyText(message);
+            if (guests() && st === 'playing') bn(message);
+            return;
+        }
+
         const initial = !guests() || st === 'menu';
         if (initial) { start('guest', s.seed); netWasActive = true; $('netLobby').close() }
         const old = remoteBrief;
