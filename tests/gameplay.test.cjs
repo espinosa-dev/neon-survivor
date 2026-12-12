@@ -6,7 +6,7 @@ const here = path.join(__dirname, '..', 'public', 'game');
 const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
 const libs = ['world.js', 'enemies.js', 'ship-encounters.js', 'skills.js', 'suits.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
-window.__test={start,update,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
+window.__test={start,update,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,beginFinalAttack,tickFinalAttack,inWaveCover,finalDamage,paintBossHud,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
  get:()=>({upgradeFor,shipCleared,RG,P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
  set:o=>{if('mainTime' in o)mainTime=o.mainTime;if('t' in o)T=o.t;if('portal' in o)portal=o.portal;if('waveT' in o)waveT=o.waveT;if('spawnT' in o)spawnT=o.spawnT;}
 };})();`);
@@ -101,7 +101,7 @@ test('numbered skill slots apply effects with cooldown and permanent improvement
     const { g, skills } = setup(); g.start('solo', 42);
     assert.ok(g.get().P.slots.every(s => s === null));
     g.get().P.xp = g.get().P.next; g.lvUp();
-    assert.equal(g.get().opts.length, 3); assert.ok(g.get().opts.every(o => o.d.startsWith('Nueva habilidad')));
+    assert.equal(g.get().opts.length, 3); assert.equal(g.get().opts.filter(o => o.skill).length, 1);
     g.pickLv(0); assert.equal(skills.idsOf(g.get().P.slots).length, 1);
     g.get().P.slots = skills.create();
     for (const id of ['dash','nova','missiles','mend']) skills.acquire(g.get().P.slots, id);
@@ -112,14 +112,14 @@ test('numbered skill slots apply effects with cooldown and permanent improvement
     const cd = p.slots[3].left;
     g.update(1 / 60); assert.ok(p.slots[3].left < cd);
 });
-test('at minute 20 La Eternidad takes over a larger confined sky arena and can be defeated immediately', () => {
+test('at minute 20 La Eternidad takes over a larger confined sky arena, cannot die, and records each pilot’s damage', () => {
     const { g, world, el, reports } = setup(); g.start('local', 56);
     g.set({ mainTime: 1199, spawnT: Infinity }); g.update(1 / 60); assert.equal(g.get().boss, null);
     const savedHP = g.get().P.hp = 75;
     g.get().E.push({ x: -700, y: -700 }); g.get().EB.push({ x: 300, y: 300 });
     g.set({ mainTime: 1200 }); g.update(1 / 60);
     const first = g.get(), b = first.boss, [p, ally] = first.players;
-    assert.equal(b.nm, 'LA ETERNIDAD'); assert.ok(b.max > 10000, 'the co-op boss has substantially more HP');
+    assert.equal(b.nm, 'LA ETERNIDAD'); assert.ok(b.final);
     assert.equal(first.finalStarted, true); assert.equal(first.riftMode, false); assert.equal(first.portal, null);
     assert.equal(first.E.length, 0); assert.equal(first.EB.length, 0);
     assert.ok(el('game').classList.contains('celestial-arena')); assert.equal(el('district').textContent, 'ESPEJO CELESTE');
@@ -131,11 +131,17 @@ test('at minute 20 La Eternidad takes over a larger confined sky arena and can b
     const obs = world.skyPillars[0]; p.x = obs.x; p.y = obs.y; g.movePlayer(1/60,p,{},keys);
     assert.ok(Math.hypot(p.x - obs.x,p.y - obs.y) >= p.r + obs.r);
     assert.ok(world.SKY_RADIUS > 620); assert.equal(world.skyPillars.length, 2);
-    g.dmg(b,b.max * .77); b.summon = 0; g.update(1/60); assert.equal(b.ph,3);
-    assert.ok(g.get().E.some(e => ['reaver','herald','oracle'].includes(e.t)));
-    g.dmg(b, b.max); g.update(1 / 60);
+    b.t = 156; b.summon = 0; g.update(1/60); assert.equal(b.ph,3);
+    const echo = g.get().E.find(e => e.echo); assert.ok(echo && echo.max > 10000);
+    g.dmg(echo, 12000, ally); assert.equal(g.finalDamage(), 0, 'Echo damage does not count');
+    g.dmg(b, 85000, p); g.dmg(b, 9500, ally); g.update(1 / 60);
+    assert.equal(g.get().st, 'playing'); assert.ok(b.hp > 0);
+    assert.equal(g.finalDamage(), 94500);
+    g.paintBossHud(p); assert.match(el('eternityStatus').textContent,/P1.*P2.*EQUIPO/);
+    for (const pilot of [p, ally]) { pilot.inv = 0; g.hurt(pilot, 1e6); }
     assert.equal(g.get().st, 'ended'); assert.equal(reports[0].time, 1200);
-    assert.equal(el('endEyebrow').textContent, 'SEÑAL RESTABLECIDA');
+    assert.equal(reports[0].eternityDamage, 85000, 'the local signed-in seat records its own damage');
+    assert.match(el('finalEternity').textContent,/P2/);
     g.start('solo',56); assert.equal(g.get().finalStarted,false); assert.ok(!el('game').classList.contains('celestial-arena'));
 });
 test('four ranks alter the power and cooldown; fused ranks survive, max locks slots and fallback rewards work', () => {
@@ -233,14 +239,14 @@ test('sky leap marks a fixed zone, ignores hits while airborne, then damages onl
     assert.equal(first.hp,hp-34); assert.equal(second.hp,other); assert.equal(boss.leap,null);
     assert.equal(boss.x,mark.x); assert.equal(boss.y,mark.y); assert.equal(world.skySolid(boss.x,boss.y,boss.r),false);
     first.inv=0; g.finalAI(boss,.15); assert.equal(first.hp,hp-34);
-    g.dmg(boss,100); assert.equal(boss.hp,bossHP-100);
+    g.dmg(boss,100); assert.equal(boss.hp,bossHP); assert.equal(first.eternityDamage,100);
 });
 
 test('a late-phase leap keeps its landing point clear of the celestial pillars', () => {
     const {g,world}=setup(); g.start('solo',17); g.set({mainTime:1200}); g.update(.01);
     const {P,boss}=g.get(), pillar=world.skyPillars[0];
     P.x=pillar.x+pillar.r+P.r+2; P.y=pillar.y;
-    boss.hp=boss.max*.2; boss.leapIn=0; g.finalAI(boss,.01);
+    boss.t=156; boss.leapIn=0; g.finalAI(boss,.01);
     const landing=boss.leap; assert.ok(landing && landing.r===162);
     assert.ok(landing.damage>34 && landing.duration>=1);
     assert.equal(world.skySolid(landing.x,landing.y,boss.r),false);
@@ -292,7 +298,7 @@ test('Orbe Nova creates a visible periodic pulse centered on the moving orbs', (
     assert.ok(ripple);
     assert.ok(Math.abs(Math.hypot(ripple.x-p.x,ripple.y-p.y)-62)<.00001);
 });
-test('same keyboard lets both pilots choose and cast a different skill', () => {
+test('same keyboard lets both pilots independently choose and cast a skill', () => {
     const {g} = setup(); g.start('local',17);
     g.grantXp(10);
     g.choicesAfter();
@@ -300,7 +306,7 @@ test('same keyboard lets both pilots choose and cast a different skill', () => {
     const one = g.get().opts[0].skill;
     g.pickLv(0,0);
     assert.equal(g.get().upgradeFor,1);
-    const second = g.get().opts.findIndex(o=>o.skill && o.skill!==one);
+    const second = g.get().opts.findIndex(o=>o.skill);
     assert.notEqual(second,-1);
     const two = g.get().opts[second].skill;
     g.pickLv(second,1);
@@ -332,4 +338,60 @@ test('a ship fight preserves the run, green damage ends after three seconds, wea
     g.primary(state.P,0);
     assert.equal(state.P.burstLeft,2);
     assert.equal(g.get().B[0].r,3);
+});
+
+test('expansion wave hits exposed pilots through dash and shield, but a pillar blocks it', () => {
+    const {g,world}=setup(); g.start('local',17); g.set({mainTime:1200}); g.update(.01);
+    const {boss,players}=g.get(), [sheltered,open]=players, pillar=world.skyPillars[0];
+    boss.x=0; boss.y=0;
+    Object.assign(sheltered,{ x:pillar.x*1.35, y:pillar.y*1.35, armor:0 });
+    Object.assign(open,{ x:-sheltered.x, y:-sheltered.y, inv:20, shield:10000, shieldTime:20, armor:0 });
+    const h1=sheltered.hp, h2=open.hp;
+    boss.special=g.beginFinalAttack(boss,open,{index:0},'wave');
+    assert.equal(g.inWaveCover(boss.special,sheltered),true); assert.equal(g.inWaveCover(boss.special,open),false);
+    g.tickFinalAttack(boss,1); assert.equal(open.hp,h2);
+    g.tickFinalAttack(boss,2); assert.equal(sheltered.hp,h1); assert.equal(open.hp,h2-46);
+    if (boss.special) g.tickFinalAttack(boss,.05); assert.equal(open.hp,h2-46);
+});
+
+test('rotating ray has a warning and hits only its line; meteors mark fixed positions', () => {
+    const {g}=setup(); g.start('local',17); g.set({mainTime:1200}); g.update(.01);
+    const {boss,players}=g.get(), [one,two]=players;
+    boss.x=0; boss.y=0; Object.assign(one,{x:300,y:0,inv:0,armor:0}); Object.assign(two,{x:-300,y:0,inv:0,armor:0});
+    const h1=one.hp,h2=two.hp; boss.special=g.beginFinalAttack(boss,one,{index:0},'ray');
+    const ray=boss.special; g.tickFinalAttack(boss,.8); assert.equal(one.hp,h1);
+    g.tickFinalAttack(boss,.61); assert.notEqual(ray.a, -.7);
+    ray.a=-.0144; g.tickFinalAttack(boss,.01); assert.equal(one.hp,h1-29); assert.equal(two.hp,h2);
+    boss.special=g.beginFinalAttack(boss,one,{index:0},'meteors');
+    const storm=boss.special, mark=storm.marks[0]; assert.ok(storm.marks.length>2);
+    Object.assign(one,{inv:0}); assert.deepEqual([mark.x,mark.y],[300,0]);
+    const before=one.hp; g.tickFinalAttack(boss,1); assert.equal(one.hp,before);
+    g.tickFinalAttack(boss,.56); assert.equal(one.hp,before-33); assert.equal(boss.special,null);
+});
+
+test('repeatable helmet pickups stack from starting armor without immunity and reset next run', () => {
+    const {g}=setup(); g.start('solo',17); const p=g.get().P;
+    for (let i=0;i<220;i++) {
+        g.openLvl(false,p);
+        const options=g.get().opts;
+        assert.ok(options.filter(o=>!o.skill).length>=2);
+        const helmet=options.findIndex(o=>o.n==='CASCO REFORZADO');
+        if (helmet>=0) g.pickLv(helmet); else g.pickLv(options.findIndex(o=>o.n==='NANO-REGEN'||o.n==='APRENDIZAJE TÁCTICO'||!o.skill));
+    }
+    assert.ok(p.runUpgrades.armor>10);
+    assert.ok(Math.abs(p.armor-(1-(1-.08)*.92**p.runUpgrades.armor))<1e-13); assert.ok(p.armor<1);
+    const hp=p.hp; p.inv=0; g.hurt(p,100); assert.ok(p.hp<hp);
+    g.start('solo',17); assert.equal(g.get().P.armor,.08); assert.equal(g.get().P.runUpgrades.armor,undefined);
+});
+
+test('on a network run the guest saves its damage, not the host or combined total', () => {
+    const host=setup(), guest=setup(), frames=[];
+    host.g.connect({isHost:true,transport:'cloud',send:f=>frames.push(structuredClone(f))});
+    host.g.start('host',42,[{slot:1}]); host.g.set({mainTime:1200}); host.g.update(.01);
+    const {boss,players}=host.g.get();
+    host.g.dmg(boss,123.5,players[0]); host.g.dmg(boss,412.75,players[1]);
+    guest.g.connect({isHost:false,slot:1,transport:'cloud',send() {}});
+    host.g.sendSnapshot(); guest.g.onPacket(frames.at(-1));
+    host.g.finish(false); guest.g.onPacket(frames.at(-1));
+    assert.equal(host.reports[0].eternityDamage,123); assert.equal(guest.reports[0].eternityDamage,412);
 });

@@ -8,8 +8,8 @@
 	<title>NEON SURVIVOR — Expedición espacial</title>
 	<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
 	<link rel="stylesheet" href="ui/style.css?v=expedition">
-	<link rel="stylesheet" href="game/hud.css?v=expedition">
-	<link rel="stylesheet" href="ui/menu.css?v=crew4">
+	<link rel="stylesheet" href="game/hud.css?v=eternity-endless">
+	<link rel="stylesheet" href="ui/menu.css?v=eternity-endless">
 	<link rel="stylesheet" href="ui/locker.css">
 </head>
 
@@ -55,7 +55,7 @@
 						<button class="module" data-panel="locker" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">02</span><span class="module-info"><b>TAQUILLA</b><small>TRAJE Y PIEZAS</small></span></button>
 						<button class="module" data-panel="upgrades" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">03</span><span class="module-info"><b>MEJORAS</b><small>ESTADÍSTICAS</small></span></button>
 						<button class="module" data-panel="missions" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">04</span><span class="module-info"><b>MISIONES</b><small>CONTRATOS Y PREMIOS</small></span><span class="module-extra" id="missionBadge"></span></button>
-						<button class="module" data-panel="ranking" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">05</span><span class="module-info"><b>RANKING</b><small>TIEMPO Y PUNTOS</small></span></button>
+						<button class="module" data-panel="ranking" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">05</span><span class="module-info"><b>RANKING</b><small>TIEMPO, PUNTOS Y DAÑO</small></span></button>
 					</nav>
 					<div class="station-idle">
 						<svg viewBox="0 0 64 48" class="station-emblem" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
@@ -100,6 +100,7 @@
 				<button id="leaveNet" class="leave-net hidden" type="button">SALIR DE LA SALA</button>
 				<div id="bossBar" class="bossbar hidden"><span id="bossName"></span>
 					<div><i id="bossFill"></i></div>
+					<small id="eternityStatus" class="eternity-status"></small>
 				</div>
 				<div id="levelBanner" class="level-banner" role="status"></div>
 				<div id="lvlMenu" class="upgrade hidden" role="dialog" aria-modal="true" aria-labelledby="choiceTitle"></div>
@@ -117,6 +118,7 @@
 				<div class="eyebrow"><i></i><span id="endEyebrow">SEÑAL PERDIDA</span></div>
 				<h2 id="endTitle">MISIÓN<br><em>FALLIDA</em></h2>
 				<p id="endText"></p>
+				<p id="finalEternity" class="final-eternity hidden"></p>
 				<p id="rewardSummary" class="reward-summary" aria-live="polite"></p>
 				<div class="end-stats">
 					<div><small>PUNTUACIÓN</small><b id="finalScore">000000</b></div>
@@ -171,11 +173,11 @@
 	<script src="game/enemies.js?v=eternity20"></script>
 	<script src="game/skills.js"></script>
 	<script src="online/lan.js"></script>
-	<script src="online/cloud.js?v=crew4"></script>
+	<script src="online/cloud.js?v=eternity-endless"></script>
 	<script src="ui/missions.js"></script>
-	<script src="ui/hangar.js?v=expedition"></script>
+	<script src="ui/hangar.js?v=eternity-endless"></script>
 	<script src="ui/attract.js"></script>
-	<script src="game/game.js?v=expedition"></script>
+	<script src="game/game.js?v=eternity-endless"></script>
 </body>
 
 </html>

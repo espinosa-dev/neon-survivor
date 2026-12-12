@@ -17,7 +17,7 @@
     const actor = () => guests() ? players.find(p => p.id === (net?.slot ?? 1)) : players[0];
     const active = () => players.filter(p => p.hp > 0 && !p.offline);
     function closestPlayer(x, y) { let chosen = null, d = Infinity; for (const p of active()) { const q = (p.x - x) ** 2 + (p.y - y) ** 2; if (q < d) { d = q; chosen = p } } return chosen }
-    function makePlayer(id, provided = {}) { const spec = window.NeonSuits.startingStats(provided), slots = Skills.create(); if (Array.isArray(provided.starter)) provided.starter.slice(0,2).forEach((skill,index) => Skills.acquire(slots,skill,index)); return { id, ...spec, suit: window.NeonSuits?.normalize(provided.suit, provided.skin), skin: Object.hasOwn(window.NeonSuits.colours, provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp: spec.max, lvl: 1, xp: 0, next: 6, inv: 0, dash: 0, slots, shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, rate: 1, multi: 1, pierce: 0, mag: spec.mag || 95, weapon: 'standard', burstLeft: 0, corrosion: null, orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
+    function makePlayer(id, provided = {}) { const spec = window.NeonSuits.startingStats(provided), slots = Skills.create(); if (Array.isArray(provided.starter)) provided.starter.slice(0,2).forEach((skill,index) => Skills.acquire(slots,skill,index)); return { id, ...spec, suit: window.NeonSuits?.normalize(provided.suit, provided.skin), skin: Object.hasOwn(window.NeonSuits.colours, provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp: spec.max, lvl: 1, xp: 0, next: 5, runUpgrades: {}, eternityDamage: 0, baseStats: { ...spec }, inv: 0, dash: 0, slots, shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, rate: 1, multi: 1, pierce: 0, mag: spec.mag || 95, weapon: 'standard', burstLeft: 0, corrosion: null, orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
     const moves = {
         solo: ['KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft', 'KeyS', 'ArrowDown', 'KeyW', 'ArrowUp'],
         p1: ['KeyD', null, 'KeyA', null, 'KeyS', null, 'KeyW', null],
@@ -57,7 +57,18 @@
         const u = { x: p.x + Math.cos(angle) * d, y: p.y + Math.sin(angle) * d, r: s.r }; resolveBattle(u);
         E.push({ ...s, x: u.x, y: u.y, t, hit: 0, cd: 0, atk: 1 + R() * 1.5, ph: R() * 6 });
     }
-    const UPS = [{ n: 'CAÑÓN PESADO', d: '+30% daño', f: () => P.dmg *= 1.3 }, { n: 'GATILLO NEURAL', d: '+20% cadencia', f: () => P.rate *= .82 }, { n: 'DISPARO MÚLTIPLE', d: '+1 proyectil', f: () => P.multi++ }, { n: 'BALAS PERFORANTES', d: '+1 perforación', f: () => P.pierce++ }, { n: 'PROPULSORES', d: '+12% velocidad', f: () => P.speed *= 1.12 }, { n: 'CASCO REFORZADO', d: '+25 vida máx. y cura', f: () => { P.max += 25; P.hp = Math.min(P.max, P.hp + 40) } }, { n: 'IMÁN DE DATOS', d: '+60% alcance de imán', f: () => P.mag *= 1.6 }, { n: 'NANO-REGEN', d: '+1 HP/s', f: () => P.regen++ }, { n: 'ORBES CUCHILLA', d: '+1 orbe orbitando', f: () => P.orbs++ }, { n: 'PULSO ELÉCTRICO', d: 'onda de choque periódica', f: () => P.pulse++ }, { n: 'MISILES BUSCADORES', d: '+1 misil teledirigido', f: () => P.miss++ }];
+    const UPS = [
+        { n: 'CAÑÓN PESADO', icon: '◆', d: '+18% del daño inicial.', f: () => P.dmg += .18 * P.baseStats.dmg },
+        { n: 'GATILLO NEURAL', icon: '»', d: '+15% de cadencia base acumulable.', f: () => { const n = (P.runUpgrades.rate || 0) + 1; P.runUpgrades.rate = n; P.rate = 1 / (1 + n * .15) } },
+        { n: 'PROPULSORES', icon: '➤', d: '+8% de la velocidad inicial.', f: () => P.speed += .08 * P.baseStats.speed },
+        { n: 'TRAJE DE SUPERVIVENCIA', icon: '✚', d: '+15% de vida máxima inicial y cura esa cantidad.', f: () => { const bonus = Math.max(1, Math.round(P.baseStats.max * .15)); P.max += bonus; P.hp = Math.min(P.max, P.hp + bonus) } },
+        { n: 'IMÁN DE DATOS', icon: '⊕', d: '+20% del alcance de imán inicial.', f: () => P.mag += .2 * (P.baseStats.mag || 95) },
+        { n: 'NANO-REGEN', icon: '✚', d: '+0,6 HP/s de regeneración.', f: () => P.regen += .6 },
+        { n: 'CASCO REFORZADO', icon: '⬡', describe: p => { const next = helmetArmor(p); return 'Protección ' + (p.armor * 100).toFixed(1) + '% → ' + (next * 100).toFixed(1) + '% · reduce un 8% del daño restante.' }, f: () => { P.armor = helmetArmor(P); P.runUpgrades.armor = (P.runUpgrades.armor || 0) + 1 } },
+        { n: 'NÚCLEO DE RECARGA', icon: 'ϟ', d: '+8% de la tasa de recarga inicial · mínimo 2 s por habilidad.', f: () => { const n = (P.runUpgrades.cooldown || 0) + 1; P.runUpgrades.cooldown = n; P.cooldownMod = P.baseStats.cooldownMod / (1 + n * .08) } },
+        { n: 'APRENDIZAJE TÁCTICO', icon: '◈', d: '+10% de la experiencia inicial ganada.', f: () => P.xpGain += .1 * (P.baseStats.xpGain || 1) }
+    ];
+    const helmetArmor = p => Math.min(1 - Number.EPSILON, 1 - (1 - p.baseStats.armor) * .92 ** ((p.runUpgrades.armor || 0) + 1));
     const RIFT_UPS = [
         { n: 'COLMILLO ORBITAL', d: '+2 orbes anclados al traje', f: () => P.orbs = Math.min(12, P.orbs + 2) },
         { n: 'FUSIÓN: ORBE NOVA', d: 'Fusiona órbita y pulso: los orbes lanzan ondas al golpear', f: () => { P.orbs = Math.max(1, P.orbs); P.fusion = true } },
@@ -72,9 +83,7 @@
             return Skills.rankName(next) + ' · ' + power + (after < before ? ' · Recarga ' + before.toFixed(1) + ' → ' + after.toFixed(1) + ' s' : ' · Recarga ' + after.toFixed(1) + ' s');
         }, f: () => Skills.upgrade(P.slots, id) }
     }]));
-    const passiveIcons = ['◆','»','⋔','⇥','➤','⬡','⊕','✚','◎','ϟ','◇','✚'];
-    UPS.push({ n: 'BOTIQUÍN ESTELAR', d: 'Recupera 40 HP al instante.', f: () => P.hp = Math.min(P.max, P.hp + 40) });
-    UPS.forEach((o, i) => { o.icon = passiveIcons[i] });
+    UPS.push({ n: 'BOTIQUÍN ESTELAR', icon: '✚', d: 'Recupera 40 HP al instante.', f: () => P.hp = Math.min(P.max, P.hp + 40) });
     const fuseRewards = [];
     for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) fuseRewards.push({
         n: 'FUSIÓN ' + (a + 1) + ' + ' + (b + 1),
@@ -100,15 +109,22 @@
     $('menuBtn').onclick = backToMenu; $('leaveNet').onclick = backToMenu;
     $('resumeBtn').onclick = () => setPause(false); $('quitBtn').onclick = backToMenu;
     function setPause(v) { if (st !== 'playing' || guests()) return; paused = v; $('pauseMenu').classList.toggle('hidden', !v); last = performance.now() }
-    const targetable = enemy => enemy?.hp > 0 && !enemy.leap;
-    function nearest(x, y, max) { let b = null, bd = max; for (const e of E) { const d = hyp(e.x - x, e.y - y) - e.r; if (d < bd) { bd = d; b = e } } if (targetable(boss) && hyp(boss.x - x, boss.y - y) - boss.r < bd) b = boss; return b }
+    const targetable = enemy => !!enemy && (enemy.final || enemy.hp > 0) && !enemy.leap;
+    function nearest(x, y, max) { let b = null, bd = max; for (const e of E) { if (!targetable(e)) continue; const d = hyp(e.x - x, e.y - y) - e.r; if (d < bd) { bd = d; b = e } } if (targetable(boss) && hyp(boss.x - x, boss.y - y) - boss.r < bd) b = boss; return b }
     function fx(x, y, c, n, p) { for (let i = 0; i < n && FX.length < 450; i++) { const a = R() * TAU, v = R() * p, l = .25 + R() * .5; FX.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l, m: l, s: 1 + R() * 2.5, c }) } }
-    function dmg(t, d) { if (t.leap) return; t.hp -= d; if (t === boss) t.flash = .08; else t.hit = .1 }
-    function hurt(p, d, corrosion = false) { if (p.inv > 0 || p.hp <= 0) return; d *= 1 - p.armor; if (p.shieldTime > 0) { const absorbed = Math.min(d, p.shield); p.shield -= absorbed; d -= absorbed } if (d <= 0) { p.inv = .23; return } p.hp = Math.max(0, p.hp - d); if (!corrosion) { p.inv = .6; shake = 9; } if (!corrosion) hurtF = p === actor() ? 1 : hurtF; if (!corrosion || p.hp <= 0) { fx(p.x, p.y, corrosion ? '#72ff73' : '#ff4d9d', 20, 170); sfx('hurt'); } if (!p.hp) { p.revive = 0; if (!active().length) { if (arena) arena.failed = true; else finish(false) } else bn('P' + (p.id + 1) + ' CAÍDO · ACÉRCATE PARA REANIMAR') } }
+    function dmg(t, d, p = P) {
+        if (st !== 'playing' || t.leap || !Number.isFinite(d) || d <= 0) return;
+        if (t.final) {
+            if (p) p.eternityDamage = Math.min(Number.MAX_SAFE_INTEGER, (p.eternityDamage || 0) + d);
+            t.flash = .08; return;
+        }
+        t.hp -= d; if (t === boss) t.flash = .08; else t.hit = .1;
+    }
+    function hurt(p, d, corrosion = false, coverOnly = false) { if (st !== 'playing' || (!coverOnly && p.inv > 0) || p.hp <= 0) return; d *= 1 - p.armor; if (!coverOnly && p.shieldTime > 0) { const absorbed = Math.min(d, p.shield); p.shield -= absorbed; d -= absorbed } if (d <= 0) { p.inv = .23; return } p.hp = Math.max(0, p.hp - d); if (!corrosion) { p.inv = .6; shake = 9; } if (!corrosion) hurtF = p === actor() ? 1 : hurtF; if (!corrosion || p.hp <= 0) { fx(p.x, p.y, corrosion ? '#72ff73' : '#ff4d9d', 20, 170); sfx('hurt'); } if (!p.hp) { p.revive = 0; if (!active().length) { if (arena) arena.failed = true; else finish(false) } else bn('P' + (p.id + 1) + ' CAÍDO · ACÉRCATE PARA REANIMAR') } }
     function segHit(x1, y1, x2, y2, cx_, cy, r) { const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy, t = l ? cl(((cx_ - x1) * dx + (cy - y1) * dy) / l, 0, 1) : 0; return (cx_ - x1 - t * dx) ** 2 + (cy - y1 - t * dy) ** 2 <= r * r }
     function killE(i) { const e = E.splice(i, 1)[0]; kills++; score += e.pt; G.push({ x: e.x, y: e.y, v: e.xp }); if (R() < .025) PK.push({ x: e.x, y: e.y }); FT.push({ x: e.x, y: e.y - 8, t: '+' + e.pt, l: .8, c: e.c }); fx(e.x, e.y, e.c, 12, 150); sfx('hit'); if (e.t === 'splitter') for (let k = 0; k < 2; k++)E.push({ x: e.x + (k ? 12 : -12), y: e.y, t: 'runner', r: 8, hp: 2, max: 2, sp: 135, c: '#7dff6a', xp: 1, d: 6, pt: 50, hit: 0, cd: 0, atk: 9, ph: 0 }) }
     function killB() {
-        const b = boss; boss = null; $('bossBar').classList.add('hidden');
+        const b = boss; if (!b || b.final) return; boss = null; $('bossBar').classList.add('hidden');
         if (arena?.ship) {
             const weapon = Ships.variants[b.ship].weapon;
             for (const p of players) { p.weapon = weapon; p.burstLeft = 0; p.shoot = 0; p.corrosion = null; }
@@ -120,7 +136,6 @@
             G.length = 0; G.push({ x: b.x, y: b.y, v: Math.max(12, P.next - P.xp + 6 + wave * 2), core: true });
             bn('JEFE DERROTADO · RECOGE EL NÚCLEO'); return;
         }
-        if (b.final) { score += 65000; kills++; finish(true); return }
         score += b.k ? 10000 : 5000; shake = 28; sfx('boom'); fx(b.x, b.y, '#ffcf6a', 90, 260); fx(b.x, b.y, '#ff4d9d', 50, 200);
     }
     function spawnBoss(k) {
@@ -216,7 +231,7 @@
             p.shoot = Math.max(.09,.32*p.rate);
             for (let i=0;i<Math.min(p.multi,10);i++) {
                 const q = angle+(i-(p.multi-1)/2)*.16;
-                if (B.length < 380) B.push({x:p.x,y:p.y,vx:Math.cos(q)*640,vy:Math.sin(q)*640,r:4,life:.9,d:window.NeonSuits.shotBase*p.dmg,pi:p.pierce,c:RIM[p.id]});
+                if (B.length < 380) B.push({owner:p.id,x:p.x,y:p.y,vx:Math.cos(q)*640,vy:Math.sin(q)*640,r:4,life:.9,d:window.NeonSuits.shotBase*p.dmg,pi:p.pierce,c:RIM[p.id]});
             }
             return;
         }
@@ -224,7 +239,7 @@
         for (let m=0;m<Math.min(p.multi,3);m++) for (const offset of gun.offsets) {
             if (B.length >= 380) break;
             const a = angle + offset +(m-(Math.min(p.multi,3)-1)/2)*.1;
-            B.push({x:p.x,y:p.y,vx:Math.cos(a)*gun.speed,vy:Math.sin(a)*gun.speed,r:gun.radius,life:gun.life,
+            B.push({owner:p.id,x:p.x,y:p.y,vx:Math.cos(a)*gun.speed,vy:Math.sin(a)*gun.speed,r:gun.radius,life:gun.life,
                 d:gun.damage*p.dmg,pi:gun.pierce+p.pierce,c:gun.color,splash:gun.splash,splashFactor:gun.splashFactor});
         }
         p.burstLeft--;
@@ -234,7 +249,7 @@
         if (!b.splash) return;
         RG.push({x:b.x,y:b.y,r:0,max:b.splash,l:.4,c:b.c});
         fx(b.x,b.y,b.c,16,120);
-        for (const t of [...E,boss]) if (t !== skip && targetable(t) && hyp(t.x-b.x,t.y-b.y) < b.splash+t.r) dmg(t,b.d*b.splashFactor);
+        for (const t of [...E,boss]) if (t !== skip && targetable(t) && hyp(t.x-b.x,t.y-b.y) < b.splash+t.r) dmg(t,b.d*b.splashFactor,players.find(p => p.id === b.owner));
     }
 
     function openPortal() {
@@ -308,12 +323,95 @@
             p.x = (players.indexOf(p) - (players.length - 1) / 2) * 106; p.y = 147;
             p.dash = 0; p.inv = Math.max(p.inv, 1.5);
         }
-        const hp = Foes.finalHealth(P.lvl, players.length);
-        boss = { x: 0, y: -132, r: 58, hp, max: hp, final: true, nm: 'LA ETERNIDAD', k: 2, ph: 0, t: 0, flash: 0, oh: 0, shot: 2.2, summon: 5, leapIn: 6.5, leap: null, recovery: 0, serial: 0, tel: 0, n: 0 };
+        const hp = 1; // sentinel: targetable, but this boss never loses HP
+        boss = { x: 0, y: -132, r: 58, hp, max: hp, final: true, nm: 'LA ETERNIDAD', k: 2, ph: 0, t: 0, flash: 0, oh: 0, shot: 2.2, summon: 12, leapIn: 5.5, leap: null, special: null, cycle: 0, recovery: 0, serial: 0, tel: 0, n: 0 };
         $('bossName').textContent = finalName(boss); $('bossBar').classList.remove('hidden');
         centerCam(true); syncPortalHint(); bn('LA ETERNIDAD · ESPEJO CELESTE'); sfx('boom');
     }
-    function finalName(b) { return b.nm + ' · ' + Foes.finalPhase(b.hp / b.max).name; }
+    const finalDamage = () => Math.floor(players.reduce((total, p) => Math.min(Number.MAX_SAFE_INTEGER, total + (p.eternityDamage || 0)), 0));
+    const phaseAt = b => Foes.finalPhase([1, .75, .5, .25][Math.min(3, Math.floor(b.t / 52))]);
+    function finalName(b) { return b.nm + ' ∞ · ' + phaseAt(b).name; }
+    function makeEternityEcho(type, origin) {
+        spawn(type, origin);
+        const e = E.at(-1), hp = Foes.finalHealth(Math.max(...players.map(p => p.lvl)), players.length);
+        Object.assign(e, { echo: true, hp, max: hp, r: 37, tEcho: 0, shot: 2.2, leapIn: 4.8, n: 0, xp: 65 });
+        World.resolveSky(e);
+    }
+    function beginFinalAttack(b, p, phase, kind) {
+        const { x, y } = b, a = Math.atan2(p.y - y, p.x - x);
+        if (kind === 'ray') return { kind, x, y, a: a - .7, left: 1.4, duration: 1.4, sweep: 2.7, length: 1800, damage: 29 + phase.index * 4 };
+        if (kind === 'wave') return { kind, x, y, left: 2.8, duration: 2.8, r: 0, hit: [], damage: 46 + phase.index * 5 };
+        const marks = active().map(a => ({ x: a.x, y: a.y, r: 41 }));
+        for (let i = 0; i < 9 + phase.index * 2; i++) {
+            const pilot = active()[i % active().length], q = R() * TAU, dist = 88 + R() * 420;
+            const mark = { x: pilot.x + Math.cos(q) * dist, y: pilot.y + Math.sin(q) * dist, r: 32 + R() * 15 };
+            World.resolveSky(mark);
+            if (!marks.some(m => hyp(mark.x - m.x, mark.y - m.y) < (m.r + mark.r) * .88)) marks.push(mark);
+        }
+        return { kind, x, y, marks, left: 1.55, duration: 1.55, damage: 33 + phase.index * 4 };
+    }
+    function inWaveCover(a, p) {
+        return World.skyPillars.some(o => segHit(a.x, a.y, p.x, p.y, o.x, o.y, Math.max(1, o.r - p.r * .5)));
+    }
+    function tickFinalAttack(b, dt) {
+        const a = b.special;
+        if (a.left > 0) { a.left = Math.max(0, a.left - dt); if (a.left > 0) return; sfx('boom'); }
+        if (a.kind === 'meteors') {
+            for (const mark of a.marks) { RG.push({ ...mark, r: 0, max: mark.r, l: .5, c: '#b44116' }); fx(mark.x, mark.y, '#ffb755', 9, 140); }
+            for (const p of active()) if (a.marks.some(m => hyp(p.x - m.x, p.y - m.y) <= m.r)) hurt(p, a.damage);
+            b.special = null; return;
+        }
+        if (a.kind === 'ray') {
+            a.sweep -= dt; a.a += 1.44 * dt;
+            const x = a.x + Math.cos(a.a) * a.length, y = a.y + Math.sin(a.a) * a.length;
+            for (const p of active()) if (segHit(a.x, a.y, x, y, p.x, p.y, p.r + 10)) hurt(p, a.damage);
+            if (a.sweep <= 0) b.special = null;
+            return;
+        }
+        const previous = a.r; a.r += 590 * dt;
+        for (const p of active()) {
+            const d = hyp(p.x - a.x, p.y - a.y);
+            if (a.hit.includes(p.id) || d + p.r < previous || d - p.r > a.r) continue;
+            a.hit.push(p.id);
+            if (!inWaveCover(a, p)) hurt(p, a.damage, false, true);
+        }
+        if (a.r > World.SKY_RADIUS + hyp(a.x, a.y) + 30) b.special = null;
+    }
+    function aimFinalLeap(b, p, phase) {
+        const dest = { x: p.x, y: p.y, r: b.r }; World.resolveSky(dest);
+        b.leap = { x: dest.x, y: dest.y, r: phase.leapRadius, left: phase.leapWarn, duration: phase.leapWarn, damage: phase.leapDamage };
+        fx(b.x, b.y, '#93ecff', 16, 110); sfx('lvl');
+    }
+    function eternityVolley(b, a, phase) {
+        b.shot = phase.shotInterval; b.n++;
+        const i = phase.index;
+        const shot = (q, v) => { if (EB.length < 230) EB.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, r: 5 + (i > 1 ? 1 : 0), life: 4.5, damage: phase.projectileDamage, color: b.echo ? '#b967ff' : '#ff71d0' }) };
+        if (b.n % 2 === 0) for (let k = -2 - i; k <= 2 + i; k++) shot(a + k * .16, phase.projectileSpeed + 30);
+        else for (let k = 0, n = 12 + i * 4; k < n; k++) shot(a + .28 + k * (TAU - .56) / n, phase.projectileSpeed);
+    }
+    function advanceEternity(b, p, dt, phase) {
+        const a = Math.atan2(p.y - b.y, p.x - b.x), d = hyp(p.x - b.x, p.y - b.y), step = (42 + phase.index * 12) * dt;
+        if (d > 180) {
+            const side = Math.sin((b.tEcho || b.t) * .5) > 0 ? 1 : -1;
+            const q = battleSolid(b.x + Math.cos(a) * (b.r + 4), b.y + Math.sin(a) * (b.r + 4), b.r) ? a + side * 1.1 : a;
+            b.x += Math.cos(q) * step; b.y += Math.sin(q) * step; resolveBattle(b);
+        }
+        if (b.shot <= 0) eternityVolley(b, a, phase);
+        for (const q of active()) if (hyp(q.x - b.x, q.y - b.y) < b.r + q.r) hurt(q, phase.contactDamage);
+    }
+    function echoAI(e, dt) {
+        if (e.hp <= 0 || !boss?.final) return;
+        e.tEcho += dt; e.hit = Math.max(0, e.hit - dt); e.oh -= dt; e.ph += dt;
+        const phase = Foes.finalPhase(e.hp / e.max), p = closestPlayer(e.x, e.y);
+        if (!p) return;
+        if (e.leap) { resolveFinalLeap(e, dt); return; }
+        if (e.recovery > 0) { e.recovery -= dt; return; }
+        e.shot -= dt; e.leapIn -= dt;
+        if (e.leapIn <= 0 && !boss.special && !boss.leap && !E.some(other => other !== e && other.leap)) {
+            e.leapIn = phase.leapInterval; aimFinalLeap(e, p, phase); return;
+        }
+        advanceEternity(e, p, dt, phase);
+    }
     function resolveFinalLeap(b, dt) {
         const leap = b.leap;
         leap.left -= dt;
@@ -329,42 +427,28 @@
     function finalAI(b, dt) {
         b.t += dt; b.flash = Math.max(0, b.flash - dt); b.oh -= dt;
         if (b.leap) { resolveFinalLeap(b, dt); return; }
-        if (b.recovery > 0) { b.recovery = Math.max(0, b.recovery - dt); return; }
+        if (b.special) { tickFinalAttack(b, dt); return; }
+        if (b.recovery > 0) { b.recovery -= dt; return; }
         b.shot -= dt; b.summon -= dt; b.leapIn -= dt;
-        const phase = Foes.finalPhase(b.hp / b.max), i = phase.index;
-        if (b.ph !== i) {
-            b.ph = i;
-            $('bossName').textContent = finalName(b); bn('LA ETERNIDAD · ' + phase.name);
-            b.summon = Math.min(b.summon, 4.5);
-            b.leapIn = Math.min(b.leapIn, phase.leapInterval);
-        }
+        const phase = phaseAt(b), i = phase.index;
+        if (b.ph !== i) { b.ph = i; $('bossName').textContent = finalName(b); bn('LA ETERNIDAD · ' + phase.name); }
         const p = closestPlayer(b.x, b.y); if (!p) return;
-        if (b.leapIn <= 0) {
-            // Choose the landing spot once, keeping the boss clear of the walls and pylons.
-            const dest = { x: p.x, y: p.y, r: b.r }; World.resolveSky(dest);
-            b.leapIn = phase.leapInterval;
-            b.leap = { x: dest.x, y: dest.y, r: phase.leapRadius, left: phase.leapWarn, duration: phase.leapWarn, damage: phase.leapDamage };
-            fx(b.x, b.y, '#93ecff', 16, 110); sfx('lvl');
+        if (b.leapIn <= 0 && !E.some(e => e.leap)) {
+            const shape = ['leap', 'ray', 'wave', 'meteors'][b.cycle++ % 4];
+            b.leapIn = Math.max(3, 5 - i * .55);
+            if (shape === 'leap') aimFinalLeap(b, p, phase);
+            else {
+                b.special = beginFinalAttack(b, p, phase, shape);
+                bn({ ray: 'RAYO GIRATORIO', wave: 'ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR', meteors: 'LLUVIA DE METEOROS' }[shape]); sfx('lvl');
+            }
             return;
-        }
-        const a = Math.atan2(p.y - b.y, p.x - b.x), d = hyp(p.x - b.x, p.y - b.y), step = (42 + i * 12) * dt;
-        if (d > 180) {
-            const side = Math.sin(b.t * .5) > 0 ? 1 : -1;
-            const q = battleSolid(b.x + Math.cos(a) * (b.r + 4), b.y + Math.sin(a) * (b.r + 4), b.r) ? a + side * 1.1 : a;
-            b.x += Math.cos(q) * step; b.y += Math.sin(q) * step; resolveBattle(b);
-        }
-        if (b.shot <= 0) {
-            b.shot = phase.shotInterval; b.n++;
-            const shot = (q, v) => { if (EB.length < 230) EB.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, r: 5 + (i > 1 ? 1 : 0), life: 4.5, damage: phase.projectileDamage, color: '#ff71d0' }) };
-            if (b.n % 2 === 0) for (let k = -2 - i; k <= 2 + i; k++) shot(a + k * .16, phase.projectileSpeed + 30);
-            else for (let k = 0, n = 12 + i * 4; k < n; k++) shot(a + .28 + k * (TAU - .56) / n, phase.projectileSpeed);
         }
         if (b.summon <= 0) {
             b.summon = phase.summonInterval;
-            const room = 5 - E.filter(e => Foes.catalog[e.t]?.weight === 0).length;
-            if (room > 0) for (const t of Foes.summonTypes(i, b.serial++).slice(0, room)) spawn(t, b);
+            const echoes = E.filter(e => e.echo && e.hp > 0).length;
+            if (echoes < (i >= 2 ? 2 : 1)) makeEternityEcho(Foes.summonTypes(i, b.serial++)[0], b);
         }
-        for (const p of active()) if (hyp(p.x - b.x, p.y - b.y) < b.r + p.r) hurt(p, phase.contactDamage);
+        advanceEternity(b, p, dt, { ...phase, projectileDamage: phase.projectileDamage + 5, contactDamage: phase.contactDamage + 5 });
     }
     function nextWave() { wave++; waveT = 0; bn('OLEADA ' + wave) }
     function showUpgrade(options, isRift, pick, recipient = actor() || P) {
@@ -409,10 +493,11 @@
             const runRewards = [RIFT_UPS[1], ...RIFT_UPS.filter((_, n) => n !== 1)];
             opts = rewardOptions([...rotated.slice(0, 2), ...runRewards].slice(0, 3));
         } else {
-            const pool = rewardOptions(UPS);
+            const pool = rewardOptions(UPS.filter(o => o.n !== 'BOTIQUÍN ESTELAR' || recipient.hp < recipient.max * .8));
             for (let i = pool.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]] }
-            const offers = Skills.offer(recipient.slots, R).map(o => skillRewards[o.id][o.type]);
-            opts = [...rewardOptions(offers), ...pool.slice(0, 3 - offers.length)];
+            const offers = Skills.offer(recipient.slots, R);
+            const skill = offers.length && (recipient.lvl === 2 && !Skills.idsOf(recipient.slots).length || R() < .43) ? offers[(R() * offers.length) | 0] : null;
+            opts = skill ? [...rewardOptions([skillRewards[skill.id][skill.type]]), ...pool.slice(0, 2)] : pool.slice(0, 3);
         }
         if (hosting() && recipient.id !== 0) waitForPilot(recipient.id);
         else showUpgrade(opts, fromRift, i => pickLv(i, recipient.id), recipient);
@@ -431,7 +516,7 @@
         }
         choicesAfter();
     }
-    function lvUp(p = P) { p.xp -= p.next; p.lvl++; p.next = Math.round(p.next * 1.21 + 3); openLvl(false, p) }
+    function lvUp(p = P) { p.xp -= p.next; p.lvl++; p.next = p.next + cl(Math.round(p.next * .13), 2, 95) + (p.lvl >= 12 ? 2 : 0); openLvl(false, p) }
 
     function movePlayer(dt, p, k, list) {
         P = p;
@@ -451,7 +536,7 @@
     function attackPlayer(dt, p) {
         P = p;
         const tg = nearest(P.x,P.y,620); if (tg) { P.aim = Math.atan2(tg.y - P.y, tg.x - P.x); if (P.shoot <= 0) { primary(P,P.aim); if(P===actor()) sfx('shot'); } } else if (P.moving) P.aim = Math.atan2(P.dirY,P.dirX);
-        if (P.miss) { P.missT -= dt; if (P.missT <= 0) { P.missT = 2; for (let i = 0; i < Math.min(P.miss, 8); i++) { const q = P.aim + (R() - .5) * 2; B.push({ x: P.x, y: P.y, vx: Math.cos(q) * 300, vy: Math.sin(q) * 300, r: 5, life: 2.5, d: 5 * P.dmg, pi: 0, hm: 1, c: '#ffcf6a' }) } } }
+        if (P.miss) { P.missT -= dt; if (P.missT <= 0) { P.missT = 2; for (let i = 0; i < Math.min(P.miss, 8); i++) { const q = P.aim + (R() - .5) * 2; B.push({ owner: P.id, x: P.x, y: P.y, vx: Math.cos(q) * 300, vy: Math.sin(q) * 300, r: 5, life: 2.5, d: 5 * P.dmg, pi: 0, hm: 1, c: '#ffcf6a' }) } } }
         if (P.fusion && !P.pulse) { P.novaBeat = (P.novaBeat ?? 1.65) - dt; if (P.novaBeat <= 0) { P.novaBeat = 2.8; orbits(P,(x,y) => { RG.push({x,y,r:0,max:104,l:.42,c:"#e293ff"}); for (const e of [...E,boss]) if (targetable(e) && hyp(e.x-x,e.y-y)<104+e.r) dmg(e,4.2*P.dmg); }); } }
         if (P.pulse) { P.pulseT -= dt; if (P.pulseT <= 0) { P.pulseT = Math.max(.85, 3.4 - .2 * P.pulse); const r = 130 + 25 * P.pulse; RG.push({ x: P.x, y: P.y, r: 0, max: r, l: .5, c: '#9d6aff' }); for (const e of E) if (hyp(e.x - P.x, e.y - P.y) < r) dmg(e, 3 * P.pulse * P.dmg); if (boss && hyp(boss.x - P.x, boss.y - P.y) < r + boss.r) dmg(boss, 6 * P.pulse * P.dmg) } }
         orbits(P, (ox, oy) => {
@@ -502,11 +587,11 @@
             }
             if (waveT >= 33) nextWave();
         }
-        if (boss?.hp > 0) bossAI(dt);
+        if (boss?.final || boss?.hp > 0) bossAI(dt);
         if (arena?.failed || riftPhase === 'fight' && arena && T - arena.at >= (arena.ship ? 140 : RIFT_TIME)) { returnFromRift(false); return }
         if (st === 'ended') return;
         for (let i = 0; i < E.length; i++) {
-            const e = E[i]; e.hit = Math.max(0, e.hit - dt); e.cd -= dt; e.oh = (e.oh || 0) - dt; e.ph += dt; const p = closestPlayer(e.x, e.y); if (!p) break; const dx = p.x - e.x, dy = p.y - e.y, d = hyp(dx, dy) || 1; if (d > Math.max(1600, Math.max(vw, vh) * 1.6)) { E.splice(i--, 1); continue } const { ux, uy, pace, contact } = Foes.steer(e, { dx, dy, d, dt }, b => { if (EB.length < 230) EB.push(b) });
+            const e = E[i]; if (e.echo) { echoAI(e, dt); continue; } e.hit = Math.max(0, e.hit - dt); e.cd -= dt; e.oh = (e.oh || 0) - dt; e.ph += dt; const p = closestPlayer(e.x, e.y); if (!p) break; const dx = p.x - e.x, dy = p.y - e.y, d = hyp(dx, dy) || 1; if (d > Math.max(1600, Math.max(vw, vh) * 1.6)) { E.splice(i--, 1); continue } const { ux, uy, pace, contact } = Foes.steer(e, { dx, dy, d, dt }, b => { if (EB.length < 230) EB.push(b) });
             e.slow = Math.max(0, (e.slow || 0) - dt);
             const step = e.sp * pace * dt * (e.slow ? .48 : 1); if (battleSolid(e.x + ux * (e.r + 7), e.y + uy * (e.r + 7), e.r)) { const side = e.way || (e.way = Math.sin(e.ph) > 0 ? 1 : -1); e.x += (ux * .28 - uy * side) * step; e.y += (uy * .28 + ux * side) * step } else { e.way = 0; e.x += ux * step; e.y += uy * step } resolveBattle(e); for (let j = i + 1; j < E.length; j++) { const f = E[j], q = e.r + f.r - hyp(e.x - f.x, e.y - f.y); if (q > 0) { const a = Math.atan2(e.y - f.y, e.x - f.x); e.x += Math.cos(a) * q * .5; e.y += Math.sin(a) * q * .5; f.x -= Math.cos(a) * q * .5; f.y -= Math.sin(a) * q * .5; if (finalStarted) resolveBattle(f) } }
             if (finalStarted) resolveBattle(e);
@@ -514,10 +599,9 @@
         }
         for (let i = B.length - 1; i >= 0; i--) {
             const b = B[i]; if (b.hm) { const t = nearest(b.x, b.y, 500); if (t) { const a = Math.atan2(t.y - b.y, t.x - b.x), c = Math.atan2(b.vy, b.vx), n = c + Math.atan2(Math.sin(a - c), Math.cos(a - c)) * Math.min(1, dt * 6); b.vx = Math.cos(n) * 340; b.vy = Math.sin(n) * 340 } }
-            b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; let impact = null, gone = b.life <= 0 || !riftMode && battleSolid(b.x, b.y, b.r); if (!gone) { for (const e of E) if (e !== b.ig && e.hp > 0 && hyp(e.x - b.x, e.y - b.y) < b.r + e.r) { dmg(e, b.d); fx(b.x, b.y, b.c, 3, 70); if (b.pi > 0) { b.pi--; b.ig = e } else { impact = e; gone = true; break } } }
-            if (!gone && targetable(boss) && hyp(boss.x - b.x, boss.y - b.y) < b.r + boss.r) { dmg(boss, b.d); fx(b.x, b.y, '#ff4d9d', 4, 80); impact = boss; gone = true } if (gone) { explodePrimary(b, impact); B.splice(i, 1) }
+            b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; let impact = null, gone = b.life <= 0 || !riftMode && battleSolid(b.x, b.y, b.r); if (!gone) { for (const e of E) if (e !== b.ig && targetable(e) && hyp(e.x - b.x, e.y - b.y) < b.r + e.r) { dmg(e, b.d, players.find(p => p.id === b.owner)); fx(b.x, b.y, b.c, 3, 70); if (b.pi > 0) { b.pi--; b.ig = e } else { impact = e; gone = true; break } } }
+            if (!gone && targetable(boss) && hyp(boss.x - b.x, boss.y - b.y) < b.r + boss.r) { dmg(boss, b.d, players.find(p => p.id === b.owner)); fx(b.x, b.y, '#ff4d9d', 4, 80); impact = boss; gone = true } if (gone) { explodePrimary(b, impact); B.splice(i, 1) }
         }
-        if (boss?.final && boss.hp <= 0) { killB(); return; }
         for (let i = EB.length - 1; i >= 0; i--) { const b = EB[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0 || !riftMode && battleSolid(b.x, b.y, b.r)) { EB.splice(i, 1); continue } const p = closestPlayer(b.x, b.y); if (p && hyp(b.x - p.x, b.y - p.y) < b.r + p.r) { EB.splice(i, 1); hurt(p, b.damage ?? 10) } }
         if (arena?.failed) { returnFromRift(false); return }
         if (st === 'ended') return;
@@ -532,7 +616,7 @@
             if (d < p.r + 12) { PK.splice(i, 1); p.hp = Math.min(p.max, p.hp + 25); FT.push({ x: p.x, y: p.y - 20, t: '+25 HP', l: .9, c: '#8bffbd' }) }
             else if (d > 1800) PK.splice(i, 1)
         }
-        for (let i = E.length - 1; i >= 0; i--)if (E[i].hp <= 0) killE(i); if (boss && boss.hp <= 0) { killB(); if (st === 'levelup') return }
+        for (let i = E.length - 1; i >= 0; i--)if (E[i].hp <= 0) killE(i); if (boss && !boss.final && boss.hp <= 0) { killB(); if (st === 'levelup') return }
         for (let i = FX.length - 1; i >= 0; i--) { const p = FX[i]; p.l -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .93; p.vy *= .93; if (p.l <= 0) FX.splice(i, 1) }
         for (let i = FT.length - 1; i >= 0; i--) { const f = FT[i]; f.l -= dt; f.y -= 28 * dt; if (f.l <= 0) FT.splice(i, 1) }
         for (let i = RG.length - 1; i >= 0; i--) { const g = RG[i]; g.l -= dt; g.r = g.max * (1 - g.l / .5); if (g.l <= 0) RG.splice(i, 1) }
@@ -642,10 +726,40 @@
         if (wide) cx.fillRect(w - 1, 0, 3, vh); else cx.fillRect(0, h - 1, vw, 3);
     }
 
+    function drawFinalAttack(a) {
+        if (!a) return;
+        cx.save();
+        cx.beginPath(); cx.arc(0, 0, World.SKY_RADIUS, 0, TAU); cx.clip();
+        if (a.kind === 'ray') {
+            cx.strokeStyle = a.left ? '#ac075bbf' : '#e82b89'; cx.lineWidth = a.left ? 8 : 26;
+            if (a.left) cx.setLineDash([14, 9]);
+            cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(a.x + Math.cos(a.a) * a.length, a.y + Math.sin(a.a) * a.length); cx.stroke();
+            if (!a.left) { cx.strokeStyle = '#fff2fc'; cx.lineWidth = 6; cx.stroke(); }
+        } else if (a.kind === 'wave') {
+            for (const p of World.skyPillars) {
+                const dx = p.x - a.x, dy = p.y - a.y, angle = Math.atan2(dy, dx), d = hyp(dx, dy), r = p.r - 6.5;
+                if (d <= r) continue;
+                const spread = Math.asin(r / d), start = Math.sqrt(d * d - r * r);
+                cx.fillStyle = '#0c625b47'; cx.beginPath();
+                for (const [radius, shift] of [[start, -spread], [1900, -spread], [1900, spread], [start, spread]]) cx.lineTo(a.x + Math.cos(angle + shift) * radius, a.y + Math.sin(angle + shift) * radius);
+                cx.closePath(); cx.fill();
+            }
+            cx.strokeStyle = a.left ? '#712492' : '#a9178a'; cx.lineWidth = a.left ? 4 : 15;
+            cx.beginPath(); cx.arc(a.x, a.y, a.left ? 22 + 52 * (1 - a.left / a.duration) : a.r, 0, TAU); cx.stroke();
+            if (!a.left) { cx.strokeStyle = '#ffdbf5'; cx.lineWidth = 3; cx.stroke(); }
+        } else {
+            cx.fillStyle = '#de622949'; cx.strokeStyle = '#a2340b'; cx.lineWidth = 3;
+            for (const m of a.marks) {
+                cx.beginPath(); cx.arc(m.x, m.y, m.r, 0, TAU); cx.fill(); cx.stroke();
+                cx.beginPath(); cx.moveTo(m.x - 7, m.y); cx.lineTo(m.x + 7, m.y); cx.moveTo(m.x, m.y - 7); cx.lineTo(m.x, m.y + 7); cx.stroke();
+            }
+        }
+        cx.restore();
+    }
     function drawFrame() {
         cx.save(); if (finalStarted) World.drawSky(cx, cam, vw, vh, T, prefs().graphics === 'low'); else if (shipInside && ShipArt) { cx.fillStyle = '#090d18'; cx.fillRect(0,0,vw,vh); ShipArt.drawInterior(cx, {x:-cam.x-RIFT_RADIUS,y:-cam.y-RIFT_RADIUS,w:RIFT_RADIUS*2,h:RIFT_RADIUS*2}, shipInside, T); } else if (riftMode) drawRiftField(); else World.drawWorld(cx, cam, vw, vh, seed);
         if (shake && prefs().shake !== false) cx.translate((R() - .5) * shake, (R() - .5) * shake);
-        cx.translate(-Math.round(cam.x), -Math.round(cam.y)); if (!riftMode && !finalStarted) world?.draw(cx, cam, vw, vh, seed, T); drawPortal(); drawLeapWarning(boss?.leap); drawShipWarning(boss?.warning); drawShipWarning(boss?.afterBeam, true);
+        cx.translate(-Math.round(cam.x), -Math.round(cam.y)); if (!riftMode && !finalStarted) world?.draw(cx, cam, vw, vh, seed, T); drawPortal(); drawLeapWarning(boss?.leap); drawFinalAttack(boss?.special); for (const e of E) if (e.leap) drawLeapWarning(e.leap); drawShipWarning(boss?.warning); drawShipWarning(boss?.afterBeam, true);
         if (!riftMode && !finalStarted && ShipArt) for (const s of areaShips(cam.x + vw/2, cam.y + vh/2, Math.hypot(vw,vh)/2 + 120)) { if (!vis(s.x,s.y)) continue; ShipArt.drawShip(cx,s.x,s.y,s.r,s.variant,T); cx.fillStyle = '#e2fffd'; cx.font = 'bold 12px monospace'; cx.textAlign = 'center'; cx.fillText(Ships.variants[s.variant].name.toUpperCase(),s.x,s.y-s.r-8); }
         for (const g of G) if (vis(g.x, g.y)) { if (g.core) {
             const p = 7 + (Math.sin(T * 6) * 3 | 0);
@@ -656,7 +770,7 @@
         for (const p of PK) if (vis(p.x, p.y)) { block(p.x - 8, p.y - 7, 16, 14, '#142d35'); block(p.x - 5, p.y - 2, 10, 4, '#8bffbd'); block(p.x - 2, p.y - 5, 4, 10, '#8bffbd') }
         for (const b of B) if (vis(b.x, b.y)) { const d = b.splash ? 9 : b.hm ? 8 : Math.max(4,b.r || 4); block(b.x - b.vx * .012 - d / 2, b.y - b.vy * .012 - d / 2, d, d, b.c); block(b.x - d / 2, b.y - d / 2, d, d, '#e6ffff') }
         for (const b of EB) if (vis(b.x, b.y)) { block(b.x - b.r, b.y - b.r, 2 * b.r, 2 * b.r, b.color || '#ff4d9d'); block(b.x - 2, b.y - 2, 4, 4, '#ffdae9') }
-        for (const e of E) drawE(e); if (boss) drawB(); for (const p of players) drawP(p);
+        for (const e of E) if (!e.leap) drawE(e); if (boss) drawB(); for (const p of players) drawP(p);
         for (const g of RG) { cx.globalAlpha = g.l * 2; cx.strokeStyle = g.c; cx.lineWidth = 5; cx.beginPath(); cx.arc(g.x, g.y, g.r, 0, TAU); cx.stroke() }
         for (const p of (prefs().graphics === 'low' ? FX.slice(-110) : FX)) if (vis(p.x, p.y)) { cx.globalAlpha = Math.max(0, p.l / p.m); block(p.x, p.y, Math.ceil(p.s / 2) * 2, Math.ceil(p.s / 2) * 2, p.c) }
         cx.font = 'bold 13px monospace'; cx.textAlign = 'center'; for (const f of FT) if (vis(f.x, f.y)) { cx.globalAlpha = Math.min(1, f.l * 2); cx.fillStyle = f.c; cx.fillText(f.t, Math.round(f.x), Math.round(f.y)) }
@@ -684,6 +798,13 @@
         $('clockPixels').setAttribute('viewBox', '0 0 ' + (x - 1) + ' 7');
         $('clockGlyphs').setAttribute('d', path);
     }
+    function paintBossHud(p) {
+        if (boss) {
+            $('bossBar').classList.toggle('is-eternal', !!boss.final);
+            $('bossFill').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
+            if (boss.final) { const pDamage = Math.floor(p.eternityDamage || 0).toLocaleString('es-ES'); $('eternityStatus').textContent = (mode === 'local' ? 'P1 ' + pDamage + ' · P2 ' + Math.floor(players[1].eternityDamage || 0).toLocaleString('es-ES') : 'TU DAÑO ' + pDamage) + (players.length > 1 ? ' · EQUIPO ' + finalDamage().toLocaleString('es-ES') : ''); }
+        }
+    }
     function hud() {
         if (fr++ % 5) return;
         const p = actor() || P, allies = players.filter(a => a !== p), ally = allies.find(a => !a.offline) || allies[0]; paintSkillDeck(p); if (p2Deck) { p2Deck.classList.toggle('hidden',mode !== 'local'); if (mode === 'local') paintSkillDeck(players[1],p2Deck); }
@@ -697,7 +818,7 @@
             $('allyFill').style.width = (ally.hp > 0 ? 100 * ally.hp / ally.max : 50 * ally.revive) + '%';
             $('allyAbilities').textContent = allies.length > 1 ? allies.map(a => 'P' + (a.id + 1) + ' ' + (a.offline ? '—' : Math.ceil(a.hp) + ' HP')).join(' · ') : ally.hp > 0 ? ally.slots.filter(s => s && !s.left).length + ' HABILIDADES LISTAS' : 'REANIMACIÓN · ' + Math.round(ally.revive * 50) + '%';
         }
-        if (boss) $('bossFill').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
+        paintBossHud(p);
         $('sectorXY').textContent = Math.floor(p.x / World.CELL) + ' : ' + Math.floor(p.y / World.CELL)
     }
     // Keep network simulation running if the host browser is in a background tab.
@@ -721,11 +842,11 @@
         if (st === 'menu' || st === 'ended') return;
         centerCam(false, dt); draw(); paintPortalMarker(); hud(); requestAnimationFrame(n => loop(n, id));
     }
-    function finish(w) { if (st === 'ended') return; stopHostClock(); st = 'ended'; $('retryBtn').firstChild.textContent = hosting() || guests() ? 'VOLVER A LA SALA ' : 'VOLVER A DESPLEGAR '; best = Math.max(best, score); try { localStorage.setItem(BK, best) } catch (_) { } $('endEyebrow').textContent = w ? 'SEÑAL RESTABLECIDA' : 'SEÑAL PERDIDA'; $('endTitle').innerHTML = w ? 'SEÑAL<br><em>RECUPERADA</em>' : 'MISIÓN<br><em>FALLIDA</em>'; $('endText').textContent = w ? 'La Eternidad ha caído. El Espejo Celeste vuelve a estar en calma.' : `Caíste en la oleada ${wave}. Rupturas superadas: ${riftWins}.`; $('finalScore').textContent = String(score).padStart(6, '0'); $('finalBest').textContent = String(best).padStart(6, '0'); $('finalKills').textContent = String(kills).padStart(2, '0'); show('end'); try { Promise.resolve(window.NeonHangar?.recordRun?.({ time: Math.floor(mainTime), score, kills, rifts: riftWins, mode: personalMode() })).catch(console.error) } catch (e) { console.error(e) } if (hosting()) sendSnapshot(w) }
+    function finish(w) { if (st === 'ended') return; stopHostClock(); st = 'ended'; $('retryBtn').firstChild.textContent = hosting() || guests() ? 'VOLVER A LA SALA ' : 'VOLVER A DESPLEGAR '; best = Math.max(best, score); try { localStorage.setItem(BK, best) } catch (_) { } $('endEyebrow').textContent = w ? 'SEÑAL RESTABLECIDA' : 'SEÑAL PERDIDA'; $('endTitle').innerHTML = finalStarted ? 'FIN DE LA<br><em>RESISTENCIA</em>' : w ? 'SEÑAL<br><em>RECUPERADA</em>' : 'MISIÓN<br><em>FALLIDA</em>'; $('endText').textContent = finalStarted ? 'Resististe en el Espejo Celeste. La Eternidad sigue en pie.' : `Caíste en la oleada ${wave}. Rupturas superadas: ${riftWins}.`; $('finalScore').textContent = String(score).padStart(6, '0'); $('finalBest').textContent = String(best).padStart(6, '0'); $('finalKills').textContent = String(kills).padStart(2, '0'); const eternityDamage = Math.floor(actor()?.eternityDamage || 0); $('finalEternity').textContent = 'Daño a La Eternidad: ' + eternityDamage.toLocaleString('es-ES') + (mode === 'local' ? ' · P2: ' + Math.floor(players[1]?.eternityDamage || 0).toLocaleString('es-ES') : ''); $('finalEternity').classList.toggle('hidden', !finalStarted); show('end'); try { Promise.resolve(window.NeonHangar?.recordRun?.({ time: Math.floor(mainTime), score, kills, rifts: riftWins, mode: personalMode(), eternityDamage })).catch(console.error) } catch (e) { console.error(e) } if (hosting()) sendSnapshot(w) }
     function blast(p, radius, damage, color, slow = 0) {
         RG.push({ x: p.x, y: p.y, r: 0, max: radius, l: .5, c: color });
         for (const e of [...E, boss]) if (e && hyp(e.x - p.x, e.y - p.y) < radius + e.r) {
-            dmg(e, damage * p.dmg * (e === boss ? 1.65 : 1)); if (slow && e !== boss) e.slow = Math.max(slow, e.slow || 0);
+            dmg(e, damage * p.dmg * (e === boss ? 1.65 : 1), p); if (slow && e !== boss) e.slow = Math.max(slow, e.slow || 0);
         }
     }
     function skillEffect(p, id, rank) {
@@ -733,7 +854,7 @@
         const color = Skills.catalog[id].color, target = nearest(p.x, p.y, 750);
         const aim = target ? Math.atan2(target.y - p.y, target.x - p.x) : p.aim;
         const shot = (a, v, strength, pi = 0, hm = 0) => {
-            if (B.length < 380) B.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: hm ? 6 : 4, life: hm ? 2.7 : 1.2, d: strength * power * p.dmg, pi, hm, c: color });
+            if (B.length < 380) B.push({ owner: p.id, x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: hm ? 6 : 4, life: hm ? 2.7 : 1.2, d: strength * power * p.dmg, pi, hm, c: color });
         };
         switch (id) {
             case 'dash': p.dash = .19 + .025 * (rank - 1); p.inv = Math.max(p.inv, .38 + .08 * (rank - 1)); blast(p, 60, 4 * power, color); fx(p.x, p.y, color, 18, 140); break;
@@ -750,13 +871,13 @@
                     if (battleSolid(nx, ny, p.r)) break;
                     p.x = nx; p.y = ny;
                 }
-                for (const e of [...E, boss]) if (e && segHit(x, y, p.x, p.y, e.x, e.y, e.r + 26)) dmg(e, 16 * p.dmg * power);
+                for (const e of [...E, boss]) if (e && segHit(x, y, p.x, p.y, e.x, e.y, e.r + 26)) dmg(e, 16 * p.dmg * power, p);
                 p.inv = Math.max(p.inv, .45); fx(x, y, color, 18, 100); fx(p.x, p.y, color, 22, 130); break;
             }
             case 'cryo': blast(p, 232, 9 * power, color, 3.2 + .4 * (rank - 1)); break;
             case 'rail': {
                 const dx = Math.cos(aim), dy = Math.sin(aim);
-                for (const e of [...E, boss]) if (e && segHit(p.x, p.y, p.x + dx * 715, p.y + dy * 715, e.x, e.y, e.r + 12)) dmg(e, 22 * p.dmg * power);
+                for (const e of [...E, boss]) if (e && segHit(p.x, p.y, p.x + dx * 715, p.y + dy * 715, e.x, e.y, e.r + 12)) dmg(e, 22 * p.dmg * power, p);
                 for (let i = 12; i < 715; i += 23) fx(p.x + dx * i, p.y + dy * i, color, 2, 18);
                 break;
             }
@@ -764,7 +885,7 @@
             case 'surge': {
                 const near = [...E, boss].filter(e => targetable(e) && hyp(e.x - p.x, e.y - p.y) < 460 + e.r).sort((a, b) => hyp(a.x - p.x, a.y - p.y) - hyp(b.x - p.x, b.y - p.y)).slice(0, 7);
                 let x = p.x, y = p.y;
-                for (const e of near) { dmg(e, 17 * p.dmg * power); for (let j = 0; j < 5; j++) fx(x + (e.x - x) * j / 5, y + (e.y - y) * j / 5, color, 2, 18); x = e.x; y = e.y }
+                for (const e of near) { dmg(e, 17 * p.dmg * power, p); for (let j = 0; j < 5; j++) fx(x + (e.x - x) * j / 5, y + (e.y - y) * j / 5, color, 2, 18); x = e.x; y = e.y }
                 break;
             }
             case 'vortex':
@@ -979,7 +1100,7 @@
             const player = players.find(p => p.id === slot);
             if (s.loadout && typeof s.loadout === 'object') {
                 if (net.transport !== 'cloud') netGuestLoadout = s.loadout;
-                if (hosting() && T < 2 && player) { const p = player, set = makePlayer(slot, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod }) }
+                if (hosting() && T < 2 && player) { const p = player, set = makePlayer(slot, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod, baseStats: set.baseStats, xpGain: set.xpGain, mag: set.mag, slots: set.slots }) }
             }
             if (!hosting() || !player || player.offline) return;
             const controls = remoteKeys[slot] = {}, actions = hostActions[slot] ||= emptyActions(); for (const k of Array.isArray(s.keys) ? s.keys : []) if (actionCodes.includes(k)) controls[k] = true;
@@ -1008,6 +1129,7 @@
         if (boss) { $('bossBar').classList.remove('hidden'); $('bossName').textContent = boss.final ? finalName(boss) : boss.nm } else $('bossBar').classList.add('hidden');
         if (finalStarted && !old?.final) bn('LA ETERNIDAD · ESPEJO CELESTE');
         else if (!old || old.wave !== wave) bn('OLEADA ' + wave);
+        if (boss?.final && boss.special && old?.special !== boss.special.kind) bn({ ray: 'RAYO GIRATORIO', wave: 'ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR', meteors: 'LLUVIA DE METEOROS' }[boss.special.kind]);
         if (!old?.portal && portal) bn('AGUJERO NEGRO DETECTADO · SIGUE LA FLECHA');
         if (old && old.hp > actor().hp) { hurtF = .8; shake = 7; sfx('hurt') }
         if (!old || old.paused !== s.paused) { if (s.paused) bn('EL ANFITRIÓN HA PAUSADO LA PARTIDA'); else if (old?.paused) bn('PARTIDA REANUDADA') }
@@ -1016,7 +1138,7 @@
         if (st === 'levelup') {
             if (!old || old.st !== 'levelup' || old.pickSerial !== pickSerial) guestUpgrade(s.opts)
         } else { if (old?.st === 'levelup') cv.focus?.({ preventScroll: true }); $('lvlMenu').classList.add('hidden') }
-        remoteBrief = { wave, paused: s.paused, hp: actor().hp, pickSerial, rift: riftMode, final: finalStarted, portal: !!portal, wins: riftWins, st };
+        remoteBrief = { wave, paused: s.paused, hp: actor().hp, pickSerial, rift: riftMode, final: finalStarted, special: boss?.special?.kind, portal: !!portal, wins: riftWins, st };
         hurtF = Math.max(0, hurtF - .11); shake = Math.max(0, shake - 1.6);
     }
     window.addEventListener('keydown', e => {

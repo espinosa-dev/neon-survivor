@@ -119,3 +119,8 @@
     .game-screen .level-banner {letter-spacing:.045em}
     .game-screen .clock-tower #portalHint:not(.hidden) {max-width:72vw;font-size:8px}
 }
+
+.game-screen .bossbar .eternity-status{display:none}
+.game-screen .bossbar.is-eternal>div{display:none}
+.game-screen .bossbar.is-eternal .eternity-status{display:block;color:#ffddf7;font-size:clamp(9px,1vw,12px);margin-top:.65em}
+.end-card .final-eternity{font-weight:bold;color:#ffb7ee}
