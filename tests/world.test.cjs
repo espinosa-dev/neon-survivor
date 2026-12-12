@@ -46,32 +46,50 @@ test('rock density is reduced, deterministic, and the pilots have a safe launch'
   const p = makePlayer(rock.x, rock.y); world.resolve(p, seed);
   assert.ok(Math.hypot(p.x - rock.x, p.y - rock.y) + 1e-8 >= p.r + rock.r);
 });
-test('each biome rolls independently for at most one satellite, far from the others', () => {
-  const count = [0, 0, 0, 0], seen = new Set(), samples = 2048;
-  for (let s = 0; s < samples; s++) {
-    let mask = 0;
-    for (let q = 0; q < 4; q++) {
-      const slot = world.satelliteCell(q, s);
-      assert.deepEqual(slot, world.satelliteCell(q, s));
-      if (slot) { count[q]++; mask |= 1 << q }
-    }
-    seen.add(mask);
+test('satellites are near launch, seeded in each biome, and available farther out', () => {
+  const count = [0,0,0,0], n = 512;
+  for (let s=0;s<n;s++) for (let q=0;q<4;q++) {
+    const slot = world.satelliteCell(q,s);
+    assert.deepEqual(slot,world.satelliteCell(q,s));
+    if (!slot) continue;
+    count[q]++; const o=world.objectAt(slot.gx,slot.gy,s);
+    assert.equal(o.type,'satellite');
+    assert.equal(world.isHazard(o.x,o.y,world.REACH,s),false);
+    if (q===0) { assert.ok(Math.hypot(o.x-96,o.y-96)<290); assert.equal(world.solid(o.x,o.y,13,s),false); }
   }
-  assert.equal(seen.size, 16, 'all four quadrants can succeed or fail independently');
-  for (const n of count) assert.ok(n > samples * .45 && n < samples * .55, 'about half of seeds should spawn a satellite in each quadrant');
-  for (const s of [0, 41, 762, 1575]) {
-    const satellites = [];
-    for (let y = -24; y < 24; y++) for (let x = -24; x < 24; x++) {
-      const o = world.objectAt(x, y, s);
-      if (o?.type === 'satellite') satellites.push(o);
-    }
-    const quadrants = new Set(satellites.map(o => world.district(o.x, o.y).name));
-    assert.equal(quadrants.size, satellites.length);
-    assert.equal(satellites.length, [0, 1, 2, 3].filter(q => world.satelliteCell(q, s)).length);
-    for (const a of satellites) for (const b of satellites) if (a !== b) {
-      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 1200, 'quadrants give satellites enough separation');
-    }
+  assert.equal(count[0],n);
+  for(const k of count.slice(1)) assert.ok(k > n*.70 && k < n*.86);
+  const outer=[];
+  for(let y=-20;y<20;y++)for(let x=-20;x<20;x++){
+    const o=world.objectAt(x,y,seed);
+    if(o?.type==='satellite'&&Math.hypot(o.x,o.y)>1400)outer.push(o);
   }
+  assert.ok(outer.length>10);
+  for(const o of outer){assert.equal(world.isHazard(o.x,o.y,world.REACH,seed),false);assert.equal(world.speedFactor(o.x,o.y,seed),1);}
+});
+test('gas slows in the interior, eases at the boundary, and is passable', () => {
+  let gas;
+  for(let y=-12;y<=12&&!gas;y++)for(let x=-12;x<=12;x++){const o=world.objectAt(x,y,seed);if(o?.type==='gas'){gas=o;break;}}
+  assert.ok(gas);
+  assert.equal(world.speedFactor(gas.x,gas.y,seed),.55);
+  const edge=world.speedFactor(gas.x+gas.r*.82,gas.y,seed);
+  assert.ok(edge>.55&&edge<1);
+  assert.equal(world.speedFactor(gas.x+gas.r+1,gas.y,seed),1);
+  assert.equal(world.solid(gas.x,gas.y,13,seed),false);
+  assert.equal(world.isHazard(gas.x,gas.y,gas.r,seed),false);
+  assert.equal(world.speedFactor(96,96,seed),1);
+});
+test('asteroid walls are continuous but finite, and resolve against the capsule sides', () => {
+  let wall;
+  for(let y=-12;y<=12&&!wall;y++)for(let x=-12;x<=12;x++){const o=world.objectAt(x,y,seed);if(o?.type==='wall'){wall=o;break;}}
+  assert.ok(wall);
+  const {x,y,dx,dy,r}=wall, length=Math.hypot(dx,dy), pilotR=13;
+  for(const t of [-1,-.77,0,.4,1]) assert.equal(world.solid(x+dx*t,y+dy*t,pilotR,seed),true);
+  const q=(length+r+pilotR+2)/length;
+  assert.equal(world.solid(x+dx*q,y+dy*q,pilotR,seed),false,'there is room around the end of the wall');
+  const pilot=makePlayer(x,y); world.resolve(pilot,seed);
+  assert.ok(Math.hypot(x-pilot.x,y-pilot.y)+1e-8 >= r+pilotR);
+  assert.ok(Math.abs((pilot.x-x)*dx+(pilot.y-y)*dy)<1e-7,'resolve pushes across the wall, not along it');
 });
 test('satellite dwell is uninterrupted, rewarded once, removed, and replicated', () => {
   const satellite = getSatellite(world, seed), state = world.createRun(), guest = world.createRun();
@@ -96,9 +114,10 @@ test('satellite dwell is uninterrupted, rewarded once, removed, and replicated',
 test('co-op players cannot pass progress to each other or double-claim a satellite', () => {
   const o = getSatellite(world, seed), s = world.createRun(), a = makePlayer(o.x, o.y, 0), b = makePlayer(o.x + 200, o.y, 1), paid = [];
   const cb = { claim: p => paid.push(p.id) };
-  steps(s, 150, [a, b], cb); a.x += 200; b.x -= 200;
-  steps(s, 30, [a, b], cb); assert.deepEqual(paid, []);
-  steps(s, 150, [a, b], cb); assert.deepEqual(paid, [1]);
+  const threshold=Math.round(world.HOLD*60);
+  steps(s, threshold-1, [a, b], cb); a.x += 200; b.x -= 200;
+  steps(s, threshold-1, [a, b], cb); assert.deepEqual(paid, []);
+  steps(s, 1, [a, b], cb); assert.deepEqual(paid, [1]);
   a.x = o.x; steps(s, 180, [a, b], cb); assert.deepEqual(paid, [1]);
 });
 test('sun damage is proximity-only and rises toward the core', () => {
@@ -155,11 +174,11 @@ test('both fields have zero outside drift and a smooth capped pull toward their 
   }
 });
 test('browser global renders transition tile buffers and satellite progress into the viewport', () => {
-  let created = 0, images = 0, labels = 0, stops = 0;
+  let created = 0, images = 0, stops = 0; const labels=[];
   const fake = () => ({
     createLinearGradient: () => ({ addColorStop: () => stops++ }), createRadialGradient: () => ({ addColorStop() {} }),
     drawImage() { images++ }, fillRect() {}, beginPath() {}, arc() {}, stroke() {},
-    save() {}, restore() {}, translate() {}, rotate() {}, ellipse() {}, strokeText() {}, fillText() { labels++ }
+    save() {}, restore() {}, translate() {}, rotate() {}, ellipse() {}, strokeText() {}, fillText(t) { labels.push(t) }
   });
   const sandbox = { window: {}, document: { createElement: () => { created++; return { getContext: fake } } } };
   const src = fs.readFileSync(path.join(__dirname, '../public/game/world.js'), 'utf8');
@@ -170,5 +189,5 @@ test('browser global renders transition tile buffers and satellite progress into
   const cacheCount = created; browser.drawWorld(c, cam, 1300, 900, seed); assert.equal(created, cacheCount);
   const o = getSatellite(browser, seed), live = browser.createRun();
   live.tick(1 / 60, seed, [makePlayer(o.x, o.y)]);
-  live.draw(c, { x: o.x - 80, y: o.y - 80 }, 160, 160, seed, 4); assert.equal(labels, 1);
+  live.draw(c, { x: o.x - 80, y: o.y - 80 }, 160, 160, seed, 4); assert.ok(labels.some(label=>label.startsWith('RECLAMANDO ')));
 });

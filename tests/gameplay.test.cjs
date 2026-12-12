@@ -4,10 +4,10 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const here = path.join(__dirname, '..', 'public', 'game');
 const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
-const libs = ['world.js', 'enemies.js', 'skills.js', 'suits.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
+const libs = ['world.js', 'enemies.js', 'ship-encounters.js', 'skills.js', 'suits.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
-window.__test={start,update,onPacket,updateLobby,actor,sendSnapshot,connect:connection=>{net=connection;},finalAI,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
- get:()=>({P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
+window.__test={start,update,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
+ get:()=>({upgradeFor,shipCleared,RG,P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
  set:o=>{if('mainTime' in o)mainTime=o.mainTime;if('t' in o)T=o.t;if('portal' in o)portal=o.portal;if('waveT' in o)waveT=o.waveT;if('spawnT' in o)spawnT=o.spawnT;}
 };})();`);
 function setup(finalStart) {
@@ -15,7 +15,7 @@ function setup(finalStart) {
     const map = new Map(), reports = [], listeners = {}; let starts = 0;
     function el(id) {
         if (map.has(id)) return map.get(id); const flags = new Set(), styles = {};
-        const v = { children: [], getContext: () => draws, getBoundingClientRect: () => ({ width: 1000, height: 620 }), style: styles, textContent: '', firstChild: { textContent: '' }, classList: { add: k => flags.add(k), remove: k => flags.delete(k), contains: k => flags.has(k), toggle: (k, on) => { if (on ?? !flags.has(k)) flags.add(k); else flags.delete(k) } }, setAttribute() { }, addEventListener() { }, close() { } };
+        const v = { dataset: {}, children: [], getContext: () => draws, getBoundingClientRect: () => ({ width: 1000, height: 620 }), style: styles, textContent: '', firstChild: { textContent: '' }, classList: { add: k => flags.add(k), remove: k => flags.delete(k), contains: k => flags.has(k), toggle: (k, on) => { if (on ?? !flags.has(k)) flags.add(k); else flags.delete(k) } }, setAttribute() { }, addEventListener() { }, close() { } };
         v.appendChild = () => {}; v.append = () => {}; if (id === 'gameCanvas') v.parentElement = el('game-surface'); map.set(id, v); return v;
     }
     const sandbox = {
@@ -278,4 +278,58 @@ test('online host drives four distinct pilots, and a guest follows its own seat'
     g.set({ mainTime:1199.999 }); g.update(.01);
     assert.equal(g.get().boss.nm,'LA ETERNIDAD');
     assert.equal(new Set(g.get().players.map(p => p.x)).size,4);
+});
+test('Orbe Nova creates a visible periodic pulse centered on the moving orbs', () => {
+    const {g} = setup(); g.start('solo',17);
+    g.openLvl(true);
+    const option = g.get().opts.findIndex(o => o.n.includes('ORBE NOVA'));
+    assert.notEqual(option,-1);
+    g.pickLv(option);
+    const p = g.get().P;
+    p.x = 280; p.y = 70; p.novaBeat = 0;
+    g.attackPlayer(.1,p);
+    const ripple = g.get().RG.find(r=>r.max===104);
+    assert.ok(ripple);
+    assert.ok(Math.abs(Math.hypot(ripple.x-p.x,ripple.y-p.y)-62)<.00001);
+});
+test('same keyboard lets both pilots choose and cast a different skill', () => {
+    const {g} = setup(); g.start('local',17);
+    g.grantXp(10);
+    g.choicesAfter();
+    assert.equal(g.get().upgradeFor,0);
+    const one = g.get().opts[0].skill;
+    g.pickLv(0,0);
+    assert.equal(g.get().upgradeFor,1);
+    const second = g.get().opts.findIndex(o=>o.skill && o.skill!==one);
+    assert.notEqual(second,-1);
+    const two = g.get().opts[second].skill;
+    g.pickLv(second,1);
+    const [a,b]=g.get().players;
+    assert.deepEqual(Array.from(a.slots[0].ids),[one]);
+    assert.deepEqual(Array.from(b.slots[0].ids),[two]);
+    g.activate(b,0);
+    assert.equal(a.slots[0].left,0);
+    assert.ok(b.slots[0].left>0);
+});
+test('a ship fight preserves the run, green damage ends after three seconds, weapon drops replace the default', () => {
+    const {g} = setup(); g.start('solo',17);
+    g.enterShip({id:'s42',x:2000,y:20,r:54,variant:'verdigris'});
+    let state=g.get();
+    const p=state.P, b=state.boss;
+    const before=p.hp; p.inv=0; p.regen=0; p.armor=0;
+    g.shipHit(p, 8, g.shipPlan('verdigris',0,0));
+    assert.equal(p.hp,before-8);
+    assert.equal(p.corrosion.remaining,3);
+    for(let i=0;i<32;i++) g.movePlayer(.1,p,{},[]);
+    assert.equal(p.corrosion,null);
+    assert.ok(Math.abs(p.hp-(before-20))<.00001);
+    b.hp=0; g.killB();
+    state=g.get();
+    assert.equal(state.riftMode,false);
+    assert.equal(state.riftWins,0);
+    assert.equal(state.P.weapon,'burst');
+    assert.ok(state.shipCleared.has('s42'));
+    g.primary(state.P,0);
+    assert.equal(state.P.burstLeft,2);
+    assert.equal(g.get().B[0].r,3);
 });

@@ -101,3 +101,9 @@
 .seasonal-price { color:#ffe1a3; font-size:10px; white-space:nowrap; display:flex; align-items:center; gap:4px; }
 .seasonal-price .neon-currency { width:16px; height:12px; }
 .seasonal-avatar { display:block; image-rendering:pixelated; background:radial-gradient(circle,#3a5465,transparent 70%); }
+
+.starter-training { grid-column:1 / -1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.starter-training > :is(h3,p) { grid-column:1 / -1; margin:0; }
+.starter-training > .shop-item { display:flex; flex-direction:column; align-items:stretch; gap:5px; padding:7px; margin:0; min-width:0; }
+.starter-training .starter-pick { width:100%; min-width:0; font-size:11px; }
+.starter-training .tile-btn { padding:5px; align-self:flex-start; }

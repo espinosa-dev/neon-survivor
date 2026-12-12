@@ -6,7 +6,7 @@ Arcade de supervivencia espacial en pixel art. Sobrevive a las oleadas, equipa t
 
 ## Jugar
 
-Abre [`index.html`](index.html) desde la raíz o directamente [`public/index.html`](public/index.html). **Solitario** y **Cooperativo · Mismo teclado** no necesitan instalación, cuenta ni conexión. Para LAN e Internet, sigue los pasos de [Cooperativo en red](#cooperativo-en-red).
+Consulta [¿Cómo jugar?](https://neon-survivor-beta.vercel.app/como-jugar.html) para ver el teclado ilustrado, o abre [`index.html`](index.html) desde la raíz o directamente [`public/index.html`](public/index.html). **Solitario** y **Cooperativo · Mismo teclado** no necesitan instalación, cuenta ni conexión. Para LAN e Internet, sigue los pasos de [Cooperativo en red](#cooperativo-en-red).
 
 El campo de juego ocupa la ventana completa. El botón de pantalla completa durante la partida, o **Ajustes → Audio y vídeo → Modo pantalla completa**, permite ocultar también la interfaz del navegador si este lo admite. La pestaña usa un [favicon SVG del juego](public/favicon.svg), incluido en la compilación.
 
@@ -57,15 +57,38 @@ El mapa animado de fondo muestra al piloto con su traje equipado. A la derecha e
 | Elegir mejora | 1–3 o clic | 1–3 o clic | Menú compartido |
 | Pausa | Esc; solo el anfitrión en red | Esc | Esc |
 
-El disparo es automático. En cooperativo se comparten experiencia, oleadas y elecciones de mejora. La vida y las recargas son individuales. Acércate unos dos segundos a un aliado caído para reanimarlo.
+El disparo es automático. En cooperativo se comparte la XP base y el avance de las oleadas. Cada piloto tiene su propio nivel, habilidades, vida y recargas; las elecciones se muestran por turno. En el mismo teclado la vista se divide al separarse y se vuelve a unir al acercarse. Acércate unos dos segundos a un aliado caído para reanimarlo.
 
 ### Progresión y objetivos de una run
 
 - **Supervivencia.** El mapa sin bordes se divide en cuatro biomas cuyo color se funde al cruzar los ejes. Los meteoritos y planetas bloquean el paso; los escasos soles y agujeros de gusano atraen al piloto si entra en su halo y hacen más daño cerca del núcleo. Los agujeros de gusano no teletransportan. Hay un 50 % de probabilidad de encontrar un satélite por cuadrante, como máximo uno. Quédate dentro de su círculo 2,8 s seguidos para conseguir XP y hasta 28 HP de curación. Si te alejas, el progreso se reinicia; una vez reclamado desaparece para esa run.
-- **Habilidades.** Empiezas con cuatro ranuras vacías. La primera subida de nivel permite elegir una de tres habilidades del catálogo. Las equipadas no se sustituyen. En siguientes subidas puedes obtener otra habilidad si queda hueco, subir de rango o elegir una mejora del piloto. Cada habilidad puede alcanzar el rango 4; el gris de la ranura muestra la recarga y el borde azul indica que todos sus efectos están al máximo. Una recarga nunca baja de 2 s. Los orbes orbitan al piloto también en movimiento.
+- **Habilidades.** Empiezas con cuatro ranuras. Las dos primeras pueden llevar una habilidad inicial si las desbloqueas por 3.000 y 6.000 neones y las eliges desde Mejoras. Aprendizaje aumenta la XP y el Imán mejora su recogida. La primera subida de nivel permite elegir una de tres habilidades del catálogo. Las equipadas no se sustituyen. En siguientes subidas puedes obtener otra habilidad si queda hueco, subir de rango o elegir una mejora del piloto. Cada habilidad puede alcanzar el rango 4; el gris de la ranura muestra la recarga y el borde azul indica que todos sus efectos están al máximo. Una recarga nunca baja de 2 s. Los orbes orbitan al piloto también en movimiento.
 - **Rupturas.** El reloj cuenta tiempo activo en el mapa principal y el combate final, no pausas, elecciones ni arenas de agujero negro. Puede aparecer un portal por el temporizador de 3:05 o antes si alcanzas el nivel requerido, respetando al menos dos minutos entre apariciones. Si queda fuera de cámara, verás una flecha con su distancia. En la arena tienes 90 s para derrotar al jefe: recoge su núcleo de XP, elige tus mejoras y vuelve al punto de entrada. Una fusión irreversible combina hasta tres efectos en una ranura, conserva sus rangos y deja libre otra. Si no vences a tiempo o cae todo el equipo, vuelves al mapa sin el botín y la run continúa.
 - **La Eternidad.** A los **20:00** te lleva al **Espejo Celeste**, una arena cerrada azul claro, más amplia que las rupturas y con dos pilares. Su vida escala con el nivel y el tamaño del equipo. Cambia de fase al 75 %, 50 % y 25 % de vida e invoca minijefes cada vez más deprisa. Además de disparar, salta fuera de la vista, marca el punto de caída con un círculo rosa y golpea al aterrizar. Sal del círculo antes de que se llene. Puedes vencerla en cuanto agotes su vida: no hay minuto mínimo de victoria.
 - **Neones y contratos.** Ganas neones por resultados y recompensas. Hay dos contratos diarios y dos semanales activos: los diarios se renuevan a las 00:00 UTC y los semanales el lunes a las 00:00 UTC. El momento en que termina la run determina a qué periodo suma. Reclama antes de que caduquen. El progreso de invitado se queda en el navegador; el de una cuenta se guarda en Supabase y no se mezcla con el de invitado.
+
+## Expediciones y armamento
+
+Sal del área inicial para descubrir naves a la deriva. Entra por el centro de una nave para abordar y derrota a su jefe antes de que expire el encuentro. Los círculos marcan el punto de impacto, las líneas anticipan rayos y los abanicos y coronas dejan huecos por los que esquivar. El **Rayo Corrosivo** verde del Arca Verdín causa daño adicional durante **3 s** si alcanza al piloto. Si pierdes, vuelves al mapa sin botín.
+
+| Nave | Arma | Disparo al ganar |
+| --- | --- | --- |
+| Forja Nómada | **Cometa** | Cohetes que explotan al impacto y dañan cerca. |
+| Arca Verdín | **Tríada** | Ráfagas de tres pulsos en rápida sucesión. |
+| Eco Abisal | **Hilo Estelar** | Proyectil rápido que atraviesa objetivos. |
+| Prisma Fugitivo | **Refractor** | Cinco pulsos cortos en abanico. |
+
+![Atlas de los cuatro cascos de naves a la deriva](docs/media/ships/naves.png)
+
+![Captura real del rayo verde anunciado en el combate contra Corazón de Cobre](docs/media/ships/abordaje-verdigris.png)
+
+![Captura real de Cometa equipado, con un cohete en vuelo](docs/media/ships/armeria.png)
+
+[Forja Nómada](docs/media/ships/abordaje-crucible.png) · [Eco Abisal](docs/media/ships/abordaje-abyss.png) · [Prisma Fugitivo](docs/media/ships/abordaje-prism.png)
+
+El arma sustituye el disparo automático durante la run y se instala al ganar; no ocupa una ranura de habilidad ni modifica el traje. Otra victoria de abordaje puede cambiarla. El disparo vuelve al Pulsador al empezar otra run.
+
+El primer satélite está cerca del despegue, con señal visible; permanece dentro del círculo **1,8 s** para reclamar XP y vida. Las nubes verdes disminuyen la velocidad mientras las atraviesas y las paredes de asteroides son sólidas, pero tienen extremos por los que salir.
 
 ## Cooperativo en red
 

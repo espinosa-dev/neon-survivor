@@ -79,3 +79,9 @@ Remove-Item Env:NEON_TEST_URL
 Esta variante comprueba el endpoint de configuración, la portada, el reloj y el movimiento en el despliegue seleccionado. No verifica inicio de sesión, Realtime ni que el despliegue corresponda al último commit.
 
 Para el favicon, abre la página desde `public/index.html` y desde el servidor LAN y confirma el icono en la pestaña. Tras `npm run build`, comprueba que existe `dist/favicon.svg`. Si el navegador muestra el icono antiguo, recarga sin caché o abre una pestaña privada.
+
+## Expedición y mejoras individuales
+
+- `npm test`: Orbe Nova sigue al piloto y también genera pulsos; dos pilotos pueden elegir habilidades diferentes y activarlas con recargas distintas; nave, corrosión de 3 s, arma que reemplaza disparo base, y obstáculos del mapa.
+- `npm run test:browser`: guía y acceso desde el juego, pantalla dividida al alejarse y cámara compartida al acercarse, entrada separada de P2, cursor oculto durante la acción, y clic derecho cancelado.
+- `tests/supabase-training.sql`: pruebas de Aprendizaje/Imán, costes, orden de compra, selección y permisos con cuentas sintéticas. Aplicar solo en una base desechable.

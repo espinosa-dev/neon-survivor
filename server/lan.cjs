@@ -11,7 +11,7 @@ const cosmetics = require('../public/game/suits.js');
 const root = path.resolve(__dirname, '..');
 const envFile = path.join(root, '.env.local');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
-const pages = ['index.html', 'favicon.svg', 'wordmark.svg', 'ui/style.css', 'ui/missions.js', 'ui/hangar.js', 'game/game.js', 'game/pixel-art.js', 'game/mob-art.js', 'game/boss-art.js', 'game/sprite-art.js', 'game/world.js', 'game/enemies.js', 'game/skills.js', 'game/hud.css', 'ui/menu.css', 'ui/locker.css', 'game/suits.js', 'ui/attract.js', 'online/lan.js', 'online/cloud.js'];
+const pages = ['index.html', 'como-jugar.html', 'ui/guide.css', 'game/ship-art.js', 'game/ship-encounters.js', 'favicon.svg', 'wordmark.svg', 'ui/style.css', 'ui/missions.js', 'ui/hangar.js', 'game/game.js', 'game/pixel-art.js', 'game/mob-art.js', 'game/boss-art.js', 'game/sprite-art.js', 'game/world.js', 'game/enemies.js', 'game/skills.js', 'game/hud.css', 'ui/menu.css', 'ui/locker.css', 'game/suits.js', 'ui/attract.js', 'online/lan.js', 'online/cloud.js'];
 const files = new Map(pages.map(f => ['/' + f, path.join(root, 'public', f)]));
 files.set('/', files.get('/index.html'));
 files.set('/online/sdk.js', path.join(root, 'dist', 'online', 'sdk.js'));
@@ -95,7 +95,7 @@ const server = http.createServer(async (req, res) => {
                 const l = data.loadout;
                 const validLevel = n => Number.isInteger(n) && n >= 0 && n <= 5 ? n : 0;
                 const suit = l?.suit && typeof l.suit === 'object' ? cosmetics.normalize(l.suit, l.skin) : undefined;
-                const loadout = l && typeof l === 'object' ? { skin: Object.hasOwn(cosmetics.colours, l.skin) ? l.skin : 'default', suit, hp: validLevel(l.hp), dmg: validLevel(l.dmg), speed: validLevel(l.speed), regen: validLevel(l.regen), armor: validLevel(l.armor), ability: validLevel(l.ability) } : undefined;
+                const loadout = l && typeof l === 'object' ? { skin: Object.hasOwn(cosmetics.colours, l.skin) ? l.skin : 'default', suit, hp: validLevel(l.hp), dmg: validLevel(l.dmg), speed: validLevel(l.speed), regen: validLevel(l.regen), armor: validLevel(l.armor), ability: validLevel(l.ability), xp: validLevel(l.xp), mag: validLevel(l.mag), starter: cosmetics.normalizeStarter(l.starter) } : undefined;
                 event(room.host, 'packet', { type: 'input', keys, s0: data.s0, s1: data.s1, s2: data.s2, s3: data.s3, pick: data.pick, choice: data.choice, level: data.level, loadout })
             }
             noContent(res)

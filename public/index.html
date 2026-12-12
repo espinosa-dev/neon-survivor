@@ -7,8 +7,8 @@
 	<meta name="theme-color" content="#090c1b">
 	<title>NEON SURVIVOR — Expedición espacial</title>
 	<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
-	<link rel="stylesheet" href="ui/style.css">
-	<link rel="stylesheet" href="game/hud.css">
+	<link rel="stylesheet" href="ui/style.css?v=expedition">
+	<link rel="stylesheet" href="game/hud.css?v=expedition">
 	<link rel="stylesheet" href="ui/menu.css?v=crew4">
 	<link rel="stylesheet" href="ui/locker.css">
 </head>
@@ -41,6 +41,7 @@
 					<h1 id="gameLogo" class="game-logo"><img src="wordmark.svg" width="1645" height="591" alt="NEON SURVIVOR" fetchpriority="high"></h1>
 					<p class="lead">La última señal viene del vacío.<br><strong>Sal del hangar y aguanta cuanto puedas.</strong></p>
 					<div class="dispatch">
+						<a class="guide-entry" href="como-jugar.html">¿Cómo jugar? <span aria-hidden="true">↗</span></a>
 						<button id="startBtn" class="primary-btn" type="button">JUGAR EN SOLITARIO <span aria-hidden="true">▶</span></button>
 						<div class="mode-picks">
 							<button id="localBtn" class="mode-btn" type="button"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M1 3h14v10H1zm2 2v2h2V5zm4 0v2h2V5zm4 0v2h2V5zM3 9v2h10V9z"/></svg><span>COOPERATIVO <strong>MISMO TECLADO</strong></span></button>
@@ -82,7 +83,7 @@
 				<div class="clock-tower">
 					<span class="visually-hidden">Tiempo de partida</span><strong id="runClock" class="visually-hidden">0:00</strong>
 					<svg id="clockPixels" viewBox="0 0 23 7" aria-hidden="true"><path id="clockGlyphs"/></svg>
-					<span class="clock-meta">NV. <b id="sLvl">1</b> <i>·</i> <b id="sScore">0</b> PTS</span>
+					<span id="weaponName"></span><span class="clock-meta">NV. <b id="sLvl">1</b> <i>·</i> <b id="sScore">0</b> PTS</span>
 					<small id="portalHint" class="hidden"></small>
 				</div>
 				<div class="district-readout"><b id="district">SECTOR EXTERIOR</b><small>CUADRANTE <span id="sectorXY">0
@@ -162,17 +163,19 @@
 	<script src="game/pixel-art.js"></script>
 	<script src="game/mob-art.js"></script>
 	<script src="game/boss-art.js"></script>
-	<script src="game/suits.js"></script>
+	<script src="game/suits.js?v=expedition"></script>
 	<script src="game/sprite-art.js"></script>
-	<script src="game/world.js"></script>
+	<script src="game/ship-art.js"></script>
+	<script src="game/ship-encounters.js"></script>
+	<script src="game/world.js?v=expedition"></script>
 	<script src="game/enemies.js?v=eternity20"></script>
 	<script src="game/skills.js"></script>
 	<script src="online/lan.js"></script>
 	<script src="online/cloud.js?v=crew4"></script>
 	<script src="ui/missions.js"></script>
-	<script src="ui/hangar.js"></script>
+	<script src="ui/hangar.js?v=expedition"></script>
 	<script src="ui/attract.js"></script>
-	<script src="game/game.js?v=crew4"></script>
+	<script src="game/game.js?v=expedition"></script>
 </body>
 
 </html>

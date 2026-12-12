@@ -27,9 +27,9 @@
     const idsOf = slots => slots.flatMap(s => s?.ids || []);
     const rank = (slot, id) => slot?.ranks?.[id] || 1;
     const maxed = slot => !!slot && slot.ids.every(id => rank(slot,id) === MAX);
-    function acquire(slots, id) {
-        const i = slots.indexOf(null);
-        if (i < 0 || !Object.hasOwn(catalog, id) || idsOf(slots).includes(id)) return false;
+    function acquire(slots, id, index = slots.indexOf(null)) {
+        const i = index;
+        if (!Number.isInteger(i) || i < 0 || i >= slots.length || slots[i] || !Object.hasOwn(catalog, id) || idsOf(slots).includes(id)) return false;
         slots[i] = { ids: [id], ranks: { [id]: 1 }, left: 0, total: 0 };
         return true;
     }

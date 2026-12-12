@@ -17,6 +17,8 @@
     holiday: { name: 'Nochebuena', text: 'Gorro de piloto, peto con abeto y visor verde menta.', price: 2000, festive: true }
   };
   const STATS = {
+    xp: { name: 'Aprendizaje', text: '+8 % de EXP.' },
+    mag: { name: 'Imán', text: '+14 u de imán.' },
     hp: { name: 'Casco', text: '+8 HP máximos' },
     dmg: { name: 'Bláster', text: '+7 % de daño' },
     speed: { name: 'Propulsores', text: '+3,5 % vel.' },
@@ -25,13 +27,15 @@
     ability: { name: 'Circuitos', text: '−5 % de recarga' }
   };
   const EXTENDED_STATS = ['regen', 'armor', 'ability'];
+  const TRAINING_STATS = ['xp','mag'];
   const DEFAULT_SETTINGS = { sound: true, graphics: 'high', shake: true, controls: 'both' };
   const LOCAL_KEY = 'neon-survivor.hangar.local.v1', SETTINGS_KEY = 'neon-survivor.settings.v1';
   function read(key) { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
   function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true } catch { return false } }
   function cleanProfile(o = {}) {
     const x = o && typeof o === 'object' ? o : {}, skins = Array.isArray(x.skins) ? [...new Set(['default', ...x.skins.filter(s => Object.hasOwn(SKINS, s))])] : ['default'];
-    return { neons: cap(x.neons), skins, skin: skins.includes(x.skin) ? x.skin : 'default', ...Object.fromEntries(Object.keys(STATS).map(id => [id, cap(x[id], 5)])), hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 3), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 4) : null }
+    return { neons: cap(x.neons), skins, skin: skins.includes(x.skin) ? x.skin : 'default', ...Object.fromEntries(Object.keys(STATS).map(id => [id, cap(x[id], 5)])), starterSlots: cap(x.starterSlots, 2), starter: window.NeonSuits.normalizeStarter(x.starter, cap(x.starterSlots, 2)),
+      hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 3), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 4) : null }
   }
   function cleanResult(x = {}) { return { time: cap(x.time, 86400), score: cap(x.score, 1e8), kills: cap(x.kills, 100000), rifts: cap(x.rifts, 100), mode: MODES.has(x.mode) ? x.mode : 'solo' } }
   function cleanRow(o) { return { ...cleanResult(o), name: (typeof o.name === 'string' ? o.name : 'Piloto').slice(0, 24) } }
@@ -113,7 +117,11 @@
     return doAction(async () => {
       if (isCloud()) {
         if (type === 'buy' && EXTENDED_STATS.includes(item) && !account?.hasExtendedStats) throw Error('La mejora todavía no está disponible en este servidor.');
-        const api = cloud(); await api[type](item);
+        const api = cloud();
+        if (type === 'buy' && TRAINING_STATS.includes(item)) {
+          if (!account?.hasTraining) throw Error('Esta mejora todavía no está disponible en este servidor.');
+          await api.buyTraining(item);
+        } else await api[type](item);
         account = cleanProfile(await api.profile());
       } else {
         if (type === 'buy') {
@@ -228,7 +236,9 @@
       metric('Velocidad',decimal(spec.speed) + ' u/s'),
       metric('Regeneración',decimal(spec.regen) + ' HP/s'),
       metric('Armadura',decimal(spec.armor * 100) + ' %'),
-      metric('Recarga',decimal(spec.cooldownMod * 100) + ' % del tiempo base'));
+      metric('Recarga',decimal(spec.cooldownMod * 100) + ' % del tiempo base'),
+      metric('Aprendizaje',decimal(spec.xpGain * 100) + ' % de EXP base'),
+      metric('Imán',num(spec.mag) + ' u de alcance'));
     paintAvatar(c, p.suit, 90);
     return put(elem('section','pilot-summary'),elem('h3','','PILOTO EQUIPADO'),c,elem('h4','','ESTADÍSTICAS DE INICIO'),list)
   }
@@ -272,6 +282,70 @@
     const p = profile();
     return [put(elem('div','locker-layout'), lockerPreview(p), lockerEditor(p))];
   }
+  function buyStarter(index) {
+    return doAction(async () => {
+      const current = profile(), price = Cosmetics.starterPrices[index];
+      if (current.starterSlots !== index || current.neons < price) throw Error('No puedes desbloquear esta ranura.');
+      if (isCloud()) {
+        if (!account?.hasTraining) throw Error('Las habilidades iniciales requieren actualizar el servidor.');
+        await cloud().buyTraining('starter'+(index+1));
+        account = cleanProfile(await cloud().profile());
+      } else {
+        local.neons -= price; local.starterSlots++; localSave();
+      }
+      return 'Ranura inicial desbloqueada. Ya puedes elegir una habilidad.'
+    });
+  }
+  function selectStarter(index, id) {
+    return doAction(async () => {
+      const current = profile(), next = id || null;
+      if (current.starterSlots <= index ||
+        next && (!Cosmetics.starterIds.includes(next) || current.starter[1-index] === next)) {
+        throw Error('Elige una habilidad distinta para cada ranura desbloqueada.');
+      }
+      if (isCloud()) {
+        if (!account?.hasTraining) throw Error('Las habilidades iniciales requieren actualizar el servidor.');
+        await cloud().selectStarter(index+1,next);
+        account = cleanProfile(await cloud().profile());
+      } else {
+        local.starter = current.starter.map((previous,i) => i===index ? next : previous);
+        localSave();
+      }
+      return next ? 'Habilidad inicial seleccionada.' : 'Ranura inicial vacía.'
+    });
+  }
+  function renderStarterTraining(p) {
+    const group = put(elem('section','starter-training'),elem('h3','','HABILIDADES INICIALES'),
+      elem('p','module-caption','Desbloquea hasta dos ranuras. Las habilidades elegidas empiezan al nivel 1 y deben ser distintas.'));
+    const unavailable = isCloud() && !account?.hasTraining;
+    if (unavailable) group.append(elem('p','module-caption','Las nuevas mejoras y ranuras requieren la última versión del servidor.'));
+    for (const [index,price] of Cosmetics.starterPrices.entries()) {
+      const name = index===0 ? 'Primera habilidad' : 'Segunda habilidad';
+      const card = put(elem('article','shop-item'),elem('b','',name));
+      if (p.starterSlots <= index) {
+        const buy = pricedButton(price, 'Desbloquear', buyStarter(index),
+          unavailable || p.starterSlots !== index || p.neons < price);
+        buy.setAttribute('aria-label','Desbloquear '+name.toLowerCase()+' por '+num(price)+' neones');
+        if (p.starterSlots < index) card.append(elem('p','','Primero desbloquea la primera habilidad.'));
+        card.append(buy);
+      } else {
+        const pick = elem('select','starter-pick');
+        pick.setAttribute('aria-label',name);
+        const empty = elem('option','','Ninguna'); empty.value=''; pick.append(empty);
+        const catalog = window.NeonSkills?.catalog || {};
+        for (const id of Cosmetics.starterIds) {
+          const option=elem('option','',catalog[id]?.name || id); option.value=id;
+          option.disabled=p.starter[1-index]===id;
+          pick.append(option);
+        }
+        pick.value=p.starter[index] || ''; pick.disabled=unavailable;
+        pick.addEventListener('change',()=>{ if (pick.value !== (p.starter[index] || '')) void selectStarter(index,pick.value)(); });
+        card.append(pick);
+      }
+      group.append(card);
+    }
+    return group
+  }
   function renderUpgrades() {
     const p = profile();
     const stats = put(elem('section'), elem('h3', '', 'MEJORAS PERMANENTES'),
@@ -285,7 +359,7 @@
       const lvl = p[id], price = (lvl + 1) * 60, meter = elem('span', 'pilot-meter');
       meter.setAttribute('aria-hidden', 'true');
       for (let i = 0; i < 5; i++) meter.append(elem('i', i < lvl ? 'filled' : ''));
-      const unavailable = isCloud() && (!account || EXTENDED_STATS.includes(id) && !account.hasExtendedStats);
+      const unavailable = isCloud() && (!account || EXTENDED_STATS.includes(id) && !account.hasExtendedStats || TRAINING_STATS.includes(id) && !account.hasTraining);
       const buy = pricedButton(lvl === 5 ? null : price, 'Máximo', mutate('buy', id), unavailable || lvl === 5 || p.neons < price);
       buy.setAttribute('aria-label', lvl === 5 ? stat.name + ' al nivel máximo' : 'Mejorar ' + stat.name + ' por ' + num(price) + ' neones');
       put(stats, put(elem('article', 'shop-item'),
@@ -294,6 +368,7 @@
     }
     const notices = [];
     if (!isCloud() && !saveOK) notices.push(elem('p', 'module-caption', 'El navegador no permite guardar las mejoras al cerrar.'));
+    stats.append(renderStarterTraining(p));
     stats.className = 'upgrade-purchases';
     stats.tabIndex = 0;
     stats.setAttribute('aria-label', 'Mejoras permanentes');
@@ -477,7 +552,7 @@
     localRows = [...new Set([...byTime, ...byScore])]; localSave(); drawHeader();
     output.textContent = '+' + num(reward) + ' NEONES'
   }
-  window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, suit: { ...p.suit }, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
+  window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
   connectStatus();
   if (cloud()?.ready) Promise.resolve(cloud().ready()).then(() => { connectStatus(); if (panel === 'account' && !busy) render(); return refresh() }).catch(() => { });
 })();

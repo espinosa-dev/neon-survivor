@@ -208,3 +208,49 @@ test('Nochebuena appears in Tienda for 2.000 neons, previews for free and persis
     assert.equal(find('2.000',empty.body).disabled,true);
     assert.match(empty.body.text,/VISTA PREVIA/);
 });
+
+test('Aprendizaje, Imán and two optional distinct starter skills persist in the local pilot', async () => {
+    const view = hangar({ neons: 9700 });
+    const pause = async () => new Promise(resolve => setImmediate(resolve));
+    const named = text => view.body.find(e => e.tag==='button' && e['aria-label']?.startsWith(text));
+    const pick = label => view.body.find(e => e.tag==='select' && e['aria-label']===label);
+    view.triggers.upgrades.click();
+    assert.equal(named('Desbloquear segunda').disabled, true);
+    await itemStarts(view,'Aprendizaje').click(); await itemStarts(view,'Imán').click();
+    assert.equal(view.api.loadout().xp,1); assert.equal(view.api.loadout().mag,1);
+    assert.match(view.body.text,/108 % de EXP base/); assert.match(view.body.text,/109 u de alcance/);
+    await named('Desbloquear primera').click();
+    assert.equal(view.wallet.textContent,'6.580');
+    pick('Primera habilidad').value='nova'; pick('Primera habilidad').listeners.change();
+    await pause();
+    await named('Desbloquear segunda').click();
+    assert.equal(view.wallet.textContent,'580');
+    assert.equal(pick('Segunda habilidad').find(e=>e.tag==='option'&&e.value==='nova').disabled,true);
+    pick('Segunda habilidad').value='dash'; pick('Segunda habilidad').listeners.change();
+    await pause();
+    const saved=hangar({},null,view.values);
+    assert.deepEqual(Array.from(saved.api.loadout().starter),['nova','dash']);
+    assert.equal(saved.api.loadout().xp,1); assert.equal(saved.api.loadout().mag,1);
+    pick('Primera habilidad').value=''; pick('Primera habilidad').listeners.change(); await pause();
+    assert.deepEqual(Array.from(view.api.loadout().starter),[null,'dash']);
+});
+test('online training uses RPC receipts without changing guest wallet', async () => {
+    const calls=[];
+    let pilot = {neons:4300, xp:0, mag:0, starterSlots:0, starter:[null,null], regen:0, armor:0, ability:0};
+    const cloud = {status:()=>({configured:true,signedIn:true}),ready:async()=>{},ranking:async()=>null,profile:async()=>pilot,
+      buyTraining:async id=>{calls.push(id); if(id==='starter1')pilot={...pilot,neons:pilot.neons-3000,starterSlots:1};
+        if(id==='xp')pilot={...pilot,neons:pilot.neons-60,xp:1};},
+      selectStarter:async (slot,id)=>{calls.push([slot,id]);pilot={...pilot,starter:[id,null]};}};
+    const view=hangar({neons:17},cloud);
+    await new Promise(resolve=>setImmediate(resolve));
+    view.triggers.upgrades.click();
+    await itemStarts(view,'Aprendizaje').click();
+    await view.body.find(e=>e.tag==='button'&&e['aria-label']?.startsWith('Desbloquear primera')).click();
+    const select=view.body.find(e=>e.tag==='select'&&e['aria-label']==='Primera habilidad');
+    select.value='cryo'; select.listeners.change();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(calls,['xp','starter1',[1,'cryo']]);
+    assert.deepEqual(Array.from(view.api.loadout().starter),['cryo',null]);
+    assert.equal(view.wallet.textContent,'1.240');
+    assert.equal(hangar({},null,view.values).wallet.textContent,'17');
+});

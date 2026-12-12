@@ -1,0 +1,70 @@
+/* Field manual: decorative keyboard, equivalent readable control cards. */
+.guide-page {
+    --p1:#86ffe6;
+    --p2:#ffb1d5;
+    --shared:#ffe0a2;
+    background:
+        repeating-linear-gradient(0deg,#07091830 0 1px,transparent 1px 5px),
+        radial-gradient(ellipse at 87% 1%,#302048,transparent 55%),
+        radial-gradient(ellipse at 14% 38%,#133143,transparent 63%), #090d1c;
+    line-height:1.55;
+}
+.guide {max-width:1220px;margin:auto;padding:clamp(16px,5vw,56px);}
+.guide-skip {position:absolute;top:8px;left:8px;background:#090d1c;padding:8px;z-index:2;transform:translateY(-150%)}
+.guide-skip:focus {transform:none}
+.guide-nav {display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.guide-nav a {text-decoration:none;padding:10px 12px}
+.guide-brand {font-weight:900;letter-spacing:.11em}
+.guide-brand b,.guide-header h1 span {color:var(--p1)}
+.guide-header {padding-block:clamp(26px,7vw,72px) 25px}
+.guide-header h1 {
+    font-size:clamp(37px,8vw,90px);line-height:1;
+    letter-spacing:-.07em;margin:.2em 0;
+    text-shadow:4px 4px #385879,7px 7px #070d18;
+}
+.guide-header p:last-child {font-size:clamp(13px,1.8vw,17px);max-width:60ch;color:#c9d9ec}
+.guide-panel {min-width:0;margin:0 0 24px;padding:clamp(12px,3vw,30px);background:#0b1528;border:2px solid #587b9b;box-shadow:4px 4px #020510,6px 6px #294861}
+.guide-panel h2 {margin:0 0 12px;color:#edffff;font-size:clamp(21px,4vw,36px);line-height:1.1;text-shadow:3px 3px #294861}
+.guide-legend {display:flex;flex-wrap:wrap;gap:7px 14px;padding:0;list-style:none;margin:0 0 14px}
+.guide-legend li {display:flex;align-items:center;gap:7px;font-size:12px;color:var(--key-ink)}
+.guide-legend i {width:11px;height:11px;background:var(--key-ink);box-shadow:2px 2px var(--key-bg)}
+.guide .p1 {--key-ink:var(--p1);--key-bg:#163b3e}
+.guide .p2 {--key-ink:var(--p2);--key-bg:#4b2745}
+.guide .shared {--key-ink:var(--shared);--key-bg:#493720}
+.keyboard {display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,19%);gap:clamp(8px,2vw,18px);padding:clamp(7px,2vw,19px);background:#080d1a;border:2px solid #37546f;box-shadow:inset 0 0 0 3px #101e34,3px 3px #060911}
+.keyboard-main,.keyboard-extra,.key-cluster {display:grid;gap:clamp(3px,.55vw,6px)}
+.keyboard-main {min-width:0;align-content:center}
+.keyboard-extra {align-content:center;padding-left:clamp(3px,1vw,10px);border-left:1px solid #35516f}
+.key-row {display:flex;gap:clamp(2px,.55vw,6px);min-width:0}
+.key-matrix {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.key-cluster span {font-weight:800;font-size:clamp(7px,1.1vw,11px);color:#aac2de;line-height:1.25}
+.key {
+    display:grid;place-items:center;flex:var(--units,1) 1 0;min-width:0;min-height:clamp(23px,3.8vw,45px);white-space:nowrap;
+    background:var(--key-bg,#131d31);color:var(--key-ink,#9eacc2);
+    border:1px solid #3b526c;box-shadow:inset 0 -3px #050912;
+    font:800 clamp(7px,1.2vw,13px)/1 ui-monospace,monospace;
+}
+.key:is(.p1,.p2,.shared) {border-color:var(--key-ink)}
+.guide-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:17px}
+.control-card {min-width:0;padding:12px 14px;background:#111b30;border-left:3px solid var(--key-ink)}
+.control-card h3 {margin:0 0 9px;color:var(--key-ink);font-size:clamp(12px,1.6vw,16px)}
+.control-card dl {margin:0;display:grid;gap:8px}
+.control-card dt {font-size:11px;color:#b1c8df}
+.control-card dd {margin:2px 0 0}
+.control-card dd span {font-size:11px;color:#b1c8df}
+.control-card kbd,.guide-note kbd {display:inline-block;padding:1px 4px;border:1px solid #506e8d;color:#eef8ff;background:#0b1223;font-weight:bold}
+.guide-note {color:#b4cbe0;margin:15px 0 0}
+.guide-steps {margin:0 0 18px;padding-left:2em;color:#c8d8e9;list-style:decimal-leading-zero}
+.guide-steps li {padding:6px 0}
+.guide-steps li::marker,.guide-steps b {color:#a5ffe9}
+.guide-play {width:min(100%,290px);text-decoration:none}
+@media(max-width:720px) {
+    .keyboard {grid-template-columns:1fr}
+    .keyboard-extra {grid-template-columns:repeat(2,minmax(0,1fr));padding:5px 0 0;border-left:0;border-top:1px solid #35516f}
+    .key-cluster span {font-size:9px}
+}
+@media(max-width:410px) {
+    .guide-controls {grid-template-columns:1fr}
+    .key-row {gap:2px}
+    .key {font-size:6px}
+}

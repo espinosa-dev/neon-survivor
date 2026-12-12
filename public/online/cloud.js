@@ -182,6 +182,6 @@
     }
     window.NeonCloud = {
         ready, status, beginRun, run, open, signIn, signUp, signOut, requestSupport,
-        profile: () => rpc('neon_profile'), buySuit: (slot,value) => rpc('neon_suit_buy', { p_slot: slot, p_value: value }), equipSuit: (slot,value) => rpc('neon_suit_equip', { p_slot: slot, p_value: value }), buy: item => rpc('neon_buy', { p_item: item }), equip: skin => rpc('neon_equip', { p_skin: skin }), claim: mission => rpc('neon_claim', { p_mission: mission }), ranking: () => rpc('neon_rankings', {}, false)
+        profile: () => rpc('neon_profile'), buyTraining: item => rpc('neon_buy_training', { p_item: item }), selectStarter: (slot,id) => rpc('neon_select_starter', { p_slot: slot, p_skill: id }), buySuit: (slot,value) => rpc('neon_suit_buy', { p_slot: slot, p_value: value }), equipSuit: (slot,value) => rpc('neon_suit_equip', { p_slot: slot, p_value: value }), buy: item => rpc('neon_buy', { p_item: item }), equip: skin => rpc('neon_equip', { p_skin: skin }), claim: mission => rpc('neon_claim', { p_mission: mission }), ranking: () => rpc('neon_rankings', {}, false)
     };
 })();

@@ -66,12 +66,20 @@
         }))] : [];
     }
     const shotBase = 2.2;
+    const starterIds = Object.freeze(['dash','nova','missiles','mend','blink','cryo','rail','aegis','surge','vortex','barrage','warp']);
+    const starterPrices = Object.freeze([3000,6000]);
+    function normalizeStarter(value, slots = 2) {
+        const first = slots >= 1 && starterIds.includes(value?.[0]) ? value[0] : null;
+        const second = slots >= 2 && starterIds.includes(value?.[1]) && value[1] !== first ? value[1] : null;
+        return [first,second];
+    }
     function startingStats(loadout = {}) {
         const lv = key => Math.min(5, Math.max(0, Math.floor(Number(loadout[key]) || 0)));
         return { max: 100 + 8 * lv('hp'), dmg: 1 + .07 * lv('dmg'), speed: 215 * (1 + .035 * lv('speed')),
-            regen: .3 * lv('regen'), armor: .04 * lv('armor'), cooldownMod: 1 - .05 * lv('ability') };
+            regen: .3 * lv('regen'), armor: .04 * lv('armor'), cooldownMod: 1 - .05 * lv('ability'),
+            xpGain: 1 + .08 * lv('xp'), mag: 95 + 14 * lv('mag') };
     }
-    const api = Object.freeze({ slots, colours, patterns, shapes, catalogFor, fullSet, normalize, price, owns, cleanParts, token, shotBase, startingStats });
+    const api = Object.freeze({ slots, colours, patterns, shapes, catalogFor, fullSet, normalize, price, owns, cleanParts, token, shotBase, startingStats, starterIds, starterPrices, normalizeStarter });
     if (typeof module === 'object' && module.exports) module.exports = api;
     else window.NeonSuits = api;
 })();

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEON SURVIVOR · Naves de abordaje</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#080e1a;color:#def3ff}
+body{max-width:1280px;padding:24px;margin:auto} canvas{display:block;width:100%;height:auto;margin:12px 0 42px;image-rendering:pixelated}
+a{color:#8cffdb}
+body.capture{max-width:none;padding:0;margin:0}body.capture canvas{margin:0;width:1280px;height:auto}
+body.capture :is(h1,p,a),body.capture canvas[hidden]{display:none}
+</style>
+<h1>Naves de abordaje</h1>
+<p>Arte y decorado del juego. Las láminas amplían los modelos y no simulan una partida.</p>
+<div id="gallery"></div>
+<script src="../../../public/game/suits.js"></script>
+<script src="../../../public/game/sprite-art.js"></script>
+<script src="../../../public/game/ship-art.js"></script>
+<script>
+'use strict';
+const W=1280,H=720, M=48, source=window.NeonShipArt;
+const variants=[
+  ['crucible','Forja Nómada','Fundición · casco industrial','Vigía de Escoria'],
+  ['verdigris','Arca Verdín','Biotecnología · casco orgánico','Corazón de Cobre'],
+  ['abyss','Eco Abisal','Archivo orbital · casco prismático','Custodio del Eco'],
+  ['prism','Prisma Fugitivo','Geometría especular · casco asimétrico','Máscara del Prisma']
+];
+function rect(g,x,y,w,h,fill){g.fillStyle=fill;g.fillRect(x,y,w,h)}
+function text(g,s,x,y,n,color='#eff7ff',weight=700,align='left',font='system-ui'){
+  g.fillStyle=color;g.font=weight+' '+n+'px '+font;g.textAlign=align;g.fillText(s,x,y)
+}
+function mono(g,s,x,y,n,color='#87ffe9',align='left'){text(g,s,x,y,n,color,700,align,'Consolas,monospace')}
+function plate(g,part,title,sub){
+  const b=g.createLinearGradient(0,0,W,H);
+  b.addColorStop(0,'#101e31');b.addColorStop(.64,'#090f1d');b.addColorStop(1,'#151326');
+  rect(g,0,0,W,H,b);
+  for(let x=0;x<W;x+=32)rect(g,x,0,1,H,'#527da417');
+  for(let y=0;y<H;y+=32)rect(g,0,y,W,1,'#527da417');
+  g.strokeStyle='#253c59';g.lineWidth=2;g.strokeRect(17,17,W-34,H-34);
+  for(const x of [17,W-31]){rect(g,x,17,14,3,'#87ffe9');rect(g,x,H-20,14,3,'#87ffe9');}
+  mono(g,'◈   NEON SURVIVOR   /   ARCHIVOS DE VUELO',M,56,17);
+  mono(g,part+'  /  NAVES',W-M,56,17,'#a4b9d1','right');
+  text(g,title,M,111,52);
+  text(g,sub,M,146,21,'#a4b9d1',500);
+}
+function add(key,desc,render){
+  const a=document.createElement('a'), c=document.createElement('canvas'), g=c.getContext('2d',{alpha:false});
+  c.width=W;c.height=H;c.dataset.view=key;c.setAttribute('role','img');c.setAttribute('aria-label',desc);
+  a.textContent='Descargar '+desc;a.download=key+'.png';
+  document.querySelector('#gallery').append(a,c);render(g);a.href=c.toDataURL('image/png');
+}
+function card(g,x,y,w,h,c){
+  const rad=g.createRadialGradient(x+w*.5,y+h*.45,12,x+w*.5,y+h*.45,w*.6);
+  rad.addColorStop(0,c+'51');rad.addColorStop(.58,c+'26');rad.addColorStop(1,'#10192d');
+  rect(g,x,y,w,h,rad);g.strokeStyle=c+'88';g.lineWidth=1;g.strokeRect(x+.5,y+.5,w-1,h-1);
+  rect(g,x+1,y+1,36,3,c);
+}
+add('naves','Flota de abordaje',g=>{
+  plate(g,'00','Flota de abordaje','Cascos y jefes originales; cada modelo tiene una silueta y una paleta propias.');
+  variants.forEach(([id,name,meta,boss],i)=>{
+    const x=M+i*300, w=284, c=source.THEMES[id].light;
+    card(g,x,180,w,485,c);
+    mono(g,'MODELO 0'+(i+1),x+15,209,15,c);text(g,name,x+15,246,25);
+    text(g,meta,x+15,269,13,'#a4b9d1',500);
+    source.drawShip(g,x+w/2,376,78,id,0);
+    rect(g,x+28,459,w-56,1,c+'88');
+    source.drawBoss(g,x+23+w/2,550,63,id,0);
+    mono(g,'JEFE',x+15,489,14,c);
+    text(g,boss,x+w/2,641,18,'#eff7ff',700,'center');
+  });
+});
+for(const [id,name,meta,boss] of variants)add('nave-'+id,'Plano y jefe de '+name,g=>{
+  const c=source.THEMES[id].light;
+  plate(g,'0'+(1+variants.findIndex(v=>v[0]===id)),name,meta);
+  mono(g,'PLANO  /  CUBIERTA INTERIOR',M,188,16,c);
+  source.drawInterior(g,{x:M,y:207,w:835,h:435},id,2.4);
+  const x=904,w=328;card(g,x,207,w,435,c);
+  mono(g,'JEFE DE ABORDAJE',x+16,235,16,c);
+  source.drawBoss(g,x+w/2,403,104,id,1);
+  text(g,boss,x+w/2,548,21,'#eff7ff',700,'center');
+  mono(g,'NEON SURVIVOR',W-M,681,14,'#a4b9d1','right');
+});
+const view=new URLSearchParams(location.search).get('view');
+if(view){
+  document.body.classList.add('capture');
+  document.querySelectorAll('canvas').forEach(c=>c.hidden=c.dataset.view!==view);
+}
+</script>

@@ -73,13 +73,17 @@ const checkWordmark = tab => tab.js(`(() => {
     }).catch(()=>false);
 })()`);
 async function acquireFirst(tab, pick = tab, inspect) {
-    // Only the disposable test copy of game.js exposes this deterministic XP fixture.
-    await tab.js("window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeLevel()");
+
+    await tab.js("window.__smokeLevel()");
     await until(() => tab.js("!document.querySelector('#lvlMenu').classList.contains('hidden')"), 'primera mejora por XP', 40000);
     assert.equal(await tab.js("document.querySelectorAll('#lvlMenu .choice-row').length"), 3);
     if (inspect) await inspect(tab);
-    if (pick !== tab) await until(() => pick.js("!document.querySelector('#lvlMenu').classList.contains('hidden')"), 'elecciones compartidas en LAN');
-    await pick.key('Digit1', true); await pick.key('Digit1', false);
+    const local = (await text(tab,'runMode')) === 'COOPERATIVO LOCAL';
+    await tab.key('Digit1', true); await tab.key('Digit1', false);
+    if (pick !== tab || local) {
+        await until(() => pick.js("document.querySelectorAll('#lvlMenu .choice-row').length===3 && !document.querySelector('#lvlMenu').classList.contains('hidden')"), 'mejora individual del segundo piloto');
+        await pick.key(local ? 'Digit7' : 'Digit1', true); await pick.key(local ? 'Digit7' : 'Digit1', false);
+    }
     for (const client of new Set([tab,pick])) await until(() => client.js("document.querySelector('#lvlMenu').classList.contains('hidden') && !document.querySelector('.neon-skill').classList.contains('is-empty')"), 'habilidad adjudicada');
 }
 async function main() {
@@ -92,7 +96,7 @@ async function main() {
         const gameFile = path.join(fixture, 'public', 'game', 'game.js');
         const game = await fs.readFile(gameFile,'utf8');
         assert.match(game, /\}\)\(\);\s*$/);
-        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; P.xp = P.next; lvUp(); }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
+        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
         server = spawn(process.execPath, ['server/lan.cjs'], { cwd: fixture, env: { ...process.env, PORT: '0', HOST: '127.0.0.1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
         let captured = ''; server.stdout.on('data', d => captured += d.toString());
         const serverPort = await until(() => captured.match(/localhost:(\d+)/)?.[1], 'arranque del servidor');
@@ -214,8 +218,8 @@ async function main() {
         const upgradesScroll = `(() => {
             const b=document.querySelector('#hangarBody'), list=b.querySelector('.upgrade-purchases'), pilot=b.querySelector('.pilot-summary');
             const before=pilot.getBoundingClientRect().y;
-            const cards=[...list.querySelectorAll('.shop-item')].map(e=>e.getBoundingClientRect());
-            const paired=cards.length===6 && cards.every((r,i) => i%2 ? r.top===cards[i-1].top && r.left>cards[i-1].right : !i || r.top>cards[i-2].bottom);
+            const cards=[...list.querySelectorAll(':scope > .shop-item')].map(e=>e.getBoundingClientRect());
+            const paired=cards.length===8 && cards.every((r,i) => i%2 ? r.top===cards[i-1].top && r.left>cards[i-1].right : !i || r.top>cards[i-2].bottom);
             const compact=cards.every(r=>r.height<=86) && [...list.querySelectorAll('.upgrade-card-meta')].every(e=>e.scrollWidth<=e.clientWidth+1);
             const candidate=list.lastElementChild;
             const extra=list.scrollHeight<=list.clientHeight?document.createElement('span'):null;
@@ -227,7 +231,9 @@ async function main() {
             list.scrollTop=0;
             extra?.remove();
             if (!compact || !moved || !pinned || !paired) throw Error(JSON.stringify({paired,compact,moved,pinned, heights:cards.map(r=>r.height), widths:[...list.querySelectorAll('.upgrade-card-meta')].map(e=>[e.scrollWidth,e.clientWidth])}));
-            return getComputedStyle(list).overflowY==='auto' && list.tabIndex===0;
+            const init=list.querySelector('.starter-training'), starters=init.querySelectorAll('article');
+            return getComputedStyle(list).overflowY==='auto' && list.tabIndex===0 && starters.length===2 &&
+                init.querySelector('[aria-label*="3.000 neones"]')?.disabled && init.querySelector('[aria-label*="6.000 neones"]')?.disabled;
         })()`;
         const panelState = `(() => {
             const panel=document.querySelector('#hangarPanel');
@@ -311,7 +317,7 @@ async function main() {
             assert.ok(await h.js(`(() => {
                 const b=document.querySelector('#hangarBody'), c=b.querySelector('.pilot-summary canvas'), stats=b.querySelector('.pilot-stats');
                 return c && c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0) &&
-                    stats.querySelectorAll('dd').length===6 && c.getBoundingClientRect().bottom<=stats.getBoundingClientRect().top &&
+                    stats.querySelectorAll('dd').length===8 && c.getBoundingClientRect().bottom<=stats.getBoundingClientRect().top &&
                     b.textContent.includes('MEJORAS PERMANENTES') && !b.querySelector('.suit-options');
             })()`));
             assert.ok(await h.js(upgradesScroll), 'mejoras en dos columnas y con scroll propio en móvil');
@@ -370,11 +376,19 @@ async function main() {
         await h.key('Digit7', true); await h.key('Digit7', false);
         await until(async () => /0 HABILIDADES LISTAS/.test(await text(h, 'allyAbilities')), 'habilidad de P2 en el mismo teclado');
         assert.equal(await cooling(h, 0), false, 'La habilidad de P2 no consume la de P1');
+
+        await h.js('window.__smokeSplit(true)');
+        await until(() => h.js("document.querySelector('#game').classList.contains('is-split-view')"), 'pantalla dividida al alejarse');
+        await h.js('window.__smokeSplit(false)');
+        await until(() => h.js("!document.querySelector('#game').classList.contains('is-split-view')"), 'cámara compartida al acercarse');
+        assert.equal(await h.js("getComputedStyle(document.querySelector('#gameCanvas')).cursor"),'none');
+        assert.equal(await h.js("document.querySelector('#gameCanvas').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))"),false);
         console.log('OK: modo individual sin servidor, mapa con coordenadas negativas y cooperativo local.');
 
         const base = 'http://127.0.0.1:' + serverPort + '/';
         await h.visit(base);
         const icon = await fetch(base + 'favicon.svg');
+        const guide = await fetch(base + 'como-jugar.html'); assert.equal(guide.status,200); assert.ok((await guide.text()).includes('Teclado'));
         assert.equal(icon.status, 200);
         assert.equal(icon.headers.get('content-type'), 'image/svg+xml');
         assert.ok(await checkFavicon(h), 'favicon decodificable por LAN');

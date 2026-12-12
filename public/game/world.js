@@ -1,7 +1,7 @@
 /* Infinite pixel-art quadrants and host-authoritative space encounters. */
 (() => {
   'use strict';
-  const CELL = 280, FADE = 360, HOLD = 2.8, REACH = 64, HEAL = 28, TAU = Math.PI * 2;
+  const CELL = 280, FADE = 360, HOLD = 1.8, REACH = 82, HEAL = 28, TAU = Math.PI * 2;
   const sectors = [
     { name: 'ÓRBITA CERO', deep: [8, 14, 33], edge: '#263e61', light: '#7cf7e4' },
     { name: 'NEBULOSA VIOLETA', deep: [30, 11, 42], edge: '#644182', light: '#d7a4ff' },
@@ -26,12 +26,25 @@
     });
   }
   const tileCache = new Map(), rgb = c => 'rgb(' + c.map(Math.round).join(',') + ')';
-  // One independent 50% roll per quadrant; reflected cells keep them away from shared borders.
+  // A rescue satellite within sight of the launch, plus sparse recovery stations deeper in space.
+  const AREA = 6, MAX_GAS_RANGE = 125, MAX_SOLID_RANGE = 116;
+  const launch = (gx, gy) => gx === 0 && gy === 0 || gx === -1 && gy === 0 || gx === 0 && Math.abs(gy) === 1;
+  const firstSat = (gx, gy) => gx === 1 && gy === 0;
+  function areaCandidate(gx, gy, seed, salt, rate, size = AREA) {
+    const bx = Math.floor(gx / size), by = Math.floor(gy / size), roll = hash(bx, by, seed ^ salt);
+    return roll % 100 < rate && gx === bx * size + 1 + (roll >>> 9) % (size - 2) &&
+      gy === by * size + 1 + (roll >>> 17) % (size - 2);
+  }
   function satelliteCell(q, seed) {
-    if (hash(q, 83, seed ^ 0x47c09f5b) % 2 !== 0) return null;
-    const gx = 2 + hash(q, 91, seed ^ 0x5d1f1082) % 4;
-    const gy = 2 + hash(q, 97, seed ^ 0x12bac34f) % 4;
-    return { gx: q & 1 ? -1 - gx : gx, gy: q & 2 ? -1 - gy : gy };
+    if (q === 0) return { gx: 1, gy: 0 };
+    if (hash(q, 83, seed ^ 0x47c09f5b) % 100 >= 78) return null;
+    const start = hash(q, 91, seed ^ 0x5d1f1082) % 6;
+    for (let i=0;i<6;i++) {
+      const n = (start + i) % 6, x = 1 + n % 2, y = 2 + Math.floor(n / 2);
+      const gx = q & 1 ? -1 - x : x, gy = q & 2 ? -1 - y : y;
+      if (!nextToWell(gx,gy,seed)) return { gx,gy };
+    }
+    return null;
   }
   const hazard = o => o.type === 'sun' || o.type === 'wormhole';
   const HAZARD_BLOCK = 7, MAX_GRAVITY_RANGE = 186;
@@ -46,19 +59,47 @@
     if (landmarks.some(site => Math.abs(site.gx - gx) <= 2 && Math.abs(site.gy - gy) <= 2)) return null;
     return (roll >>> 29) % 2 ? 'sun' : 'wormhole';
   }
+  const objectCache = new Map();
   function objectAt(gx, gy, seed) {
-    const h = hash(gx, gy, seed ^ 0x9de8d1), id = gx + ':' + gy, pick = h % 100;
-    if (gx === 0 && gy === 0 || gx === -1 && gy === 0 || gx === 0 && Math.abs(gy) === 1) return null;
+    const id = gx + ':' + gy, key = seed + ':' + id;
+    if (objectCache.has(key)) return objectCache.get(key);
+    const o = generateObject(gx, gy, seed, id);
+    objectCache.set(key,o);
+    if (objectCache.size > 768) objectCache.delete(objectCache.keys().next().value);
+    return o;
+  }
+  function nextToWell(gx, gy, seed) {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
+      if (hazardType(gx + dx, gy + dy, seed)) return true;
+    return false;
+  }
+  function generateObject(gx, gy, seed, id) {
+    if (launch(gx, gy)) return null;
+    const h = hash(gx, gy, seed ^ 0x9de8d1), pick = h % 100;
     const ax = gx < 0 ? -1 - gx : gx, ay = gy < 0 ? -1 - gy : gy;
-    const slot = ax >= 2 && ax <= 5 && ay >= 2 && ay <= 5 ?
-      satelliteCell((gx < 0 ? 1 : 0) + (gy < 0 ? 2 : 0), seed) : null;
-    const type = slot?.gx === gx && slot?.gy === gy ? 'satellite' :
-      hazardType(gx, gy, seed) || (pick >= 5 && pick < 31 ? 'rock' : null);
+    const slot = ay <= 4 && ax <= 2 ? satelliteCell((gx < 0 ? 1 : 0) + (gy < 0 ? 2 : 0), seed) : null;
+    const isSatellite = firstSat(gx,gy) || (slot?.gx === gx && slot?.gy === gy) ||
+      ((ax >= 5 || ay >= 5) && areaCandidate(gx,gy,seed,0x71fd549a,82) && !nextToWell(gx,gy,seed));
+    let type = isSatellite ? 'satellite' : hazardType(gx, gy, seed);
+    if (!type && (ax > 1 || ay > 1)) {
+      const wall = areaCandidate(gx,gy,seed,0x2def8f35,72,5), gas = areaCandidate(gx,gy,seed,0xb35c6a9c,88,4);
+      if ((wall || gas) && !nextToWell(gx,gy,seed)) type = wall ? 'wall' : 'gas';
+    }
+    type ||= pick >= 5 && pick < 31 ? 'rock' : null;
     if (!type) return null;
-    const x = gx * CELL + 104 + ((h >>> 9) % 72), y = gy * CELL + 104 + ((h >>> 19) % 72);
-    if (type === 'satellite') return { id, type, x, y, r: 18, h, xp: 7 + (h >>> 15) % 5, heal: HEAL };
+    let x = gx * CELL + 104 + ((h >>> 9) % 72), y = gy * CELL + 104 + ((h >>> 19) % 72);
+    if (type === 'satellite') {
+      if (firstSat(gx,gy)) { x = CELL + 86; y = 110; }
+      return { id, type, x, y, r: 18, h, xp: 7 + (h >>> 15) % 5, heal: HEAL };
+    }
     if (type === 'sun') return { id, type, x, y, r: 32, reach: 116 + ((h >>> 17) % 10), gravity: 176 + (h >>> 17) % 10, pull: 108, h };
     if (type === 'wormhole') return { id, type, x, y, r: 33, reach: 98 + (h >>> 17) % 9, gravity: 160 + (h >>> 17) % 9, pull: 144, h };
+    if (type === 'gas' || type === 'wall') {
+      x = gx * CELL + CELL / 2; y = gy * CELL + CELL / 2;
+      if (type === 'gas') return { id, type, x, y, r: 94 + (h >>> 13) % 32, h };
+      const a = (h >>> 12) % 8 * Math.PI / 8, span = 75 + (h >>> 17) % 14, r = 21 + (h >>> 9) % 7;
+      return { id, type, x, y, r, h, dx: Math.cos(a) * span, dy: Math.sin(a) * span };
+    }
     const planet = (h >>> 8) % 8 === 0;
     return { id, type, x, y, r: planet ? 44 + (h >>> 14) % 15 : 17 + (h >>> 14) % 20, planet, h };
   }
@@ -70,19 +111,40 @@
     }
   }
   function near(x, y, pad, seed, fn) { visit(x - pad, y - pad, x + pad, y + pad, seed, fn) }
+  const obstacle = o => o.type === 'rock' || o.type === 'wall';
+  function obstaclePoint(o, x, y) {
+    if (o.type === 'rock') return o;
+    const t = clamp(((x - o.x) * o.dx + (y - o.y) * o.dy) / (o.dx * o.dx + o.dy * o.dy), -1, 1);
+    return { x: o.x + o.dx * t, y: o.y + o.dy * t };
+  }
   function solid(x, y, r, seed) {
     let blocked = false;
-    near(x, y, r + 60, seed, o => { if (o.type === 'rock' && (x - o.x) ** 2 + (y - o.y) ** 2 < (r + o.r) ** 2) blocked = true });
+    near(x, y, r + MAX_SOLID_RANGE, seed, o => {
+      if (blocked || !obstacle(o)) return;
+      const point = obstaclePoint(o,x,y);
+      blocked = (x - point.x) ** 2 + (y - point.y) ** 2 < (r + o.r) ** 2;
+    });
     return blocked;
   }
   function resolve(p, seed) {
-    near(p.x, p.y, p.r + 60, seed, o => {
-      if (o.type !== 'rock') return;
-      const dx = p.x - o.x, dy = p.y - o.y, r = p.r + o.r, d2 = dx * dx + dy * dy;
+    near(p.x, p.y, p.r + MAX_SOLID_RANGE, seed, o => {
+      if (!obstacle(o)) return;
+      const point = obstaclePoint(o,p.x,p.y);
+      let dx = p.x - point.x, dy = p.y - point.y; const r = p.r + o.r, d2 = dx * dx + dy * dy;
       if (d2 >= r * r) return;
-      if (d2 < .0001) { p.x = o.x + r; return }
-      const d = Math.sqrt(d2); p.x = o.x + dx / d * r; p.y = o.y + dy / d * r;
+      // A point exactly on a capsule spine must be expelled sideways, not along the wall.
+      if (d2 < .0001) { dx = o.type === 'wall' ? -o.dy : 1; dy = o.type === 'wall' ? o.dx : 0; }
+      const d = Math.hypot(dx,dy); p.x = point.x + dx / d * r; p.y = point.y + dy / d * r;
     });
+  }
+  function speedFactor(x,y,seed) {
+    let speed = 1;
+    near(x,y,MAX_GAS_RANGE,seed,o=>{
+      if (o.type !== 'gas') return;
+      const depth = 1 - Math.hypot(x - o.x, y - o.y) / o.r;
+      if (depth > 0) { const t = Math.min(1, depth * 2); speed = Math.min(speed, 1 - .45 * t * t * (3 - 2 * t)); }
+    });
+    return speed;
   }
   function isHazard(x, y, r, seed) {
     let inside = false;
@@ -139,6 +201,34 @@
       c.beginPath(); c.ellipse(0, 0, r * 1.32, r * .39, 0, 0, Math.PI); c.stroke(); c.restore();
     }
   }
+  function wall(c,o,x,y) {
+    // Overlapping beveled rocks and continuous rubble behind, matching the collision capsule.
+    for (let i=0;i<13;i++) {
+      const t = i / 6 - 1;
+      pixelDisc(c,'#222d43',x + o.dx * t,y + o.dy * t,o.r + 1,3);
+    }
+    for (let i=0;i<9;i++) {
+      const k = hash(o.h,i,429), t = i / 4 - 1, r = o.r - k % 5 + (i % 3 === 0 ? 1 : 0);
+      rock(c,{...o, h:k, r},x + o.dx * t,y + o.dy * t);
+    }
+  }
+  function drawGas(c,o,t) {
+    const {x,y,r} = o, aura=c.createRadialGradient(x,y,0,x,y,r);
+    aura.addColorStop(0,'#52dba75c'); aura.addColorStop(.55,'#599ab64c'); aura.addColorStop(1,'#697cba00');
+    rect(c,aura,x-r,y-r,r*2,r*2);
+    c.strokeStyle='#7ed5b773'; c.lineWidth=2;
+    for(let i=0;i<12;i++){
+      const a=i * TAU / 12; c.beginPath(); c.arc(x,y,r-1,a,a+.18); c.stroke();
+    }
+    for(let i=0;i<38;i++){
+      const k=hash(o.h,i,801), a=k%6283/1000 + t*.06, d=(k >>> 13)%r;
+      const w=4+(k >>> 17)%17, px=x+Math.cos(a)*d-w/2, py=y+Math.sin(a)*d;
+      rect(c,i%5?'#b3f6c549':'#b4ffcc80',px,py,w,i%3+1);
+    }
+    c.font='bold 12px monospace'; c.textAlign='center'; c.lineWidth=3;
+    c.strokeStyle='#102334'; c.strokeText('GAS · RALENTIZA',Math.round(x),Math.round(y-r+16));
+    c.fillStyle='#c1ffe2'; c.fillText('GAS · RALENTIZA',Math.round(x),Math.round(y-r+16));
+  }
   function drawBackground(c, x0, y0) {
     const plainX = x0 >= FADE || x0 + CELL <= -FADE;
     const plainY = y0 >= FADE || y0 + CELL <= -FADE;
@@ -166,7 +256,9 @@
         rect(c, i % 2 ? '#f5fbff' : p.light, x, y, 2, 2);
       }
     }
-    const o = objectAt(gx, gy, seed); if (o?.type === 'rock') rock(c, o, o.x - x0, o.y - y0);
+    const o = objectAt(gx, gy, seed);
+    if (o?.type === 'rock') rock(c,o,o.x-x0,o.y-y0);
+    else if (o?.type === 'wall') wall(c,o,o.x-x0,o.y-y0);
   }
   function drawWorld(c, cam, w, h, seed) {
     const px = Math.round(cam.x), py = Math.round(cam.y);
@@ -222,8 +314,10 @@
   }
   function drawSatellite(c, o, t, charge) {
     const { x, y } = o;
+    c.lineWidth = 2; c.strokeStyle = '#86bcc16c'; c.beginPath(); c.arc(x, y, REACH, 0, TAU); c.stroke();
+    const ping = 15 + (t % 2) * 23;
+    c.lineWidth=2; c.strokeStyle = t%2 < 1 ? '#81ffd7b0' : '#81ffd75a'; c.beginPath(); c.arc(x,y,ping,0,TAU); c.stroke();
     if (charge > 0) {
-      c.lineWidth = 2; c.strokeStyle = '#86bcc16c'; c.beginPath(); c.arc(x, y, REACH, 0, TAU); c.stroke();
       c.lineWidth = 6; c.strokeStyle = '#a4ffcf'; c.beginPath(); c.arc(x, y, REACH, -Math.PI / 2, -Math.PI / 2 + TAU * charge); c.stroke();
     }
     const yb = y + Math.round(Math.sin(t * 3 + o.h % 7) * 2);
@@ -237,8 +331,8 @@
     rect(c, '#122b42', x - 5, yb - 6, 10, 4); rect(c, '#21465f', x - 5, yb + 3, 10, 4);
     rect(c, Math.sin(t * 5) > 0 ? '#aaffd6' : '#329c89', x + 4, yb + 3, 4, 4);
     rect(c, '#7394ad', x - 1, yb - 16, 2, 7); rect(c, '#d3eff5', x - 4, yb - 17, 7, 3);
-    if (charge > 0) {
-      const msg = 'RECLAMANDO ' + Math.floor(charge * 100) + '%';
+    {
+      const msg = charge > 0 ? 'RECLAMANDO ' + Math.floor(charge * 100) + '%' : 'SATÉLITE · XP + VIDA';
       c.font = 'bold 13px monospace'; c.textAlign = 'center'; c.lineWidth = 3;
       c.strokeStyle = '#091927'; c.strokeText(msg, Math.round(x), Math.round(y - REACH - 10));
       c.fillStyle = '#b8ffdf'; c.fillText(msg, Math.round(x), Math.round(y - REACH - 10));
@@ -284,7 +378,7 @@
     function points(cam, w, h, seed) {
       const items = [];
       visit(cam.x - MAX_GRAVITY_RANGE, cam.y - MAX_GRAVITY_RANGE, cam.x + w + MAX_GRAVITY_RANGE, cam.y + h + MAX_GRAVITY_RANGE, seed, o => {
-        if (o.type !== 'rock' && !claimed.has(o.id)) items.push(o)
+        if (!obstacle(o) && !claimed.has(o.id)) items.push(o)
       });
       return items;
     }
@@ -294,6 +388,7 @@
         if (hazard(o)) drawGravity(c, o, t);
         if (o.type === 'sun') drawSun(c, o, t);
         else if (o.type === 'wormhole') drawWormhole(c, o, t);
+        else if (o.type === 'gas') drawGas(c,o,t);
         else drawSatellite(c, o, t, Math.max(0, ...(charges.get(o.id)?.values() || [])) / HOLD);
       }
       c.restore();
@@ -373,7 +468,7 @@
       rect(c, '#eefbff', px - 3, py - 47, 6, 10);
     }
   }
-  const api = { CELL, HOLD, REACH, SKY_RADIUS, skyPillars, skySolid, resolveSky, drawSky, district, backgroundColor, satelliteCell, objectAt, solid, resolve, isHazard, applyGravity, drawWorld, createRun };
+  const api = { CELL, HOLD, REACH, SKY_RADIUS, skyPillars, skySolid, resolveSky, drawSky, district, backgroundColor, satelliteCell, objectAt, solid, resolve, speedFactor, isHazard, applyGravity, drawWorld, createRun };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.NeonWorld = api;
 })();
