@@ -96,7 +96,7 @@ async function main() {
         const gameFile = path.join(fixture, 'public', 'game', 'game.js');
         const game = await fs.readFile(gameFile,'utf8');
         assert.match(game, /\}\)\(\);\s*$/);
-        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
+        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeKit = op => { const p = actor() || P; if (op === 'setup') { Skills.acquire(p.slots,'dash',0); Skills.acquire(p.slots,'nova',1); Skills.acquire(p.slots,'aegis',2); Skills.acquire(p.slots,'rail',3); openLvl(true,p); return; } if (op === 'second') { openLvl(true,p); return; } if (op === 'score') { mainTime = finalStart + 13; startFinal(); boss.x = -122; boss.y = -62; boss.t = 4; p.x = 75; p.y = 95; p.weapon = Object.values(Ships.variants)[0].weapon; dmg(boss,1842,p); boss.flash=0; bn('ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR'); makeEternityEcho('herald',boss); const wave = boss.special = beginFinalAttack(boss,p,{index:0},'wave'); wave.left=0; wave.r=235; paused=true; centerCam(true); draw(); fr=0; hud(); return; } if (op === 'finish') { finish(false); return; } return p.slots.map(x => x?.ids ?? []); }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
         server = spawn(process.execPath, ['server/lan.cjs'], { cwd: fixture, env: { ...process.env, PORT: '0', HOST: '127.0.0.1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
         let captured = ''; server.stdout.on('data', d => captured += d.toString());
         const serverPort = await until(() => captured.match(/localhost:(\d+)/)?.[1], 'arranque del servidor');
@@ -127,6 +127,38 @@ async function main() {
                 }
             }
             console.log('OK: cuatro plazas online, espera gris, retratos, entrada/salida y 360/1240 px.');
+            return;
+        }
+
+
+        if (process.env.NEON_ETERNITY_TEST) {
+            await h.viewport(1240,805);
+            await h.visit('http://127.0.0.1:' + serverPort + '/');
+            await h.click('startBtn');
+            assert.ok(await h.js("document.querySelector('.neon-weapon-tile').classList.contains('hidden')"));
+            await h.js('window.__smokeKit("setup")');
+            const select = i => h.js('document.querySelector("#lvlMenu [data-i=\\"' + i + '\\"]").click()');
+            await select(0);
+            assert.equal(await h.js("document.querySelectorAll('#lvlMenu .choice-fusion').length"),6);
+            await h.viewport(380,700);
+            assert.ok(await h.js("document.querySelector('.choice-console').getBoundingClientRect().right <= innerWidth"));
+            await h.js("document.querySelector('#lvlMenu .choice-row:last-child').click()");
+            assert.equal(await h.js("document.querySelectorAll('#lvlMenu .choice-fusion').length"),0);
+            await select(0);
+            await select(2);
+            assert.deepEqual((await h.js('window.__smokeKit()'))[0],['dash','rail']);
+            await h.js('window.__smokeKit("second")'); await select(0); await select(2);
+            await h.js('window.__smokeKit("second")'); await select(0); await select(0);
+            await h.viewport(1240,805);
+            await h.js('window.__smokeKit("score")');
+            const state = await h.js("(() => {const e=document.querySelector('.neon-skill .is-fused');const w=document.querySelector('.neon-weapon-tile');return {s:e.querySelectorAll('img').length, cols:getComputedStyle(e).gridTemplateColumns.split(' ').length, one:e.getBoundingClientRect().left>w.getBoundingClientRect().right, art:w.querySelector('img')?.src.startsWith('data:image/svg+xml'), show:!!w.offsetWidth, score:document.querySelector('#eternityStatus').textContent, immortal:document.querySelector('#bossName').textContent.includes('∞')};})()");
+            assert.deepEqual(state,{s:4,cols:2,one:true,art:true,show:true,score:'TU DAÑO 1842',immortal:true});
+            if (process.env.NEON_ETERNITY_SHOT) await h.shot(process.env.NEON_ETERNITY_SHOT);
+            await h.js('window.__smokeKit("finish")'); await h.click('menuBtn');
+            await h.js("document.querySelector('[data-panel=ranking]').click()");
+            const rankings = await h.js("document.querySelector('#hangarBody').textContent"); assert.match(rankings,/DAÑO A LA ETERNIDAD/); assert.match(rankings,/1[.\s]?842/);
+            assert.deepEqual(errors,[]);
+            console.log('OK: six choices, undo-before-confirmation, four-icon fusion, weapon slot, immortality HUD and guest ranking.');
             return;
         }
 
@@ -336,7 +368,7 @@ async function main() {
         assert.equal(await h.js("document.querySelectorAll('#mini,#tTime,.game-screen>.side').length"), 0);
         await until(() => h.js("!!document.querySelector('#clockGlyphs').getAttribute('d')"), 'reloj de píxeles');
         assert.equal(await text(h, 'sHp'), '100/100');
-        assert.equal(await text(h, 'sXp'), '0/6');
+        assert.equal(await text(h, 'sXp'), '0/5');
         assert.ok(await h.js(`(() => {
             const bar=document.querySelector('.bars .bar'), b=bar.getBoundingClientRect();
             const face=getComputedStyle(document.querySelector('#hpFill')).backgroundImage;

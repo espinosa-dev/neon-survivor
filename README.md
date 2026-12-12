@@ -12,9 +12,9 @@ El campo de juego ocupa la ventana completa. El botón de pantalla completa dura
 
 ## Galería
 
-![Partida de dos pilotos contra La Eternidad en el Espejo Celeste: arena azul claro, dos pilares y el HUD del juego.](docs/media/espejo-celeste.png)
+![La Eternidad emite una onda expansiva con dos pilares que proyectan zonas seguras. Abajo se ven Cometa y los cuatro iconos de una habilidad fusionada.](docs/media/espejo-resistencia.png)
 
-*Dos pilotos ante La Eternidad en el Espejo Celeste. Captura del cooperativo local.*
+*Espejo Celeste: onda expansiva, Cobertura, Cometa equipada y una fusión 2×2. Captura de una partida de prueba.*
 
 ### Bestiario del Vacío
 
@@ -47,7 +47,13 @@ El mapa animado de fondo muestra al piloto con su traje equipado. A la derecha e
 | Ranking | Clasificaciones separadas por tiempo, puntuación y daño personal a La Eternidad. |
 | Ajustes | Controles, sonido, calidad gráfica, vibración de cámara y pantalla completa. |
 
-### Controles
+### Habilidades y armas en píxeles
+
+![Atlas pixel art de doce habilidades y cinco armas, incluido el Pulsador de serie](docs/media/iconos-pixel.png)
+
+Las armas de abordaje aparecen a la izquierda de las habilidades cuando se equipan. El disparo básico no ocupa una casilla. Los proyectiles de enemigos y jefes se distinguen por su forma y sus avisos en el suelo.
+
+## Controles
 
 | Acción | Solitario / en red | Mismo teclado · P1 | Mismo teclado · P2 |
 | --- | --- | --- | --- |
@@ -64,7 +70,7 @@ El disparo es automático. En cooperativo se comparte la XP base y el avance de 
 - **Supervivencia.** El mapa sin bordes se divide en cuatro biomas cuyo color se funde al cruzar los ejes. Los meteoritos y planetas bloquean el paso; los escasos soles y agujeros de gusano atraen al piloto si entra en su halo y hacen más daño cerca del núcleo. Los agujeros de gusano no teletransportan. Hay un 50 % de probabilidad de encontrar un satélite por cuadrante, como máximo uno. Quédate dentro de su círculo 2,8 s seguidos para conseguir XP y hasta 28 HP de curación. Si te alejas, el progreso se reinicia; una vez reclamado desaparece para esa run.
 - **Habilidades.** Empiezas con cuatro ranuras. Las dos primeras pueden llevar una habilidad inicial si las desbloqueas por 3.000 y 6.000 neones y las eliges desde Mejoras. Aprendizaje aumenta la XP y el Imán mejora su recogida. La primera subida de nivel ofrece una habilidad si empiezas sin ninguna. Cada elección incluye al menos dos mejoras de estadísticas y como máximo una habilidad. Las habilidades equipadas no se sustituyen; pueden subir de rango o fusionarse. Cada habilidad puede alcanzar el rango 4; el gris de la ranura muestra la recarga y el borde azul indica que todos sus efectos están al máximo. Una recarga nunca baja de 2 s. Los orbes orbitan al piloto también en movimiento.
 - **Mejoras de partida.** Necesitas menos XP para subir. Daño, vida máxima, velocidad, regeneración, imán, recarga, cadencia, armadura y ganancia de XP se pueden mejorar repetidamente, pero solo en la run actual. Las mejoras usan las estadísticas iniciales del piloto como base. Cada Casco Reforzado reduce un 8 % del daño que todavía te llegaba; la protección acumulada nunca da inmunidad.
-- **Rupturas.** El reloj cuenta tiempo activo en el mapa principal y el combate final, no pausas, elecciones ni arenas de agujero negro. Puede aparecer un portal por el temporizador de 3:05 o antes si alcanzas el nivel requerido, respetando al menos dos minutos entre apariciones. Si queda fuera de cámara, verás una flecha con su distancia. En la arena tienes 90 s para derrotar al jefe: recoge su núcleo de XP, elige tus mejoras y vuelve al punto de entrada. Una fusión irreversible combina hasta tres efectos en una ranura, conserva sus rangos y deja libre otra. Si no vences a tiempo o cae todo el equipo, vuelves al mapa sin el botín y la run continúa.
+- **Rupturas.** El reloj cuenta tiempo activo en el mapa principal y el combate final, no pausas, elecciones ni arenas de agujero negro. Puede aparecer un portal por el temporizador de 3:05 o antes si alcanzas el nivel requerido, respetando al menos dos minutos entre apariciones. Si queda fuera de cámara, verás una flecha con su distancia. En la arena tienes 90 s para derrotar al jefe: recoge su núcleo de XP, elige tus mejoras y vuelve al punto de entrada. Si tienes al menos dos ranuras compatibles, elige tú qué pareja fusionar. La fusión irreversible conserva sus rangos, libera una ranura y combina hasta cuatro efectos, visibles en una cuadrícula 2×2. Si no vences a tiempo o cae todo el equipo, vuelves al mapa sin el botín y la run continúa.
 - **La Eternidad.** A los **20:00** entras en el **Espejo Celeste**. El jefe es inmortal: aguanta todo lo posible y suma daño personal para el ranking. Las fases avanzan según el tiempo en la arena. Los Ecos invocados conservan la vida, disparos y saltos del antiguo jefe final y sí pueden caer; el daño a ellos no suma al récord. Sal de los círculos de salto y de meteoros, esquiva el rayo que gira y busca la sombra de un pilar cuando anuncie la onda expansiva: ni el impulso ni el escudo te permiten esquivarla sin cobertura.
 - **Neones y contratos.** Ganas neones por resultados y recompensas. Hay dos contratos diarios y dos semanales activos: los diarios se renuevan a las 00:00 UTC y los semanales el lunes a las 00:00 UTC. El momento en que termina la run determina a qué periodo suma. Reclama antes de que caduquen. El progreso de invitado se queda en el navegador; el de una cuenta se guarda en Supabase y no se mezcla con el de invitado.
 
@@ -118,6 +124,8 @@ Prepara y prueba el flujo primero en proyectos de **desarrollo**:
 4. Abre el **mismo despliegue** en dos a cuatro perfiles, inicia sesión con usuarios diferentes y elige **Cooperativo en red → Internet**. Comparte el enlace y el código de seis caracteres. El anfitrión ocupa la primera plaza; las otras tres muestran el nombre y el aspecto equipado de cada piloto conectado. La partida puede empezar con dos, tres o cuatro y se cierra a nuevos jugadores al iniciarla.
 
 Para probar la cuenta en localhost, copia [`.env.example`](.env.example) a `.env.local`, completa las variables públicas y ejecuta `npm ci`, `npm run build` y `npm start`. El valor opcional `NEON_SUPPORT_FORM_ID` activa la solicitud privada de ayuda; no se configura con un correo electrónico.
+
+La migración [del ranking de La Eternidad](supabase/migrations/202612120003_eternity_ranking.sql) añade la clasificación por daño personal, sin cambiar las tablas de tiempo o puntuación visibles al jugador. Solo registra marcas positivas después de llegar al Espejo Celeste y, en red, cada cuenta registra el daño de su propio piloto. En teclado compartido se muestran los dos totales, pero solo el piloto de la cuenta registra su récord.
 
 **Juego casual.** El navegador del anfitrión simula las partidas; LAN y Supabase sirven de enlace entre clientes. Los rankings online usan estadísticas declaradas por el cliente, con validación de rango, tiempo y duplicados, pero no son una prueba antitrampas. No publican correos. La disponibilidad de las funciones de cuenta depende de la configuración y las migraciones del entorno al que apunte el despliegue.
 

@@ -24,6 +24,8 @@ Si PowerShell bloquea `npm.ps1`, usa `npm.cmd` en los mismos comandos. Si el nav
 | [`config.test.cjs`](tests/config.test.cjs) · [`username.test.cjs`](tests/username.test.cjs) | Configuración publicable, validación de nombre de usuario e ID público de soporte, sin exponer direcciones de destino. |
 | [`browser-smoke.cjs`](tests/browser-smoke.cjs) | Consola de tamaño estable, cinco pestañas en una fila, saldo luminoso, Taquilla y Mejoras con desplazamiento propio, paneles sin ventana emergente y ajustes. También comprueba HUD a pantalla completa, barras HP/XP, reloj pixelado, selección de habilidades y cooperativo en el mismo teclado y en dos pestañas por LAN. |
 
+En PowerShell, configura `$env:NEON_ETERNITY_TEST = "1"` antes de `npm run test:browser` para probar las seis parejas, volver sin fusionar, una ranura 2×2, el arma en el HUD y el ranking local. La prueba usa una copia temporal; no cambia el minuto de aparición en producción.
+
 El navegador abre primero el juego real. Después usa una copia temporal que recibe XP de prueba para elegir una habilidad sin depender de cuánto se tarde en subir de nivel. La compilación normal no contiene ese acceso. Para comprobar manualmente el fondo de portada, observa al piloto moverse y activa la preferencia del sistema para reducir el movimiento: el fondo debe quedar estático.
 
 ### Temporizador final
@@ -43,6 +45,8 @@ Remove-Item Env:NEON_ART_PREVIEW
 ## PostgreSQL de desarrollo
 
 Aplica en orden todas las migraciones de [`supabase/migrations/`](supabase/migrations/) al proyecto **de desarrollo**. Ejecuta cada archivo con permisos de migración, uno por uno:
+
+- [`supabase-eternity-ranking.sql`](tests/supabase-eternity-ranking.sql): marca personal, empate, ticket consumido, tiempo mínimo y aislamiento.
 
 1. [`supabase-check.sql`](tests/supabase-check.sql) comprueba aislamiento, resultados idempotentes, saldo, mejoras, ranking y membresía de sala.
 2. [`supabase-missions.sql`](tests/supabase-missions.sql) comprueba rotación, progreso, caducidad y reclamación de contratos.

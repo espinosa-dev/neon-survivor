@@ -39,7 +39,7 @@ test('carga y francotirador telegrafían el vector original antes de atacar', ()
     assert.ok(shots[0].damage > 0);
 });
 
-test('La Eternidad starts at minute 20, gains more HP in co-op, and escalates based on its remaining health', () => {
+test('La Eternidad starts at minute 20; Echo stats retain the former HP scaling and phase thresholds', () => {
     assert.equal(E.finalStart, 1200);
     assert.ok(E.finalHealth(1) > 6000 && E.finalHealth(15, 2) > E.finalHealth(15, 1));
     assert.equal(E.finalPhase(.75001).index, 0);

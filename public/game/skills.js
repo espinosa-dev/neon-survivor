@@ -44,7 +44,7 @@
         return Math.max(2, Math.max(...ids.map(id => catalog[id].time * (1 - .16 * ((ranks[id] || 1) - 1)))) * (1 + (ids.length - 1) * .15) * modifier);
     }
     function canFuse(slots, a, b) {
-        return a !== b && !!slots[a] && !!slots[b] && slots[a].ids.length + slots[b].ids.length <= 3;
+        return a !== b && !!slots[a] && !!slots[b] && slots[a].ids.length + slots[b].ids.length <= MAX;
     }
     function fuse(slots, a, b) {
         if (!canFuse(slots, a, b)) return false;

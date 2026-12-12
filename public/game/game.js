@@ -84,13 +84,20 @@
         }, f: () => Skills.upgrade(P.slots, id) }
     }]));
     UPS.push({ n: 'BOTIQUÍN ESTELAR', icon: '✚', d: 'Recupera 40 HP al instante.', f: () => P.hp = Math.min(P.max, P.hp + 40) });
+    const iconUrl = id => window.NeonAbilityArt?.uri(id) || '';
+    function iconMarkup(ids) {
+        return ids.map(id => { const url = iconUrl(id); return url ? '<span class="pixel-icon-cell"><img alt="" decoding="async" src="' + url + '"></span>' : '<span class="pixel-icon-cell" aria-hidden="true"></span>' }).join('');
+    }
+    const fuseMenu = { n: 'FUSIONAR HABILIDADES', d: 'Elige dos ranuras. Conservarás sus rangos y liberarás un hueco. Hasta cuatro efectos.', icon: '⊞', fusion: 'menu' };
+    const fuseBack = { n: 'VOLVER AL BOTÍN', d: 'Aún no has fusionado nada.', icon: '↶', fusion: 'back' };
     const fuseRewards = [];
     for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) fuseRewards.push({
-        n: 'FUSIÓN ' + (a + 1) + ' + ' + (b + 1),
+        n: 'RANURAS ' + (a + 1) + ' + ' + (b + 1), fusion: 'pair',
+        art: p => [...p.slots[a].ids, ...p.slots[b].ids],
         describe: p => Skills.label(p.slots[a]) + ' + ' + Skills.label(p.slots[b]) + ' · irreversible; ocupa la ranura ' + (a + 1),
         allowed: p => Skills.canFuse(p.slots, a, b), f: () => Skills.fuse(P.slots, a, b)
     });
-    const rewards = [...UPS, ...RIFT_UPS, ...Object.values(skillRewards).flatMap(v => Object.values(v)), ...fuseRewards];
+    const rewards = [...UPS, ...RIFT_UPS, ...Object.values(skillRewards).flatMap(v => Object.values(v)), ...fuseRewards, fuseMenu, fuseBack];
     const rewardOptions = list => list.map(o => ({ ...o, i: rewards.indexOf(o) }));
     function refreshLayers() { ['lvlMenu', 'pauseMenu', 'bossBar'].forEach(i => $(i).classList.add('hidden')); $('levelBanner').classList.remove('show') }
     function start(next = 'solo', worldSeed = (R() * 0x7fffffff) | 0, coopLoadout = {}) {
@@ -144,7 +151,7 @@
         $('bossName').textContent = boss.nm; $('bossBar').classList.remove('hidden'); bn('AGUJERO NEGRO · ' + boss.nm)
     }
 
-    const Ships = window.NeonShipEncounters, ShipArt = window.NeonShipArt;
+    const Ships = window.NeonShipEncounters, ShipArt = window.NeonShipArt, CombatArt = window.NeonCombatArt;
     let openingShip = null;
     let shipInside = '', shipCleared = new Set(), shipRetryAt = 0;
     function pickOpeningShip(key) {
@@ -207,6 +214,7 @@
         for (const t of active()) if (hyp(t.x - b.x, t.y - b.y) < b.r + t.r) hurt(t, 19);
     }
     function drawShipWarning(w, fired = false) {
+        if (CombatArt) { CombatArt.drawShipWarning(cx, w, fired, T); return; }
         if (!w) return;
         const q = w.plan;
         cx.save(); cx.strokeStyle = q.color; cx.fillStyle = q.color; cx.globalAlpha = fired ? .85 : .58;
@@ -305,7 +313,7 @@
     }
     function bossAI(dt) {
         const b = boss; if (b.ship) { shipAI(b, dt); return } if (b.final) { finalAI(b, dt); return } b.t += dt; b.shot -= dt; b.tel = Math.max(0, b.tel - dt); b.flash = Math.max(0, b.flash - dt); b.oh -= dt; const ph = b.hp < b.max * .3 ? 2 : b.hp < b.max * .65 ? 1 : 0; if (ph !== b.lp) { if (b.lp !== undefined) { bn('FASE ' + (ph + 1) + ' · SOBRECARGA'); shake = 14; sfx('boom'); if (!riftMode) for (let i = 0; i < 4; i++)spawn('drone') } b.lp = ph } b.ph = ph;
-        const p = closestPlayer(b.x, b.y) || P, a = Math.atan2(p.y - b.y, p.x - b.x), sh = (q, v, r = 5) => EB.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, r, life: 4 });
+        const p = closestPlayer(b.x, b.y) || P, a = Math.atan2(p.y - b.y, p.x - b.x), sh = (q, v, r = 5) => EB.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, r, life: 4, art: b.k ? 'rift-core' : 'rift-guardian' });
         if (b.shot <= 0) {
             b.tel = .35; b.n++; if (!b.k) { b.shot = [1.2, .9, .65][ph]; if (ph === 0) for (let i = -1; i <= 1; i++)sh(a + i * .22, 210); else if (ph === 1) for (let i = 0; i < 12; i++)sh(b.t + i * TAU / 12, 170); else for (let i = -2; i <= 2; i++)sh(a + i * .16, 270, 6); if (ph && b.n % 4 === 0 && !b.dash) b.dash = { a, w: .65, g: 0 } }
             else { b.shot = [.95, .8, .5][ph]; if (ph === 1) { for (let i = 0; i < 14; i++)sh(a + .45 + i * (TAU - .9) / 13, 170) } else { const n = ph ? 4 : 3; for (let i = 0; i < n; i++)sh(b.n * .33 + i * TAU / n, 185 + ph * 30) } if (ph && b.n % 5 === 0 && !b.la) b.la = { a, w: 1.1, t: .8, s: ph > 1 ? .9 : 0 } }
@@ -385,7 +393,7 @@
     function eternityVolley(b, a, phase) {
         b.shot = phase.shotInterval; b.n++;
         const i = phase.index;
-        const shot = (q, v) => { if (EB.length < 230) EB.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, r: 5 + (i > 1 ? 1 : 0), life: 4.5, damage: phase.projectileDamage, color: b.echo ? '#b967ff' : '#ff71d0' }) };
+        const shot = (q, v) => { if (EB.length < 230) EB.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, r: 5 + (i > 1 ? 1 : 0), life: 4.5, damage: phase.projectileDamage, color: b.echo ? '#b967ff' : '#ff71d0', art: b.echo ? 'eternity-echo' : 'eternity' }) };
         if (b.n % 2 === 0) for (let k = -2 - i; k <= 2 + i; k++) shot(a + k * .16, phase.projectileSpeed + 30);
         else for (let k = 0, n = 12 + i * 4; k < n; k++) shot(a + .28 + k * (TAU - .56) / n, phase.projectileSpeed);
     }
@@ -452,21 +460,23 @@
     }
     function nextWave() { wave++; waveT = 0; bn('OLEADA ' + wave) }
     function showUpgrade(options, isRift, pick, recipient = actor() || P) {
-        const m = $('lvlMenu'), title = isRift ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + recipient.lvl + '!';
+        const m = $('lvlMenu'), combining = options.some(o => o.fusion === 'pair'), title = combining ? 'ELIGE DOS RANURAS' : isRift ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + recipient.lvl + '!';
         const owned = Skills.idsOf(recipient.slots);
         m.innerHTML = '<section class="choice-console"><header><span>◆ ' + (isRift ? 'RECOMPENSA DE RUPTURA' : 'MEJORA DE COMBATE') + (players.length > 1 ? ' · P' + (recipient.id + 1) : '') + '</span><h3 id="choiceTitle">' + title + '</h3></header><div class="choice-rows">' + options.map((o, i) => {
             const pair = o.skill && owned.find(id => Skills.related(id, o.skill));
-            return '<button type="button" class="choice-row" data-i="' + i + '"><span class="choice-icon" aria-hidden="true">' + (o.icon || (isRift ? '◈' : '◆')) + '</span><span class="choice-copy">' +
+            const ids = o.art?.(recipient) || (o.skill ? [o.skill] : []);
+            const key = o.fusion === 'back' ? 'ESC' : mode === 'local' && recipient.id === 1 ? ['7','8','9','0','N5','N6'][i] : i + 1;
+            return '<button type="button" class="choice-row' + (o.fusion === 'pair' ? ' choice-fusion' : '') + '" data-i="' + i + '"><span class="choice-icon' + (ids.length ? ' pixel-icon-grid' : '') + (ids.length > 1 ? ' is-fused' : '') + '" aria-hidden="true">' + (ids.length ? iconMarkup(ids) : o.icon || (isRift ? '◈' : '◆')) + '</span><span class="choice-copy">' +
                 (pair ? '<span class="choice-pair">Favorable con ' + Skills.catalog[pair].name + '</span>' : '') +
-                '<b>' + o.n + '</b><small>' + (o.describe ? o.describe(recipient) : o.d) + '</small></span><kbd>' + (i + 1) + '</kbd></button>';
+                '<b>' + o.n + '</b><small>' + (o.describe ? o.describe(recipient) : o.d) + '</small></span><kbd>' + key + '</kbd></button>';
         }).join('') + '</div></section>';
-        m.classList.remove('hidden');
+        m.classList.toggle('is-fusion-picker', combining); m.classList.remove('hidden');
         m.querySelector?.('button')?.focus({ preventScroll: true });
         m.onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.i) };
     }
     let upgradeFor = 0, rewardSeats = [];
     function waitForPilot(id) {
-        const m = $('lvlMenu');
+        const m = $('lvlMenu'); m.classList.remove('is-fusion-picker');
         m.innerHTML = '<section class="choice-console"><header><span>MEJORA INDIVIDUAL</span><h3>Esperando a P' + (id + 1) + '</h3></header></section>';
         m.onclick = null; m.classList.remove('hidden');
     }
@@ -480,7 +490,7 @@
     function grantXp(value) {
         for (const p of players) if (!p.offline) p.xp += Math.max(1, Math.round(value * (p.xpGain || 1)));
     }
-    function openLvl(fromRift = false, recipient = P) {
+    function openLvl(fromRift = false, recipient = P, combining = false) {
         if (fromRift && !rewardSeats.length) {
             rewardSeats = players.filter(p => !p.offline).map(p => p.id);
             recipient = players.find(p => p.id === rewardSeats[0]) || P;
@@ -488,10 +498,8 @@
         st = 'levelup'; rewarding = fromRift; upgradeFor = recipient.id; pickSerial++; sfx('lvl');
         if (fromRift) {
             const fusions = fuseRewards.filter(o => o.allowed(recipient));
-            const offset = (riftWins * 2) % Math.max(1, fusions.length);
-            const rotated = [...fusions.slice(offset), ...fusions.slice(0, offset)];
             const runRewards = [RIFT_UPS[1], ...RIFT_UPS.filter((_, n) => n !== 1)];
-            opts = rewardOptions([...rotated.slice(0, 2), ...runRewards].slice(0, 3));
+            opts = rewardOptions(combining && fusions.length ? [...fusions, fuseBack] : [...(fusions.length ? [fuseMenu] : []), ...runRewards].slice(0, 3));
         } else {
             const pool = rewardOptions(UPS.filter(o => o.n !== 'BOTIQUÍN ESTELAR' || recipient.hp < recipient.max * .8));
             for (let i = pool.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]] }
@@ -506,6 +514,8 @@
         if (st !== 'levelup' || seat !== upgradeFor || !Number.isInteger(i) || i < 0 || !opts[i]) return;
         const wasReward = rewarding, recipient = players.find(p => p.id === seat);
         if (recipient && !recipient.offline) {
+            if (opts[i].fusion === 'menu' || opts[i].fusion === 'back') { openLvl(true, recipient, opts[i].fusion === 'menu'); return; }
+            if (opts[i].allowed && !opts[i].allowed(recipient)) return;
             P = recipient; const down = P.hp <= 0; opts[i].f(); if (down) P.hp = 0;
         }
         P = players[0]; $('lvlMenu').classList.add('hidden'); cv.focus?.({ preventScroll: true }); st = 'playing'; rewarding = false; last = performance.now();
@@ -651,7 +661,8 @@
         }
         if (players.length > 1) { cx.font = 'bold 11px monospace'; cx.textAlign = 'center'; cx.fillStyle = c; cx.fillText(dead ? 'P' + (p.id + 1) + ' · CAÍDO' : 'P' + (p.id + 1), Math.round(x), Math.round(y + 27)) }
     }
-    function drawLeapWarning(leap) {
+    function drawLeapWarning(leap, echo = false) {
+        if (CombatArt) { CombatArt.drawLeap(cx, leap, { echo, time: T }); return; }
         if (!leap || !vis(leap.x, leap.y, leap.r + 10)) return;
         const {x,y,r} = leap, progress = cl(1 - leap.left / leap.duration, 0, 1);
         cx.save(); cx.beginPath(); cx.arc(x, y, r, 0, TAU);
@@ -730,12 +741,7 @@
         if (!a) return;
         cx.save();
         cx.beginPath(); cx.arc(0, 0, World.SKY_RADIUS, 0, TAU); cx.clip();
-        if (a.kind === 'ray') {
-            cx.strokeStyle = a.left ? '#ac075bbf' : '#e82b89'; cx.lineWidth = a.left ? 8 : 26;
-            if (a.left) cx.setLineDash([14, 9]);
-            cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(a.x + Math.cos(a.a) * a.length, a.y + Math.sin(a.a) * a.length); cx.stroke();
-            if (!a.left) { cx.strokeStyle = '#fff2fc'; cx.lineWidth = 6; cx.stroke(); }
-        } else if (a.kind === 'wave') {
+        if (a.kind === 'wave') {
             for (const p of World.skyPillars) {
                 const dx = p.x - a.x, dy = p.y - a.y, angle = Math.atan2(dy, dx), d = hyp(dx, dy), r = p.r - 6.5;
                 if (d <= r) continue;
@@ -744,22 +750,14 @@
                 for (const [radius, shift] of [[start, -spread], [1900, -spread], [1900, spread], [start, spread]]) cx.lineTo(a.x + Math.cos(angle + shift) * radius, a.y + Math.sin(angle + shift) * radius);
                 cx.closePath(); cx.fill();
             }
-            cx.strokeStyle = a.left ? '#712492' : '#a9178a'; cx.lineWidth = a.left ? 4 : 15;
-            cx.beginPath(); cx.arc(a.x, a.y, a.left ? 22 + 52 * (1 - a.left / a.duration) : a.r, 0, TAU); cx.stroke();
-            if (!a.left) { cx.strokeStyle = '#ffdbf5'; cx.lineWidth = 3; cx.stroke(); }
-        } else {
-            cx.fillStyle = '#de622949'; cx.strokeStyle = '#a2340b'; cx.lineWidth = 3;
-            for (const m of a.marks) {
-                cx.beginPath(); cx.arc(m.x, m.y, m.r, 0, TAU); cx.fill(); cx.stroke();
-                cx.beginPath(); cx.moveTo(m.x - 7, m.y); cx.lineTo(m.x + 7, m.y); cx.moveTo(m.x, m.y - 7); cx.lineTo(m.x, m.y + 7); cx.stroke();
-            }
         }
+        CombatArt?.drawFinal(cx, a, T);
         cx.restore();
     }
     function drawFrame() {
         cx.save(); if (finalStarted) World.drawSky(cx, cam, vw, vh, T, prefs().graphics === 'low'); else if (shipInside && ShipArt) { cx.fillStyle = '#090d18'; cx.fillRect(0,0,vw,vh); ShipArt.drawInterior(cx, {x:-cam.x-RIFT_RADIUS,y:-cam.y-RIFT_RADIUS,w:RIFT_RADIUS*2,h:RIFT_RADIUS*2}, shipInside, T); } else if (riftMode) drawRiftField(); else World.drawWorld(cx, cam, vw, vh, seed);
         if (shake && prefs().shake !== false) cx.translate((R() - .5) * shake, (R() - .5) * shake);
-        cx.translate(-Math.round(cam.x), -Math.round(cam.y)); if (!riftMode && !finalStarted) world?.draw(cx, cam, vw, vh, seed, T); drawPortal(); drawLeapWarning(boss?.leap); drawFinalAttack(boss?.special); for (const e of E) if (e.leap) drawLeapWarning(e.leap); drawShipWarning(boss?.warning); drawShipWarning(boss?.afterBeam, true);
+        cx.translate(-Math.round(cam.x), -Math.round(cam.y)); if (!riftMode && !finalStarted) world?.draw(cx, cam, vw, vh, seed, T); drawPortal(); drawLeapWarning(boss?.leap); drawFinalAttack(boss?.special); for (const e of E) if (e.leap) drawLeapWarning(e.leap, true); drawShipWarning(boss?.warning); drawShipWarning(boss?.afterBeam, true);
         if (!riftMode && !finalStarted && ShipArt) for (const s of areaShips(cam.x + vw/2, cam.y + vh/2, Math.hypot(vw,vh)/2 + 120)) { if (!vis(s.x,s.y)) continue; ShipArt.drawShip(cx,s.x,s.y,s.r,s.variant,T); cx.fillStyle = '#e2fffd'; cx.font = 'bold 12px monospace'; cx.textAlign = 'center'; cx.fillText(Ships.variants[s.variant].name.toUpperCase(),s.x,s.y-s.r-8); }
         for (const g of G) if (vis(g.x, g.y)) { if (g.core) {
             const p = 7 + (Math.sin(T * 6) * 3 | 0);
@@ -769,7 +767,7 @@
         } block(g.x - 4, g.y - 2, 8, 4, '#29a5b0'); block(g.x - 2, g.y - 4, 4, 8, '#5af4f5'); block(g.x - 1, g.y - 1, 2, 2, '#d7ffff') }
         for (const p of PK) if (vis(p.x, p.y)) { block(p.x - 8, p.y - 7, 16, 14, '#142d35'); block(p.x - 5, p.y - 2, 10, 4, '#8bffbd'); block(p.x - 2, p.y - 5, 4, 10, '#8bffbd') }
         for (const b of B) if (vis(b.x, b.y)) { const d = b.splash ? 9 : b.hm ? 8 : Math.max(4,b.r || 4); block(b.x - b.vx * .012 - d / 2, b.y - b.vy * .012 - d / 2, d, d, b.c); block(b.x - d / 2, b.y - d / 2, d, d, '#e6ffff') }
-        for (const b of EB) if (vis(b.x, b.y)) { block(b.x - b.r, b.y - b.r, 2 * b.r, 2 * b.r, b.color || '#ff4d9d'); block(b.x - 2, b.y - 2, 4, 4, '#ffdae9') }
+        for (const b of EB) if (vis(b.x, b.y)) { if (CombatArt) { CombatArt.drawProjectile(cx, b, T); continue; } block(b.x - b.r, b.y - b.r, 2 * b.r, 2 * b.r, b.color || '#ff4d9d'); block(b.x - 2, b.y - 2, 4, 4, '#ffdae9') }
         for (const e of E) if (!e.leap) drawE(e); if (boss) drawB(); for (const p of players) drawP(p);
         for (const g of RG) { cx.globalAlpha = g.l * 2; cx.strokeStyle = g.c; cx.lineWidth = 5; cx.beginPath(); cx.arc(g.x, g.y, g.r, 0, TAU); cx.stroke() }
         for (const p of (prefs().graphics === 'low' ? FX.slice(-110) : FX)) if (vis(p.x, p.y)) { cx.globalAlpha = Math.max(0, p.l / p.m); block(p.x, p.y, Math.ceil(p.s / 2) * 2, Math.ceil(p.s / 2) * 2, p.c) }
@@ -919,17 +917,38 @@
         marker = document.createElement('div'); marker.className = 'neon-portal-marker'; marker.hidden = true; marker.setAttribute('aria-hidden', 'true');
         p2Deck = document.createElement('div'); p2Deck.className = 'neon-skill-deck neon-skill-deck-p2 hidden'; p2Deck.setAttribute('role','group'); p2Deck.setAttribute('aria-label','Habilidades de P2. Teclas 7 a 0');
         for (let i=0;i<4;i++) { const b=document.createElement('button'); b.type='button'; b.className='neon-skill'; b.innerHTML='<i class="skill-charge"></i><kbd>' + ['7','8','9','0'][i] + '</kbd><span class="skill-symbol" aria-hidden="true"></span><span class="skill-seconds" aria-hidden="true"></span>'; b.onclick=()=>activate(players[1],i); p2Deck.appendChild(b); }
+        for (const target of [deck, p2Deck]) {
+            const tile = document.createElement('span');
+            tile.className = 'neon-weapon-tile hidden';
+            tile.setAttribute('role','img'); target.appendChild(tile);
+        }
         surface.append(marker, deck, p2Deck);
     }
     function paintSkillDeck(p, targetDeck = deck) {
         if (!targetDeck || !p?.slots) return;
+        const tile = targetDeck.children[4];
+        if (tile) {
+            const gun = Ships?.firePlan(p.weapon), equipped = !!gun && p.weapon !== 'standard';
+            tile.classList.toggle('hidden', !equipped);
+            if (equipped && tile.dataset.weapon !== p.weapon) {
+                tile.dataset.weapon = p.weapon; tile.title = gun.name + ' · disparo automático';
+                tile.setAttribute('aria-label', tile.title); tile.innerHTML = iconMarkup([p.weapon]);
+            }
+        }
         for (let i = 0; i < 4; i++) {
-            const slot = p.slots[i], b = targetDeck.children[i], icons = slot?.ids.map(id => Skills.catalog[id].icon).join('') || '–', cooling = (slot?.left || 0) > 0;
+            const slot = p.slots[i], b = targetDeck.children[i], cooling = (slot?.left || 0) > 0;
+            if (!b) continue;
             b.classList.toggle('is-cooling', cooling); b.classList.toggle('is-empty', !slot); b.classList.toggle('is-max', Skills.maxed(slot));
-            b.setAttribute('aria-disabled', String(!slot || cooling)); b.setAttribute('aria-label', (i + 1) + '. ' + Skills.label(slot) + (cooling ? ', recargando' : ''));
+            b.setAttribute('aria-disabled', String(!slot || cooling)); b.setAttribute('aria-label', (targetDeck === p2Deck ? ['7','8','9','0'][i] : i + 1) + '. ' + Skills.label(slot) + (cooling ? ', recargando' : ''));
             b.title = Skills.label(slot); b.style.setProperty('--skill-tint', slot ? Skills.catalog[slot.ids[0]].color : '#8690a9');
             b.style.setProperty('--charge', (slot ? cooling ? cl(1 - slot.left / slot.total, 0, 1) * 100 : 100 : 0) + '%');
-            b.children[2].textContent = icons; b.children[3].textContent = cooling ? Math.ceil(slot.left) + 's' : slot ? (Skills.maxed(slot) ? 'MÁX.' : slot.ids.map(id => Skills.rank(slot,id)).join('·')) : '';
+            const symbols = b.children[2], key = slot?.ids.join('/') || '';
+            if (symbols.dataset.icons !== key) {
+                symbols.dataset.icons = key; symbols.classList.toggle('pixel-icon-grid', !!slot);
+                symbols.classList.toggle('is-fused', (slot?.ids.length || 0) > 1);
+                symbols.innerHTML = slot ? iconMarkup(slot.ids) : '–';
+            }
+            b.children[3].textContent = cooling ? Math.ceil(slot.left) + 's' : slot ? (Skills.maxed(slot) ? 'MÁX.' : (slot.ids.length === 1 ? Skills.rank(slot,slot.ids[0]) : '')) : '';
         }
     }
     const direction = angle => ['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(angle / (TAU / 8)) + 8) % 8];
@@ -1087,11 +1106,12 @@
     }
     function guestUpgrade(ids) {
         const available = Array.isArray(ids) ? ids.map(i => rewards[i]).filter(Boolean) : [];
+        opts = available;
         const me = actor();
         if (upgradeFor !== me?.id) { waitForPilot(upgradeFor); return; }
         showUpgrade(available, rewarding, pickRemote, me);
     }
-    function pickRemote(i) { if (!guests() || st !== 'levelup' || !Number.isInteger(i) || i < 0 || i > 2) return; guestActions.pick++; guestActions.choice = i; guestActions.level = pickSerial; sendInput() }
+    function pickRemote(i) { if (!guests() || st !== 'levelup' || !Number.isInteger(i) || i < 0 || i >= opts.length) return; guestActions.pick++; guestActions.choice = i; guestActions.level = pickSerial; sendInput() }
     function onPacket(s) {
         if (!net || !s) return;
         if (s.type === 'input' && net.isHost) {
@@ -1100,7 +1120,7 @@
             const player = players.find(p => p.id === slot);
             if (s.loadout && typeof s.loadout === 'object') {
                 if (net.transport !== 'cloud') netGuestLoadout = s.loadout;
-                if (hosting() && T < 2 && player) { const p = player, set = makePlayer(slot, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod, baseStats: set.baseStats, xpGain: set.xpGain, mag: set.mag, slots: set.slots }) }
+                if (hosting() && T < 2 && player && player.lvl === 1 && !player.remoteLoadoutSet && net.transport !== 'cloud') { const p = player, set = makePlayer(slot, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod, baseStats: set.baseStats, xpGain: set.xpGain, mag: set.mag, slots: set.slots, remoteLoadoutSet: true }) }
             }
             if (!hosting() || !player || player.offline) return;
             const controls = remoteKeys[slot] = {}, actions = hostActions[slot] ||= emptyActions(); for (const k of Array.isArray(s.keys) ? s.keys : []) if (actionCodes.includes(k)) controls[k] = true;
@@ -1147,8 +1167,15 @@
         keys[e.code] = true;
         if (e.code === 'Escape' && st === 'playing' && !e.repeat) { if (guests()) { bn('SOLO EL ANFITRIÓN PUEDE PAUSAR'); return } setPause(!paused); return }
         if (st === 'levelup' && !e.repeat) {
-            if (mode === 'local' && upgradeFor === 1 && /^(Digit[7-9]|Numpad[1-3])$/.test(e.code)) pickLv(Number(e.code.at(-1)) - (e.code.startsWith('Digit') ? 7 : 1), 1);
-            else if (/^Digit[1-3]$/.test(e.code)) { const i = +e.code[5] - 1; if (guests() && actor()?.id === upgradeFor) pickRemote(i); else if (!guests()) pickLv(i, 0); }
+            const localSecond = mode === 'local' && upgradeFor === 1;
+            let pick = -1;
+            if (e.code === 'Escape') pick = opts.findIndex(o => o.fusion === 'back');
+            else if (localSecond) pick = ({ Digit7: 0, Digit8: 1, Digit9: 2, Digit0: 3 })[e.code] ?? (/^Numpad[1-6]$/.test(e.code) ? +e.code.at(-1) - 1 : -1);
+            else if (/^Digit[1-6]$/.test(e.code)) pick = +e.code.at(-1) - 1;
+            if (pick >= 0 && pick < opts.length && (e.code === 'Escape' || opts[pick].fusion !== 'back')) {
+                e.preventDefault();
+                if (guests()) { if (actor()?.id === upgradeFor) pickRemote(pick) } else pickLv(pick, localSecond ? 1 : 0);
+            }
             return;
         }
         if (st !== 'playing' || paused || e.repeat) return;

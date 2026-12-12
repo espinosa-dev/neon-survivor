@@ -6,7 +6,7 @@ const here = path.join(__dirname, '..', 'public', 'game');
 const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
 const libs = ['world.js', 'enemies.js', 'ship-encounters.js', 'skills.js', 'suits.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
-window.__test={start,update,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,beginFinalAttack,tickFinalAttack,inWaveCover,finalDamage,paintBossHud,hurt,finish,orbits,pickLv,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
+window.__test={start,update,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,beginFinalAttack,tickFinalAttack,inWaveCover,finalDamage,paintBossHud,hurt,finish,orbits,pickLv,pickRemote,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
  get:()=>({upgradeFor,shipCleared,RG,P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
  set:o=>{if('mainTime' in o)mainTime=o.mainTime;if('t' in o)T=o.t;if('portal' in o)portal=o.portal;if('waveT' in o)waveT=o.waveT;if('spawnT' in o)spawnT=o.spawnT;}
 };})();`);
@@ -80,7 +80,11 @@ test('rift completion waits for manual loot, XP upgrades, and irreversible skill
     assert.equal(g.get().st, 'levelup'); assert.equal(g.get().rewarding, false);
     while (g.get().st === 'levelup' && !g.get().rewarding) g.pickLv(0);
     assert.equal(g.get().riftMode, true); assert.equal(g.get().rewarding, true);
-    assert.match(g.get().opts[0].n, /FUSIÓN/); g.pickLv(0);
+    assert.match(g.get().opts[0].n, /FUSIONAR/); g.pickLv(0);
+    assert.ok(g.get().opts.some(o => o.fusion === 'pair'));
+    g.pickLv(g.get().opts.findIndex(o => o.fusion === 'back'));
+    assert.equal(g.get().opts[0].fusion, 'menu'); g.pickLv(0);
+    g.pickLv(g.get().opts.findIndex(o => o.fusion === 'pair'));
     const out = g.get(); assert.equal(out.riftWins, 1); assert.equal(out.riftMode, false); assert.ok(out.P.slots.some(s => s?.ids.length === 2));
     out.P.orbs = 3;
     for (let i = 0; i < 5; i++) { out.P.x += 38; out.P.y -= 17; g.orbits(out.P, (x, y) => assert.ok(Math.abs(Math.hypot(x - out.P.x, y - out.P.y) - 62) < 1e-6)) }
@@ -158,7 +162,8 @@ test('four ranks alter the power and cooldown; fused ranks survive, max locks sl
     assert.ok(sk.maxed(slots[0])); assert.ok(sk.power(4) > sk.power(1));
     assert.ok(sk.use(slots, 0, .75, (id,r) => casts.push([id,r])));
     assert.equal(slots[0].total, 2); assert.ok(baseTime > 2);
-    assert.ok(sk.fuse(slots,0,1)); assert.ok(sk.fuse(slots,0,2)); assert.equal(sk.fuse(slots,0,3), false);
+    assert.ok(sk.fuse(slots,0,1)); assert.ok(sk.fuse(slots,0,2)); assert.ok(sk.fuse(slots,0,3));
+    assert.equal(slots[0].ids.length,4); assert.ok(sk.acquire(slots,'cryo')); assert.equal(sk.fuse(slots,0,1), false);
     assert.ok(sk.acquire(slots,'blink')); assert.equal(sk.acquire(slots,'nova'), false);
     assert.equal(sk.rank(slots[0], 'dash'), 4);
     assert.ok(sk.acquire(slots,'aegis')); assert.equal(sk.acquire(slots,'warp'), false);
@@ -394,4 +399,23 @@ test('on a network run the guest saves its damage, not the host or combined tota
     host.g.sendSnapshot(); guest.g.onPacket(frames.at(-1));
     host.g.finish(false); guest.g.onPacket(frames.at(-1));
     assert.equal(host.reports[0].eternityDamage,123); assert.equal(guest.reports[0].eternityDamage,412);
+});
+
+test('a guest chooses a non-default fusion from all six pairs', () => {
+    const host=setup(), guest=setup(), frames=[], inputs=[];
+    const roster=[{slot:0,name:'Host'},{slot:1,name:'Guest'}];
+    host.g.connect({isHost:true,transport:'cloud',send:f=>frames.push(structuredClone(f))});
+    host.g.updateLobby({seats:roster}); host.g.start('host',42,roster);
+    for(const pilot of host.g.get().players) ['dash','nova','aegis','rail'].forEach(id=>host.skills.acquire(pilot.slots,id));
+    host.g.openLvl(true); host.g.pickLv(1,0); // P1 takes the legacy Orbe Nova drop.
+    host.g.sendSnapshot();
+    guest.g.connect({isHost:false,slot:1,transport:'cloud',send:f=>inputs.push({...f,slot:1})});
+    guest.g.onPacket(frames.at(-1)); assert.equal(guest.g.get().opts[0].fusion,'menu');
+    guest.g.pickRemote(0); host.g.onPacket(inputs.at(-1)); host.g.sendSnapshot();
+    guest.g.onPacket(frames.at(-1));
+    assert.equal(guest.g.get().opts.filter(o=>o.fusion==='pair').length,6);
+    guest.g.pickRemote(5); host.g.onPacket(inputs.at(-1)); host.g.sendSnapshot();
+    assert.deepEqual(Array.from(host.g.get().players[1].slots[2].ids),['aegis','rail']);
+    assert.equal(host.g.get().players[1].slots[3],null);
+    assert.deepEqual(Array.from(host.g.get().players[0].slots[2].ids),['aegis']);
 });
