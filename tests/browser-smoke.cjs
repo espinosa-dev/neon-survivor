@@ -442,7 +442,7 @@ async function main() {
         const started = await text(g, 'runClock'); await until(async () => (await text(g, 'runClock')) !== started, 'reloj sincronizado');
         await Promise.all([h,g].map(t=>t.js(`(() => {
             const ctx=document.querySelector('#gameCanvas').getContext('2d'), stroke=ctx.stroke;
-            ctx.stroke=function(...args){ if(this.strokeStyle==='#ffc8e5') window.__landingRingSeen=true; return stroke.apply(this,args); };
+            ctx.stroke=function(...args){ if(this.strokeStyle==='#ffc7e7') window.__landingRingSeen=true; return stroke.apply(this,args); };
         })()`)));
         await h.js('window.__smokeLeap()');
         try {
