@@ -12,15 +12,23 @@ El campo de juego ocupa la ventana completa. El botón de pantalla completa dura
 
 ## Galería
 
-![La Eternidad emite una onda expansiva con dos pilares que proyectan zonas seguras. Abajo se ven Cometa y los cuatro iconos de una habilidad fusionada.](docs/media/espejo-resistencia.png)
+Capturas del juego actual en Chrome, tomadas en partidas de prueba.
 
-*Espejo Celeste: onda expansiva, Cobertura, Cometa equipada y una fusión 2×2. Captura de una partida de prueba.*
+| Hangar | Mejoras del piloto |
+| --- | --- |
+| [![Menú principal con los seis módulos del hangar](docs/media/actual/hangar.webp)](docs/media/actual/hangar.webp) | [![Mejoras con el selector de exclusiones de habilidades](docs/media/actual/mejoras-exclusiones.webp)](docs/media/actual/mejoras-exclusiones.webp) |
+| **TON 618 en el mapa** | **La Oscuridad** |
+| [![TON 618 y su disco de acreción en el mapa](docs/media/actual/ton-618.webp)](docs/media/actual/ton-618.webp) | [![Combate contra La Oscuridad dentro de TON 618](docs/media/actual/la-oscuridad.webp)](docs/media/actual/la-oscuridad.webp) |
+| **Pausa y telemetría** | **Núcleo de La Eternidad** |
+| [![Estadísticas de la partida en la pantalla de pausa](docs/media/actual/pausa-telemetria.webp)](docs/media/actual/pausa-telemetria.webp) | [![Barra de La Eternidad con su núcleo expuesto a los 40 minutos](docs/media/actual/eternidad-nucleo.webp)](docs/media/actual/eternidad-nucleo.webp) |
+
+[Ver captura del historial de partidas](docs/media/actual/historial-partidas.webp).
 
 ### Bestiario del Vacío
 
 [![Lámina de NEON SURVIVOR con sus 9 enemigos, 3 minijefes y 3 jefes grandes.](docs/media/bestiario.webp)](docs/media/bestiario.webp)
 
-**Jefes:** Guardián del Horizonte, Núcleo del Vacío y La Eternidad. **Minijefes:** Heraldo, Segador y Oráculo. **Enemigos:** Dron, Corredor, Tanque, Tirador, Divisor, Cargador, Francotirador, Sanguijuela y Centinela.
+**Jefes principales:** Guardián del Horizonte, Núcleo del Vacío, La Oscuridad y La Eternidad. **Minijefes:** Heraldo, Segador y Oráculo; sus variantes de invocación son la Matriz del Eco y el Forjador del Vacío. **Enemigos:** Dron, Corredor, Tanque, Tirador, Divisor, Cargador, Francotirador, Sanguijuela y Centinela.
 
 ### Trajes y personalización
 
@@ -36,13 +44,13 @@ Abre [la fuente de las láminas](docs/media/render-atlas.html) en tu navegador p
 
 ### Hangar
 
-El mapa animado de fondo muestra al piloto con su traje equipado. A la derecha está la consola del hangar: **Tienda**, **Taquilla**, **Mejoras**, **Misiones** y **Ranking** en una sola fila. **Cuenta** y **Ajustes** también abren su contenido dentro del mismo recuadro. Pulsa de nuevo la sección activa o pulsa **Esc** para plegarla. La sala de cooperativo en red sí tiene un diálogo propio.
+El mapa animado de fondo muestra al piloto con su traje equipado. A la derecha está la consola del hangar: **Tienda**, **Taquilla**, **Mejoras**, **Misiones**, **Ranking** y **Partidas**. En móvil se reparten en dos filas. **Cuenta** y **Ajustes** también abren su contenido dentro del mismo recuadro. Pulsa de nuevo la sección activa o pulsa **Esc** para plegarla. La sala de cooperativo en red sí tiene un diálogo propio.
 
 | Módulo | Qué encontrarás |
 | --- | --- |
 | Tienda | Conjuntos y acceso a la taquilla para probártelos. El especial **Nochebuena** se desbloquea por **2.000 neones**. El saldo global de neones se ve arriba junto a la cuenta. |
 | Taquilla | Prueba el traje en la vista previa sin comprar ni equipar. Mezcla colores de casco, peto, botas y visor con un estampado y una forma del traje. Los cambios se acumulan en la vista previa; desbloquea con neones y equipa por separado. El traje original viene incluido. El piloto y los selectores quedan visibles mientras desplazas el catálogo. |
-| Mejoras | Consulta el piloto equipado y compra mejoras permanentes. Debajo de las habilidades iniciales puedes desbloquear «Elegir arma principal» por 10.000 neones. También puedes desbloquear «Autohabilidad» por 3.000 neones para lanzar las habilidades al terminar la recarga. Equipamiento e interruptor se aplican a la siguiente partida; cambiar después es gratis. |
+| Mejoras | Consulta el piloto equipado y compra mejoras permanentes. Debajo de las habilidades iniciales puedes desbloquear «Elegir arma principal» por 10.000 neones. También puedes desbloquear «Autohabilidad» por 3.000 neones para lanzar las habilidades al terminar la recarga. Equipamiento e interruptor se aplican a la siguiente partida; cambiar después es gratis. También puedes desbloquear **Exclusión 1** y **Exclusión 2** para quitar habilidades del sorteo de la próxima partida. |
 | Misiones | Solo contratos diarios y semanales. Reclama los neones desde el hangar. Los premios de antiguas misiones permanecen en el perfil. |
 | Ranking | Clasificaciones por partida: un piloto puede ocupar varias posiciones. |
 | Partidas | Registro privado de las 10 últimas partidas con daño, tiempo, neones y resultado. |
@@ -50,22 +58,46 @@ El mapa animado de fondo muestra al piloto con su traje equipado. A la derecha e
 
 ### Habilidades y armas en píxeles
 
-![Atlas pixel art original de doce habilidades y cinco armas, incluido el Pulsador de serie](docs/media/iconos-pixel.png)
+<!-- ABILITIES-START -->
 
-Hay **20 habilidades activas**, todas con cuatro rangos. Estas ocho nuevas se consiguen al subir de nivel durante una partida:
+Las **20 habilidades activas** tienen cuatro rangos. La última columna indica la recarga base, sin reducciones de rango ni del piloto.
 
-| Habilidad | Efecto |
-| --- | --- |
-| Corte solar | Barre un cono de plasma frente al piloto. |
-| Impacto astral | Golpea una zona alrededor del objetivo; el centro hace más daño. |
-| Espejo fotónico | Da un escudo breve y devuelve proyectiles al enemigo. |
-| Baliza vital | Cura al piloto y a aliados vivos cercanos; no reanima. |
-| Pulso inhibidor | Interrumpe ataques en preparación y ralentiza a enemigos comunes. |
-| Cruz sideral | Dispara simultáneamente en cuatro direcciones. |
-| Relé de recarga | Acorta la recarga de las otras ranuras y adelanta el próximo disparo. |
-| Arpón de plasma | Daña y atrae a un enemigo; no mueve a los jefes. |
+| Icono | Habilidad | Qué hace | Recarga base |
+| :---: | --- | --- | ---: |
+| <img src="docs/media/equipamiento/dash.svg" width="36" height="36" alt=""> | **Impulso** | Atraviesa el peligro con un impulso invulnerable. | 2,8 s |
+| <img src="docs/media/equipamiento/nova.svg" width="36" height="36" alt=""> | **Nova** | Explosión amplia que también borra proyectiles enemigos. | 8 s |
+| <img src="docs/media/equipamiento/missiles.svg" width="36" height="36" alt=""> | **Enjambre** | Lanza misiles que rastrean objetivos. | 7 s |
+| <img src="docs/media/equipamiento/mend.svg" width="36" height="36" alt=""> | **Nanocura** | Recupera parte de la vida máxima. | 24 s |
+| <img src="docs/media/equipamiento/blink.svg" width="36" height="36" alt=""> | **Salto iónico** | Adelanta la posición y daña a los enemigos en la trayectoria. | 7 s |
+| <img src="docs/media/equipamiento/cryo.svg" width="36" height="36" alt=""> | **Criopulso** | Frena a los enemigos cercanos durante unos segundos. | 11 s |
+| <img src="docs/media/equipamiento/rail.svg" width="36" height="36" alt=""> | **Rayo orbital** | Perfora a todos los enemigos alineados con el objetivo. | 9 s |
+| <img src="docs/media/equipamiento/aegis.svg" width="36" height="36" alt=""> | **Égida** | Genera un escudo temporal que absorbe daño. | 21 s |
+| <img src="docs/media/equipamiento/surge.svg" width="36" height="36" alt=""> | **Descarga** | Golpea a varios objetivos cercanos con rayos encadenados. | 10 s |
+| <img src="docs/media/equipamiento/vortex.svg" width="36" height="36" alt=""> | **Vórtice** | Atrae enemigos próximos y los debilita. | 13 s |
+| <img src="docs/media/equipamiento/barrage.svg" width="36" height="36" alt=""> | **Abanico** | Dispara un abanico de proyectiles perforantes. | 6 s |
+| <img src="docs/media/equipamiento/warp.svg" width="36" height="36" alt=""> | **Fase espectral** | Te protege brevemente y golpea al reaparecer. | 18 s |
+| <img src="docs/media/equipamiento/solar.svg" width="36" height="36" alt=""> | **Corte solar** | Barre un cono frontal de plasma. Haz frente a grupos y jefes. | 8,5 s |
+| <img src="docs/media/equipamiento/starfall.svg" width="36" height="36" alt=""> | **Impacto astral** | Descarga un impacto en el objetivo, más fuerte en el centro. | 13 s |
+| <img src="docs/media/equipamiento/mirror.svg" width="36" height="36" alt=""> | **Espejo fotónico** | Proyecta un escudo breve y devuelve proyectiles contra el enemigo. | 14 s |
+| <img src="docs/media/equipamiento/rescue.svg" width="36" height="36" alt=""> | **Baliza vital** | Cura al piloto y a sus aliados vivos cercanos. No reanima caídos. | 26 s |
+| <img src="docs/media/equipamiento/jammer.svg" width="36" height="36" alt=""> | **Pulso inhibidor** | Interfiere con la preparación de ataques y frena a enemigos comunes. | 16 s |
+| <img src="docs/media/equipamiento/compass.svg" width="36" height="36" alt=""> | **Cruz sideral** | Dispara en cuatro direcciones a la vez. Ideal cuando te rodean. | 11 s |
+| <img src="docs/media/equipamiento/overclock.svg" width="36" height="36" alt=""> | **Relé de recarga** | Reduce la recarga restante de otras ranuras y prepara el próximo disparo. | 21 s |
+| <img src="docs/media/equipamiento/harpoon.svg" width="36" height="36" alt=""> | **Arpón de plasma** | Clava una lanza de plasma. Atrae y daña a un objetivo; no arrastra a jefes. | 9,5 s |
 
-**Eliminar una habilidad** aparece entre las mejoras y permite liberar hasta dos ranuras por piloto y partida. Puedes volver atrás sin gastar un retiro. Quitar una ranura fusionada elimina todos sus efectos y rangos.
+### Armas principales
+
+| Icono | Arma | Qué hace |
+| :---: | --- | --- |
+| <img src="docs/media/equipamiento/standard.svg" width="36" height="36" alt=""> | **PULSADOR** | Arma de serie equilibrada; lista desde la primera partida. |
+| <img src="docs/media/equipamiento/rockets.svg" width="36" height="36" alt=""> | **COMETA** | Cohetes con daño de área al impacto. |
+| <img src="docs/media/equipamiento/burst.svg" width="36" height="36" alt=""> | **TRÍADA** | Ráfagas de proyectiles concentrados. |
+| <img src="docs/media/equipamiento/lance.svg" width="36" height="36" alt=""> | **HILO ESTELAR** | Disparos veloces que atraviesan enemigos. |
+| <img src="docs/media/equipamiento/scatter.svg" width="36" height="36" alt=""> | **REFRACTOR** | Abanico de proyectiles, eficaz de cerca. |
+
+<!-- ABILITIES-END -->
+
+**Excluir habilidades** está en **Hangar → Mejoras**. Desbloquea la primera ranura por 3.000 neones y la segunda por 6.000. Puedes cambiar o vaciar la selección gratis. Las habilidades seleccionadas no aparecen entre las ofertas de tu próxima partida; no quita nada durante una partida y no admite duplicados ni habilidades iniciales equipadas.
 
 Las armas de abordaje aparecen a la izquierda de las habilidades cuando se equipan. El disparo básico no ocupa una casilla. Los proyectiles de enemigos y jefes se distinguen por su forma y sus avisos en el suelo. Las mejoras de partida también tienen sprites propios; solo las cartas que llevan una habilidad al nivel máximo usan un contorno dorado.
 
@@ -85,8 +117,8 @@ El disparo es automático. En cooperativo se comparte la XP base y el avance de 
 
 ### Progresión y objetivos de una run
 
-- **Supervivencia.** El mapa sin bordes se divide en cuatro biomas cuyo color se funde al cruzar los ejes. Los meteoritos y planetas bloquean el paso; los escasos soles y agujeros de gusano atraen al piloto si entra en su halo y hacen más daño cerca del núcleo. Los agujeros de gusano no teletransportan. Hay un 50 % de probabilidad de encontrar un satélite por cuadrante, como máximo uno. Quédate dentro de su círculo 2,8 s seguidos para conseguir XP y hasta 28 HP de curación. Si te alejas, el progreso se reinicia; una vez reclamado desaparece para esa run.
-- **Habilidades.** Empiezas con cuatro ranuras. Las dos primeras pueden llevar una habilidad inicial si las desbloqueas por 3.000 y 6.000 neones y las eliges desde Mejoras. Aprendizaje aumenta la XP y el Imán mejora su recogida. Las primeras cuatro subidas permiten completar el equipo y, después, aparecen cartas de habilidad en niveles alternos. Cada elección incluye al menos dos mejoras pasivas o de arma y como máximo una habilidad. Disparo múltiple, munición perforante y aceleración de proyectiles se ganan durante la partida. Derrotar enemigos da XP directa además de los cristales. No puedes reemplazar una habilidad directamente: puedes subirla de rango, fusionarla o liberar su ranura con uno de los dos retiros. Cada habilidad puede alcanzar el rango 4; el gris de la ranura muestra la recarga y el borde azul indica que todos sus efectos están al máximo. Una recarga nunca baja de 2 s. Los orbes orbitan al piloto también en movimiento.
+- **Supervivencia.** El mapa sin bordes se divide en cuatro biomas cuyo color se funde al cruzar los ejes. Los meteoritos y planetas bloquean el paso; los escasos soles y agujeros de gusano atraen al piloto si entra en su halo y hacen más daño cerca del núcleo. Los agujeros de gusano no teletransportan. Hay un satélite garantizado cerca del inicio y otros dispersos por el mapa. Quédate dentro de su alcance 1,8 s seguidos para conseguir XP y hasta 28 HP de curación. Si te alejas, el progreso se reinicia; una vez reclamado desaparece para esa run.
+- **Habilidades.** Empiezas con cuatro ranuras. Las dos primeras pueden llevar una habilidad inicial si las desbloqueas por 3.000 y 6.000 neones y las eliges desde Mejoras. Aprendizaje aumenta la XP y el Imán mejora su recogida. Las primeras cuatro subidas permiten completar el equipo y, después, aparecen cartas de habilidad en niveles alternos. Cada elección incluye al menos dos mejoras pasivas o de arma y como máximo una habilidad. Disparo múltiple, munición perforante y aceleración de proyectiles se ganan durante la partida. Derrotar enemigos da XP directa además de los cristales. No puedes reemplazar una habilidad durante una partida: puedes subirla de rango o fusionarla. Configura tus exclusiones en el hangar antes de despegar. Cada habilidad puede alcanzar el rango 4; el gris de la ranura muestra la recarga y el borde azul indica que todos sus efectos están al máximo. Una recarga nunca baja de 2 s. Los orbes orbitan al piloto también en movimiento.
 - **Mejoras de partida.** Necesitas menos XP para subir. Daño, vida máxima, velocidad, regeneración, imán, recarga, cadencia, armadura y ganancia de XP se pueden mejorar repetidamente, pero solo en la run actual. Las mejoras usan las estadísticas iniciales del piloto como base. Cada Casco Reforzado reduce un 8 % del daño que todavía te llegaba; la protección acumulada nunca da inmunidad.
 - **Rupturas.** El reloj cuenta tiempo activo en el mapa principal y el combate final, no pausas, elecciones ni arenas de agujero negro. Puede aparecer un portal por el temporizador de 3:05 o antes si alcanzas el nivel requerido, respetando al menos dos minutos entre apariciones. Si queda fuera de cámara, verás una flecha con su distancia. En la arena tienes 90 s para derrotar al jefe: recoge su núcleo de XP, elige tus mejoras y vuelve al punto de entrada. Si tienes al menos dos ranuras compatibles, elige tú qué pareja fusionar. La fusión irreversible conserva sus rangos, libera una ranura y combina hasta cuatro efectos, visibles en una cuadrícula 2×2. Si no vences a tiempo o cae todo el equipo, vuelves al mapa sin el botín y la run continúa.
 - **TON 618.** Su gravedad arrastra a pilotos y enemigos. Si cruzas el horizonte, el equipo entra en un duelo contra La Oscuridad: esquiva los grilletes, los filos y la marea negra. Solo derrotándola vuelves al mapa. Si caéis todos, termina la partida.
@@ -95,26 +127,32 @@ El disparo es automático. En cooperativo se comparte la XP base y el avance de 
 - **La Eternidad.** A los **20:00** entras en el **Espejo Celeste**. Hasta el **40:00** el jefe es invulnerable, pero tus impactos cuentan para el ranking. A los 40 minutos se abre su núcleo: tiene **4.500.000 PV** y recibe daño ×100 mientras está expuesto. El ranking sigue usando daño base, sin multiplicador ni exceso del golpe final. El enfurecimiento acelera y refuerza sus ataques antes y después de abrirse el núcleo; los Ecos llegan cada vez más rápido y su límite simultáneo sube poco a poco. El daño a los Ecos no suma al récord. La Matriz del Eco despliega perseguidores y el Forjador del Vacío trae tiradores, con marcas antes de que aparezcan. Sal de los círculos de salto y de meteoros, esquiva el rayo que gira y busca la sombra de un pilar cuando anuncie la onda expansiva: ni el impulso ni el escudo te permiten esquivarla sin cobertura.
 - **Neones y contratos.** Ganas neones por tiempo, bajas, rupturas y por alcanzar los minutos 5, 10, 15 y 20. Llegar a La Eternidad ya vale al menos 1.400 neones y su daño no afecta al premio. Las oleadas normales aumentan la presión casi hasta el minuto 20; las arenas especiales conservan sus propios ataques. Hay dos contratos diarios y dos semanales activos: los diarios se renuevan a las 00:00 UTC y los semanales el lunes a las 00:00 UTC. El momento en que termina la run determina a qué periodo suma. Reclama antes de que caduquen. El progreso de invitado se queda en el navegador; el de una cuenta se guarda en Supabase y no se mezcla con el de invitado.
 
+## Atlas del espacio
+
+Abre el [atlas completo](docs/ATLAS_DEL_ESPACIO.md) para consultar cada bioma, estructura, peligro, nave y arena. Las láminas usan el arte y los efectos del juego, no ilustraciones de referencia.
+
+| Estructuras y objetos | Estrellas, gravedad y gas |
+| --- | --- |
+| [![Satélites, cinturones y otros objetos del mapa](docs/media/espacio-estructuras.webp)](docs/media/espacio-estructuras.webp) | [![Fuentes de gravedad y nubes del mapa](docs/media/espacio-gravedad.webp)](docs/media/espacio-gravedad.webp) |
+| **Biomas** | **Arenas y portales** |
+| [![Cuatro biomas del mapa y sus paisajes](docs/media/espacio-biomas.webp)](docs/media/espacio-biomas.webp) | [![Rupturas, Espejo Celeste y arena de TON 618](docs/media/espacio-arenas.webp)](docs/media/espacio-arenas.webp) |
+
 ## Expediciones y armamento
 
 Sal del área inicial para descubrir naves a la deriva. Entra por el centro de una nave para abordar y derrota a su jefe antes de que expire el encuentro. Los círculos marcan el punto de impacto, las líneas anticipan rayos y los abanicos y coronas dejan huecos por los que esquivar. El **Rayo Corrosivo** verde del Arca Verdín causa daño adicional durante **3 s** si alcanza al piloto. Si pierdes, vuelves al mapa sin botín.
 
-| Nave | Arma | Disparo al ganar |
-| --- | --- | --- |
-| Forja Nómada | **Cometa** | Cohetes que explotan al impacto y dañan cerca. |
-| Arca Verdín | **Tríada** | Ráfagas de tres pulsos en rápida sucesión. |
-| Eco Abisal | **Hilo Estelar** | Proyectil rápido que atraviesa objetivos. |
-| Prisma Fugitivo | **Refractor** | Cinco pulsos cortos en abanico. |
+| Nave | Jefe de abordaje | Arma al ganar | Disparo |
+| --- | --- | --- | --- |
+| Forja Nómada | Vigía de Escoria | **Cometa** | Cohetes de área al impacto. |
+| Arca Verdín | Corazón de Cobre | **Tríada** | Ráfagas de tres pulsos. |
+| Eco Abisal | Custodio del Eco | **Hilo Estelar** | Proyectil rápido y perforante. |
+| Prisma Fugitivo | Máscara del Prisma | **Refractor** | Cinco pulsos cortos en abanico. |
 
-![Atlas de los cuatro cascos de naves a la deriva](docs/media/ships/naves.png)
+[![Cuatro naves, sus jefes y armas de abordaje](docs/media/espacio-abordajes.webp)](docs/media/espacio-abordajes.webp)
 
-![Captura real del rayo verde anunciado en el combate contra Corazón de Cobre](docs/media/ships/abordaje-verdigris.png)
+Capturas de combate: [Forja Nómada](docs/media/ships/abordaje-crucible.png) · [Arca Verdín](docs/media/ships/abordaje-verdigris.png) · [Eco Abisal](docs/media/ships/abordaje-abyss.png) · [Prisma Fugitivo](docs/media/ships/abordaje-prism.png).
 
-![Captura real de Cometa equipado, con un cohete en vuelo](docs/media/ships/armeria.png)
-
-[Forja Nómada](docs/media/ships/abordaje-crucible.png) · [Eco Abisal](docs/media/ships/abordaje-abyss.png) · [Prisma Fugitivo](docs/media/ships/abordaje-prism.png)
-
-El arma sustituye el disparo automático durante la run y se instala al ganar; no ocupa una ranura de habilidad ni modifica el traje. Otra victoria de abordaje puede cambiarla. El disparo vuelve al Pulsador al empezar otra run.
+El arma sustituye el disparo automático durante la run y se instala al ganar; no ocupa una ranura de habilidad ni modifica el traje. Otra victoria de abordaje puede cambiarla. Al empezar otra partida recuperas el arma configurada en el hangar, o el Pulsador si no has elegido otra.
 
 El primer satélite está cerca del despegue, con señal visible; permanece dentro del círculo **1,8 s** para reclamar XP y vida. Las nubes verdes disminuyen la velocidad mientras las atraviesas y las paredes de asteroides son sólidas, pero tienen extremos por los que salir.
 
@@ -140,7 +178,15 @@ Prepara y prueba el flujo primero en proyectos de **desarrollo**:
    6. [202612110004_retire_permanent_missions.sql](supabase/migrations/202612110004_retire_permanent_missions.sql): retira los objetivos permanentes sin quitar premios previos.
    7. [202612110005_suit_workshop.sql](supabase/migrations/202612110005_suit_workshop.sql): añade formas, estampados, colores y el conjunto Vacío a la tienda.
    8. [`202612110006_holiday_suit.sql`](supabase/migrations/202612110006_holiday_suit.sql): conjunto Nochebuena por 2.000 neones.
-2. En **Realtime Settings**, deshabilita **Allow public access** solo en el proyecto dedicado. Las salas online usan canales privados autorizados para sus dos integrantes.
+   9. [`202612120001_crew_rooms.sql`](supabase/migrations/202612120001_crew_rooms.sql): salas privadas de hasta cuatro pilotos.
+   10. [`202612120002_pilot_training.sql`](supabase/migrations/202612120002_pilot_training.sql): entrenamiento y habilidades iniciales.
+   11. [`202612120003_eternity_ranking.sql`](supabase/migrations/202612120003_eternity_ranking.sql): daño personal a La Eternidad.
+   12. [`202612200001_run_rewards.sql`](supabase/migrations/202612200001_run_rewards.sql): neones por hitos de supervivencia.
+   13. [`202612200002_primary_weapon.sql`](supabase/migrations/202612200002_primary_weapon.sql): selector de arma inicial.
+   14. [`202612200003_auto_skill.sql`](supabase/migrations/202612200003_auto_skill.sql): Autohabilidad.
+   15. [`20261220145216_run_history.sql`](supabase/migrations/20261220145216_run_history.sql): historial privado y ranking por partida.
+   16. [`20261220150341_skill_exclusions.sql`](supabase/migrations/20261220150341_skill_exclusions.sql): dos exclusiones permanentes por piloto.
+2. En **Realtime Settings**, deshabilita **Allow public access** solo en el proyecto dedicado. Las salas online usan canales privados autorizados para hasta cuatro integrantes.
 3. Importa el repositorio en Vercel o usa un despliegue de prueba. [`vercel.json`](vercel.json) usa `npm ci`, `npm run build` y publica `dist/`. Configura `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en el entorno correspondiente. Usa solo una clave publicable, nunca `service_role` ni una clave secreta.
 4. Abre el **mismo despliegue** en dos a cuatro perfiles, inicia sesión con usuarios diferentes y elige **Cooperativo en red → Internet**. Comparte el enlace y el código de seis caracteres. El anfitrión ocupa la primera plaza; las otras tres muestran el nombre y el aspecto equipado de cada piloto conectado. La partida puede empezar con dos, tres o cuatro y se cierra a nuevos jugadores al iniciarla.
 
@@ -165,5 +211,6 @@ La migración [del ranking de La Eternidad](supabase/migrations/202612120003_ete
 - [Pruebas y diagnóstico](TESTING.md)
 - [Usuarios y soporte privado](docs/USUARIOS_Y_SOPORTE.md)
 - [Cómo crear y dibujar enemigos](docs/GUIA_ENEMIGOS.md)
+- `node scripts/export-ability-atlas.cjs` regenera la tabla de habilidades y armas usando los SVG reales del juego.
 
 Si Git avisa de «dubious ownership» en el disco G:, ejecuta solo para esa operación, sin cambiar la configuración global: `git -c "safe.directory=G:/Juegos/NEON SURVIVOR" status`. Agrupa los cambios en commits por bloque y no publiques hasta que se indique.

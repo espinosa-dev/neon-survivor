@@ -7,7 +7,7 @@
 *{box-sizing:border-box}
 :root{color-scheme:dark;font:16px system-ui;background:#0a1221;color:#e5f4ff}
 body{margin:0}
-main{width:1280px;height:820px;padding:38px 46px;position:relative;background:repeating-linear-gradient(90deg,transparent 0 31px,#5d96c516 31px 32px),repeating-linear-gradient(0deg,transparent 0 31px,#5d96c516 31px 32px),linear-gradient(130deg,#16283b 0,#0a1221 58%,#1d152b 100%)}
+main{width:1280px;min-height:820px;padding:38px 46px;position:relative;background:repeating-linear-gradient(90deg,transparent 0 31px,#5d96c516 31px 32px),repeating-linear-gradient(0deg,transparent 0 31px,#5d96c516 31px 32px),linear-gradient(130deg,#16283b 0,#0a1221 58%,#1d152b 100%)}
 main::before{content:"";position:absolute;inset:16px;border:1px solid #3a566f;pointer-events:none}
 header{margin-bottom:20px} header p{margin:0}
 .kicker,.bar{font:700 16px Consolas,monospace;letter-spacing:.07em;color:#9dffee}
@@ -15,7 +15,7 @@ header{margin-bottom:20px} header p{margin:0}
 h1{font-size:52px;line-height:1.04;margin:11px 0 8px} .sub{color:#b3c9df;font-size:19px}
 .bar{margin:25px 0 12px;border-bottom:1px solid #35516b;padding-bottom:7px;display:flex;justify-content:space-between}
 .bar small{color:#a7bcd1;font:700 14px Consolas,monospace}
-.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
 .armas{grid-template-columns:repeat(5,1fr)}
 article{min-width:0;height:150px;position:relative;text-align:center;border:1px solid #3d5973;background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--accent) 22%,#091727),#0b172b 76%);border-top:2px solid color-mix(in srgb,var(--accent) 62%,#12243c)}
 article .num,.scale{position:absolute;font:700 12px Consolas,monospace;color:#9fbad1;top:7px;left:8px}.scale{left:auto;right:8px}
@@ -25,7 +25,7 @@ footer{font:700 13px Consolas,monospace;color:#a7bcd1;display:flex;justify-conte
 </style>
 <main>
 <header><p class="kicker">◈ NEON SURVIVOR / ARCHIVOS DE VUELO<small>INVENTARIO  /  04</small></p><h1>Iconos de misión</h1><p class="sub">Pixel art original, dibujado en una cuadrícula de 32 × 32 y ampliado aquí para ver el detalle.</p></header>
-<h2 class="bar">HABILIDADES<small>12 MÓDULOS</small></h2>
+<h2 class="bar">HABILIDADES<small id="skillCount"></small></h2>
 <div class="grid" id="skills"></div>
 <h2 class="bar">ARMAMENTO<small>1 INICIAL  +  4 DE ABORDAJE</small></h2>
 <div class="grid armas" id="weapons"></div>
@@ -35,6 +35,7 @@ footer{font:700 13px Consolas,monospace;color:#a7bcd1;display:flex;justify-conte
 <script src="../../public/game/skills.js"></script>
 <script src="../../public/game/ship-encounters.js"></script>
 <script>
+document.querySelector('#skillCount').textContent=Object.keys(window.NeonSkills.catalog).length+' MÓDULOS';
 const entries=[
   ['skills',window.NeonSkills.catalog],
   ['weapons',window.NeonShipEncounters.weapons]
