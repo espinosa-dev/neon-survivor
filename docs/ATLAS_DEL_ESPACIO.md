@@ -4,13 +4,13 @@
 
 El mapa no tiene bordes y cada partida recoloca buena parte de sus señales. Este atlas sirve para reconocer qué objeto estás viendo y decidir si acercarte o apartarte. Las láminas usan sprites, cubiertas y fondos del motor del juego: son escenas de referencia, no capturas de una partida competitiva.
 
-- [01 · Regiones de vuelo](#01--regiones-de-vuelo)
-- [02 · Estructuras y suministros](#02--estructuras-y-suministros)
-- [03 · Sol, agujero de gusano y TON 618](#03--sol-agujero-de-gusano-y-ton-618)
-- [04 · Las cuatro naves de abordaje](#04--las-cuatro-naves-de-abordaje)
-- [05 · Portales y arenas](#05--portales-y-arenas)
+- [01 · Regiones de vuelo](#regiones-de-vuelo)
+- [02 · Estructuras y suministros](#estructuras-y-suministros)
+- [03 · Sol, agujero de gusano y TON 618](#sol-agujero-de-gusano-y-ton-618)
+- [04 · Las cuatro naves de abordaje](#las-cuatro-naves-de-abordaje)
+- [05 · Portales y arenas](#portales-y-arenas)
 
-## 01 · Regiones de vuelo
+## Regiones de vuelo
 
 [![Cuatro vistas del mapa con el fondo de Órbita Cero, Nebulosa Violeta, Anillos de Ío y Cinturón Esmeralda](media/espacio-biomas.webp)](media/espacio-biomas.webp)
 
@@ -21,9 +21,9 @@ El mapa no tiene bordes y cada partida recoloca buena parte de sus señales. Est
 | **Anillos de Ío** | Tonos cobrizos y ámbar; no es una arena separada. |
 | **Cinturón Esmeralda** | Verde profundo y destellos turquesa. En esta vista se ve un sol. |
 
-Los cuatro fondos se mezclan suavemente al cruzar los ejes. El color identifica la zona, no qué enemigos o eventos pueden aparecer en ella.
+Los cuatro fondos se mezclan suavemente al cruzar los ejes. El color identifica la zona, no qué enemigos o eventos pueden aparecer en ella. Los puntitos del fondo son estrellas decorativas; los soles brillantes del siguiente apartado sí afectan al vuelo.
 
-## 02 · Estructuras y suministros
+## Estructuras y suministros
 
 [![Asteroide, planeta anillado, cinturón de roca, satélite, nube de gas y tres recogibles](media/espacio-estructuras.webp)](media/espacio-estructuras.webp)
 
@@ -38,7 +38,7 @@ Los cuatro fondos se mezclan suavemente al cruzar los ejes. El color identifica 
 | **Botiquín** | Cruz verde flotante. Recupera hasta **25 PV** al tocarla. |
 | **Núcleo de ruptura** | Cruz violeta y blanca que aparece tras vencer al jefe de una ruptura. Recógela para elegir la recompensa y regresar al mapa. |
 
-## 03 · Sol, agujero de gusano y TON 618
+## Sol, agujero de gusano y TON 618
 
 [![Un sol ámbar, un agujero de gusano azul violeta y el disco de acreción naranja de TON 618](media/espacio-gravedad.webp)](media/espacio-gravedad.webp)
 
@@ -46,7 +46,7 @@ Los cuatro fondos se mezclan suavemente al cruzar los ejes. El color identifica 
 - **Agujero de gusano.** Su espiral azul y violeta señala otro pozo gravitatorio. Te desplaza y puede dañarte cerca del centro, pero **no transporta a ninguna arena**. No es el remolino violeta de una ruptura.
 - **TON 618.** Agujero negro con núcleo opaco y disco de acreción naranja inclinado. Solo hay uno por semilla y queda apartado de la salida. Las partículas que se hunden hacia el centro delatan un campo mucho más fuerte que el de otros pozos. Atrae a pilotos y enemigos; cruzar su horizonte lleva a la tripulación al duelo con **La Oscuridad**.
 
-## 04 · Las cuatro naves de abordaje
+## Las cuatro naves de abordaje
 
 [![Cascos, cubiertas, jefes y armamento de Forja Nómada, Arca Verdín, Eco Abisal y Prisma Fugitivo](media/espacio-abordajes.webp)](media/espacio-abordajes.webp)
 
@@ -61,7 +61,7 @@ Acércate al casco para iniciar el abordaje; no necesitas un portal de ruptura. 
 
 El **Pulsador** es el arma estándar, no un botín de abordaje.
 
-## 05 · Portales y arenas
+## Portales y arenas
 
 [![Portal violeta temporal, Dimensión Vacía, ataque de La Oscuridad y los pilares del Espejo Celeste](media/espacio-arenas.webp)](media/espacio-arenas.webp)
 
