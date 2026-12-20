@@ -49,8 +49,16 @@
   const hazard = o => o.type === 'sun' || o.type === 'wormhole';
   const HAZARD_BLOCK = 7, MAX_GRAVITY_RANGE = 186;
   const landmarks = [{ gx: -3, gy: -2, type: 'sun' }, { gx: 2, gy: 1, type: 'wormhole' }];
-  // One potential well per 7×7 block, away from edges and the two launch-area landmarks.
+  const TON_RANGE = 520, TON_RADIUS = 62, TON_PULL = 930;
+  // One signature per seed, well out of launch space, but discoverable on any run.
+  const TON_SITES = [[7,0], [5,5], [0,7], [-6,5], [-8,0], [-6,-6], [0,-8], [5,-6]];
+  const tonCell = seed => TON_SITES[hash(618, 40, seed) % TON_SITES.length];
+  const tonWell = seed => objectAt(...tonCell(seed), seed);
+  // One potential well per 7×7 block, away from the mapped landmarks.
   function hazardType(gx, gy, seed) {
+    const [tonX, tonY] = tonCell(seed);
+    if (gx === tonX && gy === tonY) return 'ton618';
+    if (Math.abs(gx - tonX) <= 2 && Math.abs(gy - tonY) <= 2) return null;
     for (const site of landmarks) if (site.gx === gx && site.gy === gy) return site.type;
     const bx = Math.floor(gx / HAZARD_BLOCK), by = Math.floor(gy / HAZARD_BLOCK);
     const roll = hash(bx, by, seed ^ 0x316ca74f);
@@ -75,23 +83,25 @@
   }
   function generateObject(gx, gy, seed, id) {
     if (launch(gx, gy)) return null;
+    const [tonX, tonY] = tonCell(seed), nearTon = Math.max(Math.abs(gx - tonX), Math.abs(gy - tonY));
     const h = hash(gx, gy, seed ^ 0x9de8d1), pick = h % 100;
     const ax = gx < 0 ? -1 - gx : gx, ay = gy < 0 ? -1 - gy : gy;
     const slot = ay <= 4 && ax <= 2 ? satelliteCell((gx < 0 ? 1 : 0) + (gy < 0 ? 2 : 0), seed) : null;
     const isSatellite = firstSat(gx,gy) || (slot?.gx === gx && slot?.gy === gy) ||
-      ((ax >= 5 || ay >= 5) && areaCandidate(gx,gy,seed,0x71fd549a,82) && !nextToWell(gx,gy,seed));
+      ((ax >= 5 || ay >= 5) && nearTon > 2 && areaCandidate(gx,gy,seed,0x71fd549a,82) && !nextToWell(gx,gy,seed));
     let type = isSatellite ? 'satellite' : hazardType(gx, gy, seed);
     if (!type && (ax > 1 || ay > 1)) {
       const wall = areaCandidate(gx,gy,seed,0x2def8f35,72,5), gas = areaCandidate(gx,gy,seed,0xb35c6a9c,88,4);
       if ((wall || gas) && !nextToWell(gx,gy,seed)) type = wall ? 'wall' : 'gas';
     }
-    type ||= pick >= 5 && pick < 31 ? 'rock' : null;
+    type ||= nearTon > 1 && pick >= 5 && pick < 31 ? 'rock' : null;
     if (!type) return null;
     let x = gx * CELL + 104 + ((h >>> 9) % 72), y = gy * CELL + 104 + ((h >>> 19) % 72);
     if (type === 'satellite') {
       if (firstSat(gx,gy)) { x = CELL + 86; y = 110; }
       return { id, type, x, y, r: 18, h, xp: 7 + (h >>> 15) % 5, heal: HEAL };
     }
+    if (type === 'ton618') return { id, type, x, y, r: TON_RADIUS, gravity: TON_RANGE, pull: TON_PULL, h };
     if (type === 'sun') return { id, type, x, y, r: 32, reach: 116 + ((h >>> 17) % 10), gravity: 176 + (h >>> 17) % 10, pull: 108, h };
     if (type === 'wormhole') return { id, type, x, y, r: 33, reach: 98 + (h >>> 17) % 9, gravity: 160 + (h >>> 17) % 9, pull: 144, h };
     if (type === 'gas' || type === 'wall') {
@@ -146,7 +156,24 @@
     });
     return speed;
   }
+  function tonAt(x, y, seed) {
+    const o = tonWell(seed);
+    return o?.type === 'ton618' && (x - o.x) ** 2 + (y - o.y) ** 2 <= o.r ** 2 ? o : null;
+  }
+  function applyTONGravity(p, dt, seed, maxVelocity = TON_PULL) {
+    if (!(dt > 0) || p.hp <= 0) return;
+    const o = tonWell(seed);
+    if (o?.type !== 'ton618') return;
+    const dx = o.x - p.x, dy = o.y - p.y, d2 = dx * dx + dy * dy;
+    if (d2 < 1e-8 || d2 >= TON_RANGE ** 2) return;
+    const d = Math.sqrt(d2), depth = clamp((TON_RANGE - d) / (TON_RANGE - TON_RADIUS), 0, 1);
+    // Outer pull is escapable; at the horizon it wins against normal thrust.
+    const step = Math.min(d, Math.max(0, Math.min(maxVelocity, TON_PULL * depth ** 2)) * Math.min(dt, .1)) / d;
+    p.x += dx * step; p.y += dy * step;
+  }
   function isHazard(x, y, r, seed) {
+    const ton = tonWell(seed);
+    if (ton?.type === 'ton618' && (x - ton.x) ** 2 + (y - ton.y) ** 2 < (r + TON_RANGE) ** 2) return true;
     let inside = false;
     near(x, y, r + MAX_GRAVITY_RANGE, seed, o => { if (hazard(o) && (x - o.x) ** 2 + (y - o.y) ** 2 < (r + o.gravity) ** 2) inside = true });
     return inside;
@@ -162,6 +189,7 @@
       const step = Math.min(d, o.pull * depth * depth * Math.min(dt, .1)) / d;
       p.x += dx * step; p.y += dy * step;
     });
+    applyTONGravity(p, dt, seed);
   }
   function drawGravity(c, o, t) {
     const warm = o.type === 'sun';
@@ -212,22 +240,26 @@
       rock(c,{...o, h:k, r},x + o.dx * t,y + o.dy * t);
     }
   }
-  function drawGas(c,o,t) {
-    const {x,y,r} = o, aura=c.createRadialGradient(x,y,0,x,y,r);
-    aura.addColorStop(0,'#52dba75c'); aura.addColorStop(.55,'#599ab64c'); aura.addColorStop(1,'#697cba00');
-    rect(c,aura,x-r,y-r,r*2,r*2);
-    c.strokeStyle='#7ed5b773'; c.lineWidth=2;
-    for(let i=0;i<12;i++){
-      const a=i * TAU / 12; c.beginPath(); c.arc(x,y,r-1,a,a+.18); c.stroke();
+  function drawGas(c, o, t) {
+    const {x, y, r} = o, flicker = t * .24 + o.h % 13;
+    // Detached translucent lobes instead of a radar circle; curves are cropped by fade, not lines.
+    const plumes = [[0,0,.68],[-.44,-.15,.42],[.48,.06,.36],[-.32,.43,.38],[.20,-.44,.37],
+      [.32,.32,.38],[-.54,.20,.27],[.51,-.24,.31],[-.26,-.47,.37],[.02,.52,.33]];
+    for (let i = 0; i < plumes.length; i++) {
+      const [u,v,w] = plumes[i], theta = flicker + i * 2.4, n = i === 0 ? 2 : 7;
+      const px = x + u * r + Math.cos(theta) * n, py = y + v * r + Math.sin(theta * 1.21) * n;
+      const radius = r * w, puff = c.createRadialGradient(px, py, radius * .14, px, py, radius);
+      puff.addColorStop(0, i % 3 === 0 ? '#4bf5b050' : '#52c69d63');
+      puff.addColorStop(.52, i % 2 ? '#6be1b52e' : '#498caa39');
+      puff.addColorStop(1, '#3ba99700');
+      rect(c, puff, px - radius, py - radius, radius * 2, radius * 2);
     }
-    for(let i=0;i<38;i++){
-      const k=hash(o.h,i,801), a=k%6283/1000 + t*.06, d=(k >>> 13)%r;
-      const w=4+(k >>> 17)%17, px=x+Math.cos(a)*d-w/2, py=y+Math.sin(a)*d;
-      rect(c,i%5?'#b3f6c549':'#b4ffcc80',px,py,w,i%3+1);
+    for (let i = 0; i < 36; i++) {
+      const k = hash(o.h, i, 801), a = k % 6283 / 1000 + t * .018;
+      const d = ((k >>> 13) % 70 + 12) * r / 100, wiggle = Math.sin(i * 2.399963 + flicker) * 7;
+      const px = x + Math.cos(a) * d + wiggle, py = y + Math.sin(a) * d * .88 + Math.sin(flicker + i) * 6;
+      rect(c, i % 5 ? '#a7eec047' : '#b4ffcc75', px, py, i % 5 === 0 ? 3 : 2, i % 4 === 0 ? 2 : 1);
     }
-    c.font='bold 12px monospace'; c.textAlign='center'; c.lineWidth=3;
-    c.strokeStyle='#102334'; c.strokeText('GAS · RALENTIZA',Math.round(x),Math.round(y-r+16));
-    c.fillStyle='#c1ffe2'; c.fillText('GAS · RALENTIZA',Math.round(x),Math.round(y-r+16));
   }
   function drawBackground(c, x0, y0) {
     const plainX = x0 >= FADE || x0 + CELL <= -FADE;
@@ -256,11 +288,31 @@
         rect(c, i % 2 ? '#f5fbff' : p.light, x, y, 2, 2);
       }
     }
-    const o = objectAt(gx, gy, seed);
-    if (o?.type === 'rock') rock(c,o,o.x-x0,o.y-y0);
-    else if (o?.type === 'wall') wall(c,o,o.x-x0,o.y-y0);
   }
-  function drawWorld(c, cam, w, h, seed) {
+  const rockSprites = new Map();
+  function drawFloatingRocks(c, px, py, w, h, seed, t) {
+    visit(px - MAX_SOLID_RANGE, py - MAX_SOLID_RANGE, px + w + MAX_SOLID_RANGE, py + h + MAX_SOLID_RANGE, seed, o => {
+      if (!obstacle(o)) return;
+      const halfX = Math.ceil(o.type === 'wall' ? Math.abs(o.dx) + o.r + 10 : o.r * 1.44 + 10);
+      const halfY = Math.ceil(o.type === 'wall' ? Math.abs(o.dy) + o.r + 10 : o.r * 1.10 + 10);
+      if (o.x + halfX < px || o.x - halfX > px + w || o.y + halfY < py || o.y - halfY > py + h) return;
+      const key = seed + ':' + o.id, phase = o.h % 365 * Math.PI / 180;
+      let sprite = rockSprites.get(key);
+      if (sprite) rockSprites.delete(key);
+      else {
+        sprite = document.createElement('canvas');
+        sprite.width = halfX * 2; sprite.height = halfY * 2;
+        (o.type === 'wall' ? wall : rock)(sprite.getContext('2d'), o, halfX, halfY);
+      }
+      rockSprites.set(key, sprite);
+      if (rockSprites.size > 96) rockSprites.delete(rockSprites.keys().next().value);
+      // A tiny drift sets the silhouette in motion without altering its stable collision boundary.
+      const rise = t ? Math.round((o.type === 'rock' ? 2 : 1) * Math.sin(t * .93 + phase)) : 0;
+      const sway = t && o.type === 'rock' ? Math.round(Math.cos(t * .62 + phase)) : 0;
+      c.drawImage(sprite, o.x - px - halfX + sway, o.y - py - halfY + rise);
+    });
+  }
+  function drawWorld(c, cam, w, h, seed, t = 0) {
     const px = Math.round(cam.x), py = Math.round(cam.y);
     for (let y = Math.floor(py / CELL); y <= Math.floor((py + h) / CELL); y++) {
       for (let x = Math.floor(px / CELL); x <= Math.floor((px + w) / CELL); x++) {
@@ -272,6 +324,7 @@
         c.drawImage(t, x * CELL - px, y * CELL - py);
       }
     }
+    drawFloatingRocks(c, px, py, w, h, seed, t);
   }
   function drawSun(c, o, t) {
     const { x, y, r, reach } = o, wobble = Math.sin(t * 2 + o.h % 11);
@@ -338,6 +391,42 @@
       c.fillStyle = '#b8ffdf'; c.fillText(msg, Math.round(x), Math.round(y - REACH - 10));
     }
   }
+  function drawTON(c, o, t) {
+    const { x, y, r } = o, spin = t * .55 + o.h % 11;
+    const glow = c.createRadialGradient(x, y, r, x, y, r * 2.85);
+    glow.addColorStop(0, '#ffb05864'); glow.addColorStop(.36, '#ff562235');
+    glow.addColorStop(.74, '#b6337c16'); glow.addColorStop(1, '#6131ba00');
+    rect(c, glow, x - r * 3, y - r * 3, r * 6, r * 6);
+    // High orbital streamlines mark the actual pull without another radar ring.
+    const tilt = -.31, tx = Math.cos(tilt), ty = Math.sin(tilt);
+    for (let i = 0; i < 36; i++) {
+      const phase = ((t * (.10 + i % 3 * .013) + i * .618034) % 1 + 1) % 1;
+      const a = i * 2.399963 + spin * (1 + phase * .6), d = r + (o.gravity - r) * (1 - phase);
+      const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d, trail = 4 + phase * 10;
+      rect(c, i % 4 ? '#ff8b614e' : '#ffd28388', px, py, i % 5 ? 2 : 3, 2);
+      if (i % 3 === 0) rect(c, '#e7496940', px + Math.cos(a) * trail, py + Math.sin(a) * trail, 2, 1);
+    }
+    // Rear accretion arcs, opaque event horizon, then foreground arcs.
+    const ellipseBand = (rx, ry, from, to, phase, colors) => {
+      for (let i = 0; i < 52; i++) {
+        const a = from + (to - from) * i / 51, wobble = 1 + .035 * Math.sin(a * 5 + phase);
+        const u = Math.cos(a) * rx * wobble, v = Math.sin(a) * ry;
+        const k = ((Math.floor(a * 21 - phase * 7) % colors.length) + colors.length) % colors.length;
+        rect(c, colors[k], x + u * tx - v * ty - 3, y + u * ty + v * tx - 2, i % 4 ? 7 : 9, 4);
+      }
+    };
+    ellipseBand(r * 2.28, r * .60, Math.PI, TAU, spin, ['#ab315977','#c6454ba0','#f26d56a0','#ffc870cc']);
+    ellipseBand(r * 1.72, r * .35, Math.PI, TAU, spin, ['#f87643','#ffb663','#ffedb9','#d44850']);
+    pixelDisc(c, '#ff79468d', x, y, r + 5, 4);
+    pixelDisc(c, '#ffc477', x, y, r + 2, 3);
+    pixelDisc(c, '#090612', x, y, r - 1, 3);
+    pixelDisc(c, '#030208', x, y, r - 5, 3);
+    ellipseBand(r * 2.25, r * .61, 0, Math.PI, spin + .4, ['#ac3565a0','#d9564cca','#fa933ee0','#fdbe74eb']);
+    ellipseBand(r * 1.79, r * .39, 0, Math.PI, spin, ['#d65249','#ff894f','#ffc278','#ffe7ac']);
+    c.font = 'bold 15px monospace'; c.textAlign = 'center'; c.lineWidth = 4;
+    c.strokeStyle = '#090512'; c.strokeText('TON 618', Math.round(x), Math.round(y - r - 19));
+    c.fillStyle = '#ffe3b9'; c.fillText('TON 618', Math.round(x), Math.round(y - r - 19));
+  }
   function createRun() {
     // Depletions live for the whole run, even after their map tiles are evicted.
     const claimed = new Set(); let charges = new Map();
@@ -380,14 +469,21 @@
       visit(cam.x - MAX_GRAVITY_RANGE, cam.y - MAX_GRAVITY_RANGE, cam.x + w + MAX_GRAVITY_RANGE, cam.y + h + MAX_GRAVITY_RANGE, seed, o => {
         if (!obstacle(o) && !claimed.has(o.id)) items.push(o)
       });
+      const ton = tonWell(seed);
+      if (ton?.type === 'ton618' && !items.some(o => o.id === ton.id) &&
+          ton.x >= cam.x - TON_RANGE && ton.x <= cam.x + w + TON_RANGE &&
+          ton.y >= cam.y - TON_RANGE && ton.y <= cam.y + h + TON_RANGE) items.push(ton);
       return items;
     }
     function draw(c, cam, w, h, seed, t) {
       c.save();
       for (const o of points(cam, w, h, seed)) {
+        const reach = o.gravity || Math.max(REACH + 28, o.r);
+        if (o.x + reach < cam.x || o.x - reach > cam.x + w || o.y + reach < cam.y || o.y - reach > cam.y + h) continue;
         if (hazard(o)) drawGravity(c, o, t);
         if (o.type === 'sun') drawSun(c, o, t);
         else if (o.type === 'wormhole') drawWormhole(c, o, t);
+        else if (o.type === 'ton618') drawTON(c, o, t);
         else if (o.type === 'gas') drawGas(c,o,t);
         else drawSatellite(c, o, t, Math.max(0, ...(charges.get(o.id)?.values() || [])) / HOLD);
       }
@@ -468,7 +564,7 @@
       rect(c, '#eefbff', px - 3, py - 47, 6, 10);
     }
   }
-  const api = { CELL, HOLD, REACH, SKY_RADIUS, skyPillars, skySolid, resolveSky, drawSky, district, backgroundColor, satelliteCell, objectAt, solid, resolve, speedFactor, isHazard, applyGravity, drawWorld, createRun };
+  const api = { CELL, HOLD, REACH, SKY_RADIUS, skyPillars, skySolid, resolveSky, drawSky, district, backgroundColor, satelliteCell, objectAt, solid, resolve, speedFactor, isHazard, applyGravity, applyTONGravity, tonAt, drawWorld, createRun };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.NeonWorld = api;
 })();

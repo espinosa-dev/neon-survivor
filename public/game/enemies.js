@@ -110,7 +110,7 @@
         return { ux, uy, pace: 1, contact: true };
     }
 
-    const finalStart = 20 * 60;
+    const finalStart = 20 * 60, vulnerableAt = 40 * 60, exposedHealth = 4_500_000, exposedDamageFactor = 100;
     function finalHealth(level, crew = 1) {
         return Math.round((6200 + Math.min(Math.max(1, level), 55) * 175) * (crew > 1 ? 1.65 : 1));
     }
@@ -121,6 +121,16 @@
         { index: 3, name: 'ÚLTIMO HORIZONTE', shotInterval: 1.3, summonInterval: 16, projectileSpeed: 236, projectileDamage: 30, contactDamage: 41, summons: 2, leapInterval: 6.8, leapWarn: 1.1, leapRadius: 162, leapDamage: 49 }
     ].map(Object.freeze));
     function finalPhase(hpFraction) { return PHASES[hpFraction <= .25 ? 3 : hpFraction <= .5 ? 2 : hpFraction <= .75 ? 1 : 0] }
+    // Fury keeps climbing after the core opens, with safe limits on attack speed.
+    function finalRage(elapsed) {
+        const t = Math.max(0, Number(elapsed) || 0);
+        const base = PHASES[Math.min(3, Math.floor(t / 52))];
+        const rage = 1 - Math.exp(-t / 1350);
+        return { ...base, rage, damageScale: 1 + .85 * rage,
+            shotInterval: base.shotInterval * (1 - .28 * rage),
+            specialInterval: (5 - base.index * .55) * (1 - .24 * rage),
+            speedScale: 1 + .29 * rage, warningScale: 1 - .13 * rage };
+    }
     function summonTypes(phaseIndex, serial) {
         const roster = ['herald', 'reaver', 'oracle'];
         const phase = PHASES[clamp(Math.trunc(phaseIndex) || 0, 0, 3)];
@@ -133,8 +143,10 @@
     });
     function echoPressure(elapsed, crew = 1) {
         const t = Math.max(0, Number(elapsed) || 0);
-        const cap = 1 + Number(t >= 52) + Number(t >= 104) + Number(t >= 180) + Number(crew > 1 && t >= 240);
-        return { interval: 5 + 24 * Math.exp(-t / 105), cap, minionCap: Math.min(20, 9 + Math.max(0, crew - 1) * 3) };
+        const extra = [720, 1260, 1560, 1920].filter(threshold => t >= threshold).length;
+        const cap = 1 + Number(t >= 52) + Number(t >= 104) + Number(t >= 180) + Number(crew > 1 && t >= 240) + extra;
+        const longRage = 1 - Math.exp(-Math.max(0, t - 600) / 800);
+        return { interval: 5 + 24 * Math.exp(-t / 105) - 2.1 * longRage, cap, minionCap: Math.min(24, 9 + Math.max(0, crew - 1) * 3 + extra) };
     }
     function echoType(elapsed, serial) {
         const n = Math.max(0, Math.trunc(serial) || 0);
@@ -193,7 +205,7 @@
         }
     }
 
-    const api = Object.freeze({ catalog, choose, stats, steer, wavePlan, draw, finalStart, finalHealth, finalPhase, summonTypes, echoBroods, echoPressure, echoType });
+    const api = Object.freeze({ catalog, choose, stats, steer, wavePlan, draw, finalStart, vulnerableAt, exposedHealth, exposedDamageFactor, finalHealth, finalPhase, finalRage, summonTypes, echoBroods, echoPressure, echoType });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else window.NeonEnemies = api;
 })();

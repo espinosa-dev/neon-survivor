@@ -40,11 +40,11 @@ const itemStarts = (view, name) => view.body.find(e => e.tag === 'article' && e.
 
 test('hangar modules overlay the pixel canvas, without preview scores or a separate header', () => {
     const html = source('index.html');
-    assert.doesNotMatch(html, /<header\b|id="preview(Time|Score)"|id="stationStatus"/);
+    assert.doesNotMatch(html.split('id="game"')[0], /<header\b|id="preview(Time|Score)"|id="stationStatus"/);
     assert.doesNotMatch(html, /<dialog[^>]+hangar/);
     assert.match(html, /class="station-console"[\s\S]*id="hangarPanel"/);
     assert.match(html, /id="settingsBtn"[^>]+data-panel="settings"/);
-    assert.match(html, /id="coverCanvas"[\s\S]*class="station-nav"[\s\S]*data-panel="shop"[\s\S]*data-panel="locker"/);
+    assert.match(html, /id="coverCanvas"[\s\S]*class="station-nav[^"]*"[\s\S]*data-panel="shop"[\s\S]*data-panel="locker"/);
     assert.match(html, /Hecho por <a href="https:\/\/github\.com\/espinosa-dev">espinosadev <svg/);
 });
 

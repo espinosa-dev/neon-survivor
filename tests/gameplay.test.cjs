@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const here = path.join(__dirname, '..', 'public', 'game');
 const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
-const libs = ['world.js', 'enemies.js', 'ship-encounters.js', 'skills.js', 'suits.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
+const libs = ['world.js', 'enemies.js', 'ship-encounters.js', 'skills.js', 'suits.js', 'darkness.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
 window.__test={start,update,setPause,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,makeEternityEcho,tickEchoBrood,tickEchoSummons,beginFinalAttack,tickFinalAttack,inWaveCover,finalDamage,paintBossHud,hurt,finish,orbits,pickLv,pickRemote,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
  get:()=>({upgradeFor,shipCleared,RG,P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
@@ -151,7 +151,7 @@ test('at minute 20 La Eternidad takes over a larger confined sky arena, cannot d
 test('four ranks alter the power and cooldown; fused ranks survive, max locks slots and fallback rewards work', () => {
     const {g, skills: sk} = setup(); g.start('solo', 10);
     const slots = g.get().P.slots, casts = [];
-    assert.equal(Object.keys(sk.catalog).length, 12);
+    assert.equal(Object.keys(sk.catalog).length, 20);
     for (const id of ['dash','nova','missiles','mend']) assert.ok(sk.acquire(slots, id));
     assert.equal(sk.acquire(slots, 'blink'), false);
     assert.ok(sk.use(slots, 0, .75, (id,r) => casts.push([id,r])));
@@ -285,9 +285,9 @@ test('sky leap marks a fixed zone, ignores hits while airborne, then damages onl
     g.finalAI(boss,mark.duration-.01);
     assert.equal(first.hp,hp); assert.equal(mark.x,0); assert.equal(boss.leap,mark);
     g.finalAI(boss,.02);
-    assert.equal(first.hp,hp-34); assert.equal(second.hp,other); assert.equal(boss.leap,null);
+    assert.equal(first.hp,hp-mark.damage); assert.equal(second.hp,other); assert.equal(boss.leap,null);
     assert.equal(boss.x,mark.x); assert.equal(boss.y,mark.y); assert.equal(world.skySolid(boss.x,boss.y,boss.r),false);
-    first.inv=0; g.finalAI(boss,.15); assert.equal(first.hp,hp-34);
+    first.inv=0; g.finalAI(boss,.15); assert.equal(first.hp,hp-mark.damage);
     g.dmg(boss,100); assert.equal(boss.hp,bossHP); assert.equal(first.eternityDamage,100);
 });
 
@@ -560,4 +560,95 @@ test('new Echoes telegraph small pursuers or shooters, not immediate contact or 
     assert.ok(E.some(e=>e.broodMinion&&e.t==='shooter'));
     assert.ok(E.filter(e=>e.broodMinion).length<=9);
     const before=E.length;b.hp=0;g.update(.016);assert.ok(E.length<before);
+});
+
+test('Eternity exposes a finite core at exactly 40:00, preserves raw rankings and can be won',()=>{
+    const {g,el,reports}=setup(); g.start('local',17);g.set({mainTime:1200});g.update(0);
+    const {boss,players:[p1,p2]}=g.get();
+    boss.recovery=90;boss.summon=90;
+    g.set({mainTime:2399.75});g.update(.125);
+    g.dmg(boss,123,p1);assert.equal(boss.hp,1);
+    assert.match(el('bossName').textContent,/∞/);
+    g.update(.125);assert.equal(g.get().mainTime,2400);
+    assert.equal(boss.hp,4500000);assert.equal(boss.max,4500000);
+    assert.equal(el('bossBar').classList.contains('is-exposed'),true);
+    assert.match(el('bossName').textContent,/NÚCLEO EXPUESTO/);
+    g.dmg(boss,5000,p1);assert.equal(boss.hp,4000000);
+    g.set({mainTime:2700});g.update(0);assert.equal(boss.hp,4000000);
+    g.dmg(boss,90000,p2);assert.equal(boss.hp,0);assert.equal(g.get().st,'ended');
+    assert.match(el('endTitle').innerHTML,/DERROTADA/);assert.equal(reports[0].eternityDamage,5123);
+    assert.equal(p2.eternityDamage,40000,'raw damage without overkill');
+    g.dmg(boss,1,p2);assert.equal(reports.length,1);
+});
+test('pilots can still lose after the core is exposed',()=>{
+    const {g,el,reports}=setup();g.start('solo',17);g.set({mainTime:1200});g.update(0);
+    g.set({mainTime:2400});g.update(0);
+    const {boss,P}=g.get();g.dmg(boss,100,P);P.inv=0;g.hurt(P,10000);
+    assert.equal(g.get().st,'ended');assert.match(el('endTitle').innerHTML,/RESISTENCIA/);
+    assert.ok(boss.hp>0);assert.equal(reports.length,1);
+});
+
+test('host replicates exposed core, damage and victory to a guest',()=>{
+    const host=setup(),guest=setup(),frames=[];
+    host.g.connect({isHost:true,transport:'cloud',send:f=>frames.push(structuredClone(f))});
+    host.g.start('host',42,[{slot:1}]);host.g.set({mainTime:1200});host.g.update(0);
+    guest.g.connect({isHost:false,slot:1,transport:'cloud',send(){}});
+    host.g.sendSnapshot();guest.g.onPacket(frames.at(-1));assert.equal(guest.g.get().boss.hp,1);
+    host.g.set({mainTime:2400});host.g.update(0);
+    const {boss,players}=host.g.get();host.g.dmg(boss,5000,players[1]);
+    host.g.sendSnapshot();guest.g.onPacket(frames.at(-1));
+    assert.equal(guest.g.get().boss.exposed,true);assert.equal(guest.g.get().boss.hp,4000000);
+    host.g.dmg(boss,80000,players[0]);guest.g.onPacket(frames.at(-1));
+    assert.equal(frames.at(-1).w,true);assert.equal(guest.g.get().st,'ended');
+    assert.match(guest.el('endTitle').innerHTML,/DERROTADA/);assert.equal(guest.reports[0].eternityDamage,5000);
+});
+
+function fixedTON(world,seed) {
+    for(let i=-9;i<10;i++) for(let j=-9;j<10;j++) {
+        const o=world.objectAt(i,j,seed); if(o?.type==='ton618') return o;
+    }
+    throw Error('missing TON 618');
+}
+test('crossing TON opens a fight, not a shortcut, and either wins the exit or loses the whole run',()=>{
+    for(const win of [true,false]){
+        const {g,world,reports,el}=setup(); g.start('solo',17);g.set({mainTime:60});
+        const hole=fixedTON(world,17); Object.assign(g.get().P,{x:hole.x,y:hole.y});
+        g.update(1/60);
+        const {boss,P}=g.get();assert.ok(boss.darkness&&g.get().riftMode);
+        assert.equal(el('bossName').textContent,'LA OSCURIDAD');
+        if(win){
+            g.dmg(boss,boss.hp,P);g.update(1/60);
+            assert.equal(g.get().riftMode,false);assert.equal(g.get().st,'playing');
+            assert.ok(Math.hypot(g.get().P.x-hole.x,g.get().P.y-hole.y)>hole.gravity);
+            assert.equal(reports.length,0);
+        }else{
+            P.inv=0;g.hurt(P,10000);
+            assert.equal(g.get().st,'ended');assert.match(el('endText').textContent,/La Oscuridad/);
+            assert.equal(reports.length,1);assert.equal(reports[0].abandoned,false);
+        }
+    }
+});
+test('pilot flight stats count effective damage, bank on thrust and retain stats on withdrawal',()=>{
+    const {g,el,reports}=setup();g.start('solo',17);const {P}=g.get();
+    const enemy={hp:40};g.dmg(enemy,52,P);P.inv=0;P.armor=0;g.hurt(P,21);
+    g.movePlayer(.1,P,{KeyD:true},['KeyD',null,'KeyA',null,'KeyS',null,'KeyW',null]);assert.ok(P.lean>0);
+    g.movePlayer(.1,P,{KeyA:true},['KeyD',null,'KeyA',null,'KeyS',null,'KeyW',null]);assert.ok(P.lean<0);
+    g.setPause(true);assert.equal(el('pauseDealt').textContent,'40');assert.equal(el('pauseTaken').textContent,'21');
+    el('quitBtn').onclick();
+    assert.equal(reports[0].abandoned,true);assert.equal(reports[0].damageDealt,40);assert.equal(reports[0].damageTaken,21);
+});
+test('removal can cancel without reroll or clear up to two separate slots per pilot',()=>{
+    const {g,skills}=setup();g.start('solo',17);const {P}=g.get();
+    for(const id of ['dash','nova','cryo','aegis'])skills.acquire(P.slots,id);
+    for(const level of [12,24]){
+        P.lvl=level;g.openLvl();
+        const choices=g.get().opts.map(x=>x.i);
+        const menu=g.get().opts.findIndex(x=>x.removal==='menu');assert.ok(menu>=0);g.pickLv(menu);
+        assert.equal(g.get().opts.filter(x=>x.removal==='slot').length, level===12?4:3);
+        g.pickLv(g.get().opts.findIndex(x=>x.removal==='back'));
+        assert.deepEqual(g.get().opts.map(x=>x.i),choices);
+        g.pickLv(menu);g.pickLv(0);
+    }
+    assert.equal(P.removalsUsed,2);assert.equal(P.slots.filter(Boolean).length,2);
+    P.lvl=24;g.openLvl();assert.equal(g.get().opts.some(x=>x.removal==='menu'),false);
 });

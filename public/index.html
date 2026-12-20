@@ -8,9 +8,10 @@
 	<title>NEON SURVIVOR — Expedición espacial</title>
 	<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
 	<link rel="stylesheet" href="ui/style.css?v=expedition">
-	<link rel="stylesheet" href="game/hud.css?v=upgrade-sprites">
-	<link rel="stylesheet" href="ui/menu.css?v=eternity-endless">
+	<link rel="stylesheet" href="game/hud.css?v=ton618">
+	<link rel="stylesheet" href="ui/menu.css?v=ton618">
 	<link rel="stylesheet" href="ui/locker.css?v=orbital-loadout">
+	<link rel="stylesheet" href="ui/flight-history.css?v=ton618">
 </head>
 
 <body>
@@ -50,12 +51,13 @@
 					</div>
 				</div>
 				<div class="station-console">
-					<nav class="station-nav" aria-label="Módulos de estación">
+					<nav class="station-nav station-nav-six" aria-label="Módulos de estación">
 						<button class="module" data-panel="shop" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">01</span><span class="module-info"><b>TIENDA</b><small>ASPECTOS</small></span></button>
 						<button class="module" data-panel="locker" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">02</span><span class="module-info"><b>TAQUILLA</b><small>TRAJE Y PIEZAS</small></span></button>
 						<button class="module" data-panel="upgrades" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">03</span><span class="module-info"><b>MEJORAS</b><small>ESTADÍSTICAS</small></span></button>
 						<button class="module" data-panel="missions" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">04</span><span class="module-info"><b>MISIONES</b><small>CONTRATOS Y PREMIOS</small></span><span class="module-extra" id="missionBadge"></span></button>
 						<button class="module" data-panel="ranking" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">05</span><span class="module-info"><b>RANKING</b><small>TIEMPO, PUNTOS Y DAÑO</small></span></button>
+						<button class="module" data-panel="partidas" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">06</span><span class="module-info"><b>PARTIDAS</b><small>ÚLTIMOS VUELOS</small></span></button>
 					</nav>
 					<div class="station-idle">
 						<svg viewBox="0 0 64 48" class="station-emblem" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
@@ -79,6 +81,10 @@
 				<div class="bars">
 					<div class="bar hp"><i id="hpFill"></i><span>HP <b id="sHp">100/100</b></span></div>
 					<div class="bar xp"><i id="xpFill"></i><span>XP <b id="sXp">0/6</b></span></div>
+				<section class="pilot-metrics" aria-label="Estadísticas actuales del piloto">
+					<h2><i></i> TELEMETRÍA DEL PILOTO</h2>
+					<dl><div><dt>DAÑO</dt><dd id="statDamage">—</dd></div><div><dt>REGEN.</dt><dd id="statRegen">—</dd></div><div><dt>ARMADURA</dt><dd id="statArmor">—</dd></div><div><dt>CADENCIA</dt><dd id="statCadence">—</dd></div><div><dt>VELOCIDAD</dt><dd id="statSpeed">—</dd></div><div><dt>RECARGA</dt><dd id="statCooldown">—</dd></div><div><dt>EXP.</dt><dd id="statXP">—</dd></div><div><dt>MULTIDISPARO</dt><dd id="statMulti">—</dd></div></dl>
+				</section>
 				</div>
 				<div class="clock-tower">
 					<span class="visually-hidden">Tiempo de partida</span><strong id="runClock" class="visually-hidden">0:00</strong>
@@ -104,11 +110,12 @@
 				</div>
 				<div id="levelBanner" class="level-banner" role="status"></div>
 				<div id="lvlMenu" class="upgrade hidden" role="dialog" aria-modal="true" aria-labelledby="choiceTitle"></div>
-				<div id="pauseMenu" class="upgrade hidden">
-					<h3>PAUSA</h3>
-					<div><button id="resumeBtn" type="button"><b>CONTINUAR</b><small>ESC</small></button><button
-							id="quitBtn" type="button"><b>ABANDONAR RUN</b><small>VOLVER AL HANGAR</small></button>
-					</div>
+				<div id="pauseMenu" class="upgrade hidden" role="dialog" aria-modal="true" aria-labelledby="pauseHeading">
+					<section class="pause-console"><header><small>NEON SURVIVOR / REGISTRO DE VUELO</small><h3 id="pauseHeading">PAUSA</h3></header>
+					<dl class="pause-metrics"><div><dt>Tiempo</dt><dd id="pauseTime">—</dd></div><div><dt>Daño realizado</dt><dd id="pauseDealt">—</dd></div><div><dt>Daño recibido</dt><dd id="pauseTaken">—</dd></div><div><dt>Daño a La Eternidad</dt><dd id="pauseEternity">—</dd></div><div><dt>Derrota de La Eternidad</dt><dd id="pauseEternityTime">—</dd></div><div><dt>Bajas del equipo</dt><dd id="pauseKills">—</dd></div><div><dt>Rupturas</dt><dd id="pauseRifts">—</dd></div><div><dt>Puntuación</dt><dd id="pauseScore">—</dd></div><div><dt>Nivel</dt><dd id="pauseLevel">—</dd></div><div><dt>Proyectiles primarios</dt><dd id="pauseShots">—</dd></div><div><dt>Habilidades usadas</dt><dd id="pauseSkills">—</dd></div><div><dt>Ecos eliminados</dt><dd id="pauseEchoes">—</dd></div></dl>
+					<div class="pause-actions"><button id="resumeBtn" type="button"><b>CONTINUAR</b><small>ESC</small></button><button
+							id="quitBtn" type="button"><b>ABANDONAR PARTIDA</b><small>−50% NEONES · NO CLASIFICA</small></button>
+					</div></section>
 				</div>
 			</div>
 		</section>
@@ -169,17 +176,18 @@
 	<script src="game/sprite-art.js?v=orbital-loadout"></script>
 	<script src="game/ship-art.js"></script>
 	<script src="game/ship-encounters.js?v=orbital-loadout"></script>
-	<script src="game/world.js?v=expedition"></script>
+	<script src="game/world.js?v=ton618"></script>
 	<script src="game/combat-art.js?v=orbital-loadout"></script>
-	<script src="game/enemies.js?v=eternity-swarms"></script>
-	<script src="game/skills.js?v=orbital-loadout"></script>
-	<script src="game/ability-art.js?v=orbital-loadout"></script>
+	<script src="game/enemies.js?v=eternity-rage"></script>
+	<script src="game/skills.js?v=ton618"></script>
+	<script src="game/ability-art.js?v=ton618"></script>
 	<script src="online/lan.js"></script>
-	<script src="online/cloud.js?v=orbital-loadout"></script>
+	<script src="online/cloud.js?v=ton618"></script>
 	<script src="ui/missions.js?v=orbital-loadout"></script>
-	<script src="ui/hangar.js?v=orbital-loadout"></script>
+	<script src="ui/hangar.js?v=ton618"></script>
 	<script src="ui/attract.js"></script>
-	<script src="game/game.js?v=eternity-swarms"></script>
+	<script src="game/darkness.js?v=ton618"></script>
+	<script src="game/game.js?v=ton618"></script>
 </body>
 
 </html>

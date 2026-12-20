@@ -1,0 +1,40 @@
+/* Run history: an expandable telemetry card per sortie. */
+.flight-list{display:grid;gap:8px;margin-block:10px 4px;min-width:0}
+.flight-card{
+  --flight-accent:#80cdeb;
+  min-width:0;border:1px solid #33526d;border-left:3px solid var(--flight-accent);
+  background:linear-gradient(112deg,#11253bd9,#0b1425);
+  color:#e7f2ff;
+}
+.flight-card.is-victory{--flight-accent:#8cf0c0}
+.flight-card.is-abandoned{--flight-accent:#ffd78a}
+.flight-card[open]{border-color:#507998;border-left-color:var(--flight-accent);background:linear-gradient(112deg,#182f4b,#0d1930)}
+.flight-head{
+  display:grid;grid-template-columns:6.4ch minmax(5ch,.65fr) minmax(8ch,1fr) minmax(11ch,1.35fr) 12px;
+  min-height:42px;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;list-style:none;
+  font-variant-numeric:tabular-nums;
+}
+.flight-head::-webkit-details-marker{display:none}
+.flight-head::after{content:'';width:7px;height:7px;border:solid var(--flight-accent);border-width:0 2px 2px 0;transform:rotate(45deg);justify-self:center}
+.flight-card[open] .flight-head::after{transform:rotate(225deg)}
+.flight-head:focus-visible{outline:2px solid var(--flight-accent);outline-offset:-3px}
+.flight-head:hover{background:#a5e3ff0b}
+.flight-kind{color:var(--flight-accent);font-weight:800;font-size:10px;letter-spacing:.03em}
+.flight-time{color:#fff;font-size:clamp(14px,2.4vw,20px)}
+.flight-mode,.flight-date{color:#b4cce1;font-size:clamp(9px,1.5vw,11px);overflow-wrap:anywhere}
+.flight-date{text-align:right}
+.flight-stat-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr));
+  gap:1px;margin:0;padding:1px 0 0;background:#315270;
+}
+.flight-stat{display:grid;gap:4px;padding:8px 10px;background:#101d31;min-width:0}
+.flight-stat dt{font-size:10px;line-height:1.2;color:#b6cde2}
+.flight-stat dd{margin:0;color:#f1f8ff;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:425px){
+  .flight-head{grid-template-columns:6.4ch 1fr 11px;gap:2px 7px;padding:7px}
+  .flight-mode{grid-column:1/2}
+  .flight-date{grid-column:2/3;text-align:left}
+  .flight-head::after{grid-column:3/4;grid-row:1/3}
+  .flight-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .flight-stat{padding:7px}
+}

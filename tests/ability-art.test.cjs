@@ -11,7 +11,7 @@ const art=sandbox.window.NeonAbilityArt;
 vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../public/game/skills.js'),'utf8'),sandbox);
 const weaponIds=Object.keys(require('../public/game/ship-encounters.js').weapons);
 test('each live skill and weapon has its own local-file-safe icon',()=>{
-    assert.deepEqual([...art.ids].sort(),[...Object.keys(sandbox.window.NeonSkills.catalog),...weaponIds,'cannon','trigger','engine','suit','magnet','regen','helmet','recharge','xp','medkit','fang','orbNova','core','combine','back','multishot','piercing','accelerator'].sort());
+    assert.deepEqual([...art.ids].sort(),[...Object.keys(sandbox.window.NeonSkills.catalog),...weaponIds,'cannon','trigger','engine','suit','magnet','regen','helmet','recharge','xp','medkit','fang','orbNova','core','combine','back','multishot','piercing','accelerator','removeSkill'].sort());
     assert.equal(new Set([...art.ids].map(id=>art.svg(id))).size,art.ids.length);
     assert.equal(art.uri(art.ids[0]),art.uri(art.ids[0]));
     for(const id of art.ids) {

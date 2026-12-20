@@ -8,6 +8,8 @@
   const num = n => FORMAT.format(n);
   const timer = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
   const cap = (n, limit = 1e9) => Math.min(limit, Math.max(0, Math.floor(Number(n) || 0)));
+  const RUN_FIELDS = { damageDealt: 1e9, damageTaken: 1e9, level: 10000, shotsFired: 1e7, skillsUsed: 1e7, echoKills: 350000 };
+  const MODE_LABEL = { solo: 'Individual', local: 'Teclado compartido', host: 'Cooperativo', guest: 'Cooperativo', lan: 'Red local', cloud: 'Por Internet', online: 'Por Internet' };
   const MODES = new Set(['solo', 'local', 'host', 'guest', 'lan', 'cloud', 'online']);
   const SKINS = {
     default: { name: 'Explorador', text: 'Fuselaje original del escuadrón.', price: 0 },
@@ -42,22 +44,35 @@
   }
   function cleanResult(x = {}) {
     const time = cap(x.time, 86400), eternityDamage = time >= 1200 && Number.isFinite(x.eternityDamage) ? cap(x.eternityDamage, 1e8) : 0;
-    return { time, score: cap(x.score, 1e8), kills: cap(x.kills, 100000), rifts: cap(x.rifts, 100), mode: MODES.has(x.mode) ? x.mode : 'solo', eternityDamage };
+    const abandoned = x.abandoned === true, won = !abandoned && x.won === true;
+    const eternityDefeatedAt = won && Number.isFinite(x.eternityDefeatedAt) && x.eternityDefeatedAt >= 2400 && x.eternityDefeatedAt <= time ? Math.floor(x.eternityDefeatedAt) : null;
+    const details = Object.fromEntries(Object.entries(RUN_FIELDS).map(([key, limit]) => [key, Number.isFinite(x[key]) ? cap(x[key], limit) : null]));
+    return { time, score: cap(x.score, 288500000), kills: cap(x.kills, 350000), rifts: cap(x.rifts, 3000), mode: MODES.has(x.mode) ? x.mode : 'solo', eternityDamage,
+      ...details, abandoned, won, eternityDefeatedAt };
   }
   function cleanRow(o) { return { ...cleanResult(o), name: (typeof o.name === 'string' ? o.name : 'Piloto').slice(0, 24) } }
   function list(o) { return (Array.isArray(o) ? o : []).filter(x => x && typeof x === 'object').slice(0, 10).map(cleanRow) }
+  function historyList(value) {
+    return (Array.isArray(value) ? value : []).filter(x => x && typeof x === 'object').slice(0, 10).map(x => ({
+      ...cleanResult(x), endedAt: typeof x.endedAt === 'string' && Number.isFinite(Date.parse(x.endedAt)) ? x.endedAt : null,
+      runReward: Number.isFinite(x.runReward) ? cap(x.runReward, 3000) : null
+    }));
+  }
   const stored = read(LOCAL_KEY);
   let local = cleanProfile(stored?.profile), localRows = (Array.isArray(stored?.rows) ? stored.rows : []).filter(x => x && typeof x === 'object').slice(0, 30).map(cleanRow), account = null, cloudRows = null, panel = '', revision = 0, busy = false;
+  let localHistory = historyList(stored?.history), cloudHistory = null, historyOwner = '', historyFailed = false;
   const existing = read(SETTINGS_KEY);
   let options = Object.fromEntries(Object.keys(DEFAULT_SETTINGS).map(k => [k, (['sound', 'shake'].includes(k) ? typeof existing?.[k] === 'boolean' : k === 'graphics' ? ['low', 'high'].includes(existing?.[k]) : ['wasd', 'arrows', 'both'].includes(existing?.[k])) ? existing[k] : DEFAULT_SETTINGS[k]]));
   let saveOK = true;
   const cloud = () => window.NeonCloud;
   function cloudStatus() { return cloud()?.status?.() || { configured: false, signedIn: false, name: '' } }
-  function localSave() { saveOK = save(LOCAL_KEY, { profile: local, rows: localRows }) }
+  function localSave() { saveOK = save(LOCAL_KEY, { profile: local, rows: localRows, history: localHistory }) }
   const isCloud = () => cloudStatus().signedIn;
+  const flightOwner = () => cloud()?.flightOwner?.() ?? cloudStatus().name;
   const profile = () => isCloud() ? account || cleanProfile() : local;
   const recurring = p => isCloud() ? Missions.remote(p.recurring) : Missions.view(p.missionLedger);
   function rankRows(rows) {
+    rows = rows.filter(row => !row.abandoned);
     const time = [...rows].sort((a, b) => b.time - a.time || b.score - a.score).slice(0, 10);
     const score = [...rows].sort((a, b) => b.score - a.score || b.time - a.time).slice(0, 10);
     const eternity = rows.filter(row => row.eternityDamage > 0).sort((a, b) => b.eternityDamage - a.eternityDamage || a.time - b.time).slice(0, 10);
@@ -104,11 +119,20 @@
   async function refresh(redraw = true) {
     const token = ++revision, api = cloud(), me = cloudStatus();
     if (!me.signedIn) account = null;
+    const owner = me.signedIn ? flightOwner() : '';
+    if (!me.signedIn || historyOwner !== owner) {
+      cloudHistory = null; historyFailed = false; historyOwner = owner;
+      if (panel === 'partidas') render();
+    }
     if (!me.configured) cloudRows = null;
     drawHeader();
     if (!api || !me.configured) return;
-    const [p, r] = await Promise.allSettled([me.signedIn ? api.profile() : null, api.ranking()]);
+    const loadHistory = me.signedIn && panel === 'partidas';
+    const [p, r, h] = await Promise.allSettled([me.signedIn ? api.profile() : null, api.ranking(), loadHistory ? Promise.resolve().then(() => api.history()) : null]);
     if (token !== revision) return;
+    if (loadHistory && isCloud() && owner === flightOwner()) {
+      historyFailed = h.status !== 'fulfilled'; cloudHistory = historyFailed ? null : historyList(h.value);
+    }
     if (p.status === 'fulfilled' && p.value) account = cleanProfile(p.value); else if (!me.signedIn) account = null;
     if (r.status === 'fulfilled' && r.value) cloudRows = { time: list(r.value.time), score: list(r.value.score), eternity: Array.isArray(r.value.eternity) ? list(r.value.eternity).filter(row => row.eternityDamage > 0) : null }; else cloudRows = null;
     drawHeader();
@@ -490,6 +514,30 @@
     return [elem('p', 'module-caption', 'El progreso se suma al terminar cada run. Reclama los contratos antes de que se renueven.'),
       put(elem('div', 'pane-columns'), ...periods)];
   }
+  function renderHistory() {
+    const signedIn = isCloud(), rows = signedIn && historyOwner !== flightOwner() ? null : signedIn ? cloudHistory : localHistory;
+    const intro = elem('p', 'module-caption', signedIn ? 'Bitácora privada de tu piloto · últimas 10 partidas.' : 'Últimas 10 partidas de invitado · guardadas solo en este navegador.');
+    if (!rows) return [intro, elem('p', 'module-caption', historyFailed ? 'No se pudo cargar el historial de la cuenta.' : 'Cargando bitácora…')];
+    if (!rows.length) return [intro, elem('p', 'module-caption', 'Aún no hay partidas en la bitácora. Las marcas anteriores a esta función no contienen telemetría.')];
+    const nodes = rows.map((row, i) => {
+      const tag = row.abandoned ? 'RETIRADA' : row.won ? 'VICTORIA' : 'DERROTA';
+      const cls = row.abandoned ? ' is-abandoned' : row.won ? ' is-victory' : '';
+      const card = elem('details', 'flight-card' + cls);
+      card.open = i === 0;
+      const title = put(elem('summary', 'flight-head'),
+        elem('span', 'flight-kind', tag), elem('strong', 'flight-time', timer(row.time)),
+        elem('span', 'flight-mode', MODE_LABEL[row.mode]), elem('span', 'flight-date', row.endedAt ? DEADLINE_FORMAT.format(new Date(row.endedAt)) : ''));
+      const cells = [
+        ['Daño realizado', row.damageDealt], ['Daño recibido', row.damageTaken], ['Daño a La Eternidad', row.eternityDamage],
+        ['Derrota de La Eternidad', row.eternityDefeatedAt === null ? null : timer(row.eternityDefeatedAt)],
+        ['Neones', row.runReward], ['Puntuación', row.score], ['Nivel', row.level], ['Bajas', row.kills],
+        ['Rupturas', row.rifts], ['Disparos', row.shotsFired], ['Habilidades usadas', row.skillsUsed], ['Ecos abatidos', row.echoKills]
+      ];
+      return put(card, title, put(elem('dl', 'flight-stat-grid'), ...cells.map(([label, value]) => put(elem('div', 'flight-stat'),
+        elem('dt', '', label), elem('dd', '', value == null ? '—' : typeof value === 'number' ? num(value) : value)))));
+    });
+    return [intro, put(elem('section', 'flight-list'), ...nodes)];
+  }
   function renderRanking() {
     const r = currentRank();
     function board(title, key, rows) {
@@ -500,12 +548,14 @@
       return put(e, put(elem('ol', 'rank-list'), ...rows.map((row, i) => put(elem('li'), elem('span', '', String(i + 1).padStart(2, '0')), elem('span', '', row.name), elem('b', '',
         key === 'time' ? timer(row.time) : key === 'eternity' ? num(row.eternityDamage) + ' daño' : num(row.score) + ' pts')))));
     }
-    const menu = [elem('p', 'module-caption', cloudRows ? 'Clasificación online · 10 mejores marcas por categoría.' : 'Clasificación de invitado · marcas de este navegador.'),
+    const menu = [elem('p', 'module-caption', cloudRows ? 'Clasificación online · 10 mejores partidas por categoría. Un piloto puede repetir.' : 'Clasificación de invitado · marcas de este navegador.'),
       put(elem('div', 'pane-columns'), board('MAYOR TIEMPO', 'time', r.time), board('MAYOR PUNTUACIÓN', 'score', r.score)),
       board('DAÑO A LA ETERNIDAD', 'eternity', r.eternity)];
     if (cloudRows && !isCloud()) {
-      const guest = localRank().eternity;
-      if (guest.length) menu.push(board('DAÑO A LA ETERNIDAD · INVITADO', 'eternity', guest));
+      const guest = localRank();
+      if (guest.time.length) menu.push(put(elem('div', 'pane-columns'), board('MAYOR TIEMPO · INVITADO', 'time', guest.time),
+        board('MAYOR PUNTUACIÓN · INVITADO', 'score', guest.score)));
+      if (guest.eternity.length) menu.push(board('DAÑO A LA ETERNIDAD · INVITADO', 'eternity', guest.eternity));
     }
     return menu;
   }
@@ -571,7 +621,7 @@
     return [put(elem('div', 'account-card'), f, elem('p', '', 'Tu usuario es el nombre que se muestra en el ranking.'), recovery)]
 
   }
-  const PANELS = { locker: ['TAQUILLA', renderLocker], upgrades: ['MEJORAS', renderUpgrades], shop: ['TIENDA DE NEONES', renderShop], missions: ['MISIONES', renderMissions], ranking: ['RANKINGS', renderRanking], settings: ['AJUSTES', renderSettings], account: ['CUENTA DE PILOTO', renderAccount] };
+  const PANELS = { locker: ['TAQUILLA', renderLocker], upgrades: ['MEJORAS', renderUpgrades], shop: ['TIENDA DE NEONES', renderShop], missions: ['MISIONES', renderMissions], ranking: ['RANKINGS', renderRanking], partidas: ['PARTIDAS', renderHistory], settings: ['AJUSTES', renderSettings], account: ['CUENTA DE PILOTO', renderAccount] };
   function render(resetScroll = false) {
     const p = PANELS[panel]; if (!p) return;
     const body = $('hangarBody');
@@ -596,7 +646,7 @@
     render(true);
     $('hangarBody').scrollTop = 0;
     pane.focus();
-    if (which === 'ranking' || (which === 'missions' && isCloud())) void refresh();
+    if (which === 'ranking' || ((which === 'missions' || which === 'partidas') && isCloud())) void refresh();
   }
   function closeModule() {
     if (!panel) return;
@@ -634,26 +684,31 @@
   window.addEventListener('focus', () => { if (!busy) { drawHeader(); if (panel === 'missions') { render(); if (isCloud()) void refresh(); } } });
   window.addEventListener('neon:account', () => { suitPreview = null; connectStatus(); if (panel === 'account' && !busy) render(); void refresh() });
   async function recordRun(result) {
-    const x = cleanResult(result), reward = Missions.runReward(x);
+    const x = cleanResult(result), fullReward = Missions.runReward(x), reward = x.abandoned ? Math.floor(fullReward / 2) : fullReward;
     const output = $('rewardSummary');
-    if (!x.time && !x.score && !x.kills && !x.rifts) { output.textContent = 'RUN SIN RECOMPENSA'; return }
+    if (!x.abandoned && !x.time && !x.score && !x.kills && !x.rifts) { output.textContent = 'RUN SIN RECOMPENSA'; return }
     if (isCloud()) {
       output.textContent = 'GUARDANDO RESULTADO ONLINE…';
       try {
         const saved = await cloud().run(x);
         const credited = Number.isSafeInteger(saved?.runReward) && saved.runReward >= 0 ? saved.runReward : null;
-        output.textContent = 'RESULTADO ONLINE GUARDADO' + (credited === null ? '' : ' · +' + num(credited) + ' NEONES') + (saved?.eternityUnpublished ? ' · RANKING DE DAÑO NO DISPONIBLE' : '');
+        output.textContent = 'RESULTADO ONLINE GUARDADO' + (credited === null ? '' : ' · +' + num(credited) + ' NEONES') + (saved?.historyUnpublished ? ' · HISTORIAL NO DISPONIBLE' : '') + (saved?.eternityUnpublished ? ' · RANKING DE DAÑO NO DISPONIBLE' : '');
         await refresh();
       }
       catch { output.textContent = 'NO SE PUDO GUARDAR EL RESULTADO ONLINE' }
       return
     }
-    local.neons += reward; local.runs++; local.kills += x.kills; local.rifts += x.rifts; local.time += x.time;
-    local.missionLedger = Missions.addRun(local.missionLedger, x);
-    const candidates = [...localRows, { ...x, name: 'Invitado' }];
-    const { time, score, eternity } = rankRows(candidates);
-    localRows = [...new Set([...time, ...score, ...eternity])]; localSave(); drawHeader();
-    output.textContent = '+' + num(reward) + ' NEONES'
+    local.neons += reward;
+    localHistory = historyList([{ ...x, endedAt: new Date().toISOString(), runReward: reward }, ...localHistory]);
+    if (!x.abandoned) {
+      local.runs++; local.kills += x.kills; local.rifts += x.rifts; local.time += x.time;
+      local.missionLedger = Missions.addRun(local.missionLedger, x);
+      const { time, score, eternity } = rankRows([...localRows, { ...x, name: 'Invitado' }]);
+      localRows = [...new Set([...time, ...score, ...eternity])];
+    }
+    localSave(); drawHeader();
+    if (panel === 'partidas' || panel === 'ranking') render();
+    output.textContent = '+' + num(reward) + ' NEONES' + (x.abandoned ? ' · RETIRADA (50 %)' : '')
   }
   window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], weapon: p.primaryWeapon, autoSkill: p.autoSkill, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
   connectStatus();

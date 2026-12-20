@@ -283,3 +283,6 @@
 .room-slots .room-pilot-name { display:block; line-height:1.35; overflow-wrap:anywhere; }
 .room-slots li small { display:block; margin-bottom:3px; }
 @media (max-width:380px) { .room-slots li { gap:4px; padding:4px; } .room-slots canvas { width:31px; height:31px; } }
+
+.menu-screen .station-console .station-nav-six{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:600px){.menu-screen .station-console .station-nav-six{grid-template-columns:repeat(3,minmax(0,1fr))}}

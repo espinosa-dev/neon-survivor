@@ -1,0 +1,179 @@
+(() => {
+    'use strict';
+    const TAU = Math.PI * 2, RADIUS = 620, hyp = Math.hypot;
+    const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+    const gap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    const kinds = ['bind', 'lance', 'tide', 'lance'];
+    const label = { bind: 'GRILLETES DE SOMBRA · SAL DE LA MARCA', lance: 'FILO ABISAL · ESQUIVA LAS RAYAS', tide: 'MAREA NEGRA · BUSCA LA ABERTURA' };
+    const number = (v, fallback) => Number.isFinite(v) ? v : fallback;
+    function create({ level = 1, crew = 1 } = {}) {
+        const hp = Math.round((850 + 155 * clamp(number(level, 1), 1, 50)) * (1 + .48 * (clamp(number(crew, 1), 1, 4) - 1)));
+        return { x: 0, y: -135, r: 45, hp, max: hp, darkness: true, nm: 'LA OSCURIDAD', k: 3,
+            c: '#ae7cff', ph: 0, t: 0, vx: 0, vy: 0, oh: 0, flash: 0, serial: 0, cooldown: 2.2, hazard: null };
+    }
+    const living = ps => ps.filter(p => p.hp > 0 && !p.offline);
+    function lanceOverlaps(h, ray, p) {
+        const dx = p.x - h.x, dy = p.y - h.y;
+        const along = dx * Math.cos(ray.a) + dy * Math.sin(ray.a);
+        const across = -dx * Math.sin(ray.a) + dy * Math.cos(ray.a);
+        const r = p.r ?? 13;
+        return along >= -r && along <= ray.length + r && Math.abs(across) <= ray.width / 2 + r;
+    }
+    function aim(b, kind, ps, pilot) {
+        const a = Math.atan2(pilot.y - b.y, pilot.x - b.x), high = b.ph > 0;
+        const common = { kind, x: b.x, y: b.y, elapsed: 0, hit: [] };
+        if (kind === 'bind') {
+            const r = high ? 83 : 68;
+            return { ...common, duration: high ? 1.16 : 1.36, strikes: ps.map(p => ({x: p.x, y: p.y, r})),
+                damage: high ? 29 : 21, paralysis: high ? 1.15 : .85 };
+        }
+        if (kind === 'lance') {
+            return { ...common, duration: high ? 1.02 : 1.22, rays: (high ? [-.41, -.16, .16, .41] : [-.27, 0, .27]).map(offset => ({ a: a + offset, length: 1360, width: high ? 46 : 36 })),
+                damage: high ? 43 : 32 };
+        }
+        return { ...common, duration: high ? 1.28 : 1.52, r: b.r, opening: a + (b.serial % 2 ? .54 : -.54),
+            halfGap: high ? .59 : .75, pressure: high ? 370 : 308, damage: high ? 39 : 28 };
+    }
+    function hits(h,p) { return h.hit.includes(p.id); }
+    function hit(h, p, hooks) {
+        if (hits(h,p)) return;
+        h.hit.push(p.id);
+        const hp = p.hp, invulnerable = p.inv > 0 || p.dash > 0;
+        const result = hooks.damage?.(p,h.damage);
+        // Existing armor/shield and dash rules stay authoritative. A full shield prevents the bind.
+        if (h.paralysis && !invulnerable && p.hp > 0 && (result === true || p.hp < hp)) hooks.paralyze?.(p,h.paralysis);
+    }
+    function advanceHazard(b, dt, ps, hooks) {
+        const h = b.hazard; h.elapsed += dt;
+        if (h.elapsed < h.duration) return;
+        const age = h.elapsed - h.duration;
+        if (h.kind === 'tide') {
+            const prev = h.r;
+            h.r = b.r + age * h.pressure;
+            for (const p of ps) {
+                const dx = p.x - h.x, dy = p.y - h.y, d = hyp(dx, dy), r = p.r ?? 13;
+                if (d + r >= prev && d - r <= h.r && gap(Math.atan2(dy,dx),h.opening) > h.halfGap) hit(h,p,hooks);
+            }
+            if (h.r > RADIUS + hyp(h.x,h.y) + 32) b.hazard = null;
+            return;
+        }
+        // The visual discharge stays briefly, but a mark only damages on its initial trigger.
+        if (!h.fired) {
+            h.fired = true;
+            for (const p of ps) {
+                const contact = h.kind === 'bind' ? h.strikes.some(m => hyp(p.x-m.x,p.y-m.y) <= m.r + (p.r ?? 13))
+                    : h.rays.some(ray => lanceOverlaps(h,ray,p));
+                if (contact) hit(h,p,hooks);
+            }
+        }
+        if (age >= .32) b.hazard = null;
+    }
+    function tick(b, dt, players, hooks = {}) {
+        if (!b || b.hp <= 0 || !Number.isFinite(dt) || dt <= 0) return;
+        const ps = living(players);
+        if (!ps.length) return;
+        b.t += dt; b.oh = (b.oh || 0) - dt; b.flash = Math.max(0, b.flash - dt);
+        if (b.ph === 0 && b.hp / b.max <= .44) {
+            b.ph = 1;
+            hooks.banner?.('LA OSCURIDAD · ECLOSIÓN DEL VACÍO');
+        }
+        if (b.hazard) { advanceHazard(b,dt,ps,hooks); return; }
+        b.cooldown -= dt;
+        const pilot = ps.reduce((a,p) => hyp(p.x-b.x,p.y-b.y) < hyp(a.x-b.x,a.y-b.y) ? p : a);
+        if (b.cooldown <= 0) {
+            const k = kinds[b.serial++ % kinds.length];
+            b.hazard = aim(b,k,ps,pilot);
+            b.cooldown = b.ph ? .82 : 1.23;
+            hooks.banner?.(label[k]);
+            return;
+        }
+        const dx = pilot.x - b.x, dy = pilot.y - b.y, d = Math.max(1,hyp(dx,dy));
+        const forward = d > 177 ? (b.ph ? 117 : 94) : d < 113 ? -42 : 0;
+        const orbit = Math.sin(b.t * .88) * (b.ph ? 57 : 42), blend = 1 - Math.exp(-7 * dt);
+        b.vx += ((dx*forward-dy*orbit)/d - b.vx)*blend;
+        b.vy += ((dy*forward+dx*orbit)/d - b.vy)*blend;
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        hooks.resolve?.(b);
+        for (const p of ps) if (hyp(p.x-b.x,p.y-b.y) <= b.r+(p.r ?? 13)) hooks.damage?.(p,b.ph ? 29 : 21);
+    }
+    function ring(c,x,y,r) { c.beginPath(); c.arc(x,y,r,0,TAU); }
+    function poly(c,points) {
+        c.beginPath(); c.moveTo(points[0][0],points[0][1]);
+        for (let i=1;i<points.length;i++) c.lineTo(points[i][0],points[i][1]);
+        c.closePath();
+    }
+    function drawArena(c,cam,w,h,time,low = false) {
+        c.save(); c.fillStyle='#070513'; c.fillRect(0,0,w,h);
+        const x=-cam.x,y=-cam.y;
+        const nebula=c.createRadialGradient(x,y,18,x,y,RADIUS*1.25);
+        nebula.addColorStop(0,'#1d1036'); nebula.addColorStop(.72,'#100921'); nebula.addColorStop(1,'#04030b');
+        c.fillStyle=nebula; c.fillRect(0,0,w,h);
+        // Stars drift in two parallax layers, wrapping without allocating new particles.
+        for (let i=0,n=low?42:112;i<n;i++) {
+            const step=i%3, k=.03+step*.055;
+            const px=((i*397.67-cam.x*k+time*(1+step)*.76)%w+w)%w, py=((i*751.49-cam.y*k+Math.sin(time*.17+i)*5)%h+h)%h;
+            c.fillStyle=['#5d4b8b','#9c72c7','#342754'][step];
+            c.globalAlpha=.35+Math.sin(i+time*.95)*.18;
+            c.fillRect(Math.floor(px),Math.floor(py),step===1?2:1,step===1?2:1);
+        }
+        c.globalAlpha=1;
+        ring(c,x,y,RADIUS); c.strokeStyle='#9062dd'; c.lineWidth=3; c.stroke();
+        ring(c,x,y,RADIUS+10); c.strokeStyle='#342158'; c.lineWidth=8; c.stroke();
+        for (let i=0,n=low?20:52;i<n;i++) {
+            const a=i*TAU/n+time*.018, length=.032+(i%3)*.008;
+            c.beginPath(); c.arc(x,y,RADIUS-13-3*Math.sin(time*.8+i),a,a+length); c.strokeStyle=i%4?'#56388d':'#ad7bf3'; c.lineWidth=i%4?2:3; c.stroke();
+        }
+        c.restore();
+    }
+    function drawHazard(c,b,time) {
+        const h=b?.hazard; if (!h) return;
+        const warning=h.elapsed<h.duration, progress=Math.min(1,h.elapsed/h.duration), pulse=.55+.23*Math.sin(time*16);
+        c.save();
+        if (h.kind==='bind') for (const m of h.strikes) {
+            ring(c,m.x,m.y,m.r); c.fillStyle=warning?'#4c1b7375':'#b73beaa0';c.fill();
+            c.strokeStyle=warning?'#f0a2ff':'#fff0ff';c.lineWidth=warning?2:5;c.stroke();
+            ring(c,m.x,m.y,m.r*Math.max(.12,1-progress));c.strokeStyle='#c954fa';c.lineWidth=3;c.stroke();
+            for(let i=0;i<4;i++){const a=i*TAU/4+time*(warning?.5:1.9);c.save();c.translate(m.x+Math.cos(a)*m.r*.83,m.y+Math.sin(a)*m.r*.83);c.rotate(a);c.fillStyle='#efb1ff';c.fillRect(-6,-3,12,6);c.restore()}
+        }
+        if (h.kind==='lance') for(const ray of h.rays){
+            c.save();c.translate(h.x,h.y);c.rotate(ray.a);
+            c.fillStyle=warning?'#a253d538':'#c051fa90';c.fillRect(0,-ray.width/2,ray.length,ray.width);
+            c.strokeStyle=warning?'#eda7ff':'#ffe6ff';c.globalAlpha=warning?pulse:1;
+            if(warning){c.lineWidth=2;c.setLineDash([12,9]);c.strokeRect(0,-ray.width/2,ray.length,ray.width);c.setLineDash([])}
+            c.fillStyle=warning?'#ce7df2':'#fff1ff';c.fillRect(0,-(warning?1:4),ray.length*(warning?progress:1),warning?2:8);c.restore();
+        }
+        if (h.kind==='tide') {
+            const r=warning?b.r+30+progress*26:h.r;
+            c.strokeStyle=warning?'#d488ff':'#ecb3ff';c.lineWidth=warning?3:12;
+            c.globalAlpha=warning?pulse:.9;c.beginPath();c.arc(h.x,h.y,r,h.opening+h.halfGap,h.opening+TAU-h.halfGap);c.stroke();
+            c.strokeStyle='#b8ffdb';c.globalAlpha=warning?.8:.45;c.lineWidth=2;
+            for (const a of [h.opening-h.halfGap,h.opening+h.halfGap]) {
+                c.setLineDash([8,10]);c.beginPath();c.moveTo(h.x+Math.cos(a)*r,h.y+Math.sin(a)*r);c.lineTo(h.x+Math.cos(a)*(r+150),h.y+Math.sin(a)*(r+150));c.stroke();
+            }
+        }
+        c.restore();
+    }
+    function drawBoss(c,b,time) {
+        const charged = b.hazard?.elapsed < b.hazard?.duration, hot = b.ph > 0, lit = b.flash > 0;
+        const ink='#10091b', edge=hot?'#d98cff':'#9764db', glint=lit?'#fff5ff':hot?'#f7baff':'#ddacfa';
+        c.save(); c.translate(Math.round(b.x),Math.round(b.y+Math.sin(time*4)*4));c.rotate(Math.sin(time*1.4)*.075);
+        const root=charged?38+Math.sin(time*18)*2:35;
+        for(let i=0;i<6;i++) {
+            const alpha=i*TAU/6 + time*(hot?.53:.29);c.save();c.rotate(alpha);
+            const offset=root+Math.sin(i*2+time*3)*6;
+            poly(c,[[offset,-8],[offset+22,-13],[offset+34,-5],[offset+22,6],[offset+4,11]]);
+            c.fillStyle=ink;c.fill();c.strokeStyle=edge;c.lineWidth=2;c.stroke();
+            poly(c,[[offset+13,-5],[offset+23,-8],[offset+29,-5],[offset+20,0]]);c.fillStyle=glint;c.fill();
+            c.restore();
+        }
+        poly(c,[[0,-42],[11,-34],[11,-27],[23,-21],[29,-10],[34,0],[22,20],[13,26],[8,37],[0,42],[-8,37],[-13,26],[-22,20],[-34,0],[-29,-10],[-23,-21],[-11,-27],[-11,-34]]);
+        c.fillStyle=lit?'#a577cf':ink;c.fill();c.strokeStyle=edge;c.lineWidth=3;c.stroke();
+        poly(c,[[0,-25],[9,-14],[17,0],[9,14],[0,25],[-9,14],[-17,0],[-9,-14]]);
+        c.fillStyle=hot?'#922cae':'#542e84';c.fill();c.strokeStyle=edge;c.lineWidth=1.5;c.stroke();
+        poly(c,[[-14,0],[0,-6],[14,0],[0,7]]);c.fillStyle=glint;c.fill();
+        c.fillStyle='#170527';c.fillRect(-2,-5,4,10);c.restore();
+    }
+    const api=Object.freeze({ RADIUS, create, tick, drawArena, drawHazard, drawBoss });
+    if (typeof module !== 'undefined' && module.exports) module.exports=api;
+    else window.NeonDarkness=api;
+})();

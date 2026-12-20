@@ -97,7 +97,7 @@ async function main() {
         const gameFile = path.join(fixture, 'public', 'game', 'game.js');
         const game = await fs.readFile(gameFile,'utf8');
         assert.match(game, /\}\)\(\);\s*$/);
-        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeKit = op => { const p = actor() || P; if (op === 'setup') { Skills.acquire(p.slots,'dash',0); Skills.acquire(p.slots,'nova',1); Skills.acquire(p.slots,'aegis',2); Skills.acquire(p.slots,'rail',3); openLvl(true,p); return; } if (op === 'second') { openLvl(true,p); return; } if (op === 'score') { mainTime = finalStart + 13; startFinal(); boss.x = -122; boss.y = -62; boss.t = 4; p.x = 75; p.y = 95; p.weapon = Object.values(Ships.variants)[0].weapon; dmg(boss,1842,p); boss.flash=0; bn('ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR'); makeEternityEcho('herald',boss); const wave = boss.special = beginFinalAttack(boss,p,{index:0},'wave'); wave.left=0; wave.r=235; paused=true; centerCam(true); draw(); fr=0; hud(); return; } if (op === 'finish') { finish(false); return; } return p.slots.map(x => x?.ids ?? []); }; window.__smokeUpgradeArt = goingMax => { const p = actor() || P; Skills.acquire(p.slots,'vortex',0); const slot = p.slots.find(s => s?.ids.includes('vortex')); slot.ranks.vortex = goingMax ? 3 : 1; p.lvl = goingMax ? 12 : 4; mainTime = goingMax ? 142 : 49; paintClock(); st = 'levelup'; showUpgrade([skillRewards.vortex.rank, UPS[4], UPS[0]],false,() => {},p); }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
+        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeFlight = op => { const p=actor()||P; if(op==='level'){ for(const x of ['dash','nova','cryo','aegis']) Skills.acquire(p.slots,x);p.lvl=12;openLvl(false,p);return;} if(op==='injure'){mainTime=300;dmg({hp:80},100,p);p.inv=0;p.armor=0;hurt(p,14);return;} if(op==='ton'){const hole=Array.from({length:19*19},(_,i)=>World.objectAt(i%19-9,Math.floor(i/19)-9,seed)).find(o=>o?.type==='ton618');p.x=hole.x;p.y=hole.y;update(1/60);return { st, paused, dark: !!Dark, boss: boss?.nm, area: riftMode, coords:[p.x,p.y,hole.x,hole.y], hp:p.hp, pick:opts.map(o=>o.n) };} if(op==='win'){dmg(boss,boss.hp,p);update(1/60);return;} }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeKit = op => { const p = actor() || P; if (op === 'setup') { Skills.acquire(p.slots,'dash',0); Skills.acquire(p.slots,'nova',1); Skills.acquire(p.slots,'aegis',2); Skills.acquire(p.slots,'rail',3); openLvl(true,p); return; } if (op === 'second') { openLvl(true,p); return; } if (op === 'score') { mainTime = finalStart + 13; startFinal(); boss.x = -122; boss.y = -62; boss.t = 4; p.x = 75; p.y = 95; p.weapon = Object.values(Ships.variants)[0].weapon; dmg(boss,1842,p); boss.flash=0; bn('ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR'); makeEternityEcho('herald',boss); const wave = boss.special = beginFinalAttack(boss,p,{index:0},'wave'); wave.left=0; wave.r=235; paused=true; centerCam(true); draw(); fr=0; hud(); return; } if (op === 'expose') { mainTime = Foes.vulnerableAt; boss.recovery = 90; boss.summon = 90; boss.special = null; update(0); dmg(boss,22500,p); fr=0; hud(); return; } if (op === 'win') { dmg(boss,30000,p); return; } if (op === 'finish') { finish(false); return; } return p.slots.map(x => x?.ids ?? []); }; window.__smokeUpgradeArt = goingMax => { const p = actor() || P; Skills.acquire(p.slots,'vortex',0); const slot = p.slots.find(s => s?.ids.includes('vortex')); slot.ranks.vortex = goingMax ? 3 : 1; p.lvl = goingMax ? 12 : 4; mainTime = goingMax ? 142 : 49; paintClock(); st = 'levelup'; showUpgrade([skillRewards.vortex.rank, UPS[4], UPS[0]],false,() => {},p); }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
         server = spawn(process.execPath, ['server/lan.cjs'], { cwd: fixture, env: { ...process.env, PORT: '0', HOST: '127.0.0.1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
         let captured = ''; server.stdout.on('data', d => captured += d.toString());
         const serverPort = await until(() => captured.match(/localhost:(\d+)/)?.[1], 'arranque del servidor');
@@ -169,6 +169,36 @@ async function main() {
             return;
         }
 
+        if (process.env.NEON_FLIGHT_TEST) {
+            await h.viewport(380,700);
+            await h.visit('http://127.0.0.1:' + serverPort + '/');
+            await h.click('startBtn');
+            await until(() => h.js("document.getElementById('statDamage').textContent.includes('%')"), 'telemetría del piloto');
+            await h.js('window.__smokeFlight("level")');
+            await h.js("Array.from(document.querySelectorAll('#lvlMenu button')).find(e=>e.textContent.includes('ELIMINAR UNA HABILIDAD')).click()");
+            assert.match(await h.js("document.getElementById('lvlMenu').textContent"),/LIBERAR UNA RANURA/);
+            await h.js("document.querySelector('#lvlMenu button').click()");
+            const encounter = await h.js('window.__smokeFlight("ton")'); assert.equal(encounter?.boss, 'LA OSCURIDAD', JSON.stringify({ encounter, errors }));
+            assert.match(await h.js("document.getElementById('bossName').textContent"),/LA OSCURIDAD/);
+            await h.js('window.__smokeFlight("win")');
+            assert.ok(await h.js("document.getElementById('bossBar').classList.contains('hidden')"));
+            await h.js('window.__smokeFlight("injure")');
+            await h.key('Escape',true); await h.key('Escape',false);
+            assert.ok(await h.js("!document.getElementById('pauseMenu').classList.contains('hidden') && Number(document.getElementById('pauseTaken').textContent) >= 14"));
+            await h.click('quitBtn');
+            assert.match(await h.js("document.getElementById('endTitle').textContent"),/ABANDONADA/);
+            await h.click('menuBtn');
+            await h.js("document.querySelector('[data-panel=partidas]').click()");
+            const history = await h.js("document.getElementById('hangarBody').textContent");
+            assert.match(history,/RETIRADA/);
+            assert.match(history,/Neones125/);
+            await h.visit('http://127.0.0.1:' + serverPort + '/');
+            await h.js("document.querySelector('[data-panel=partidas]').click()");
+            assert.match(await h.js("document.getElementById('hangarBody').textContent"),/RETIRADA/);
+            assert.deepEqual(errors,[]);
+            console.log('OK: mobile-width telemetry, removal picker, TON victory, pause, withdrawal and flight history.');
+            return;
+        }
         if (process.env.NEON_ETERNITY_TEST) {
             await h.viewport(1240,805);
             await h.visit('http://127.0.0.1:' + serverPort + '/');
@@ -190,13 +220,17 @@ async function main() {
             await h.viewport(1240,805);
             await h.js('window.__smokeKit("score")');
             const state = await h.js("(() => {const e=document.querySelector('.neon-skill .is-fused');const w=document.querySelector('.neon-weapon-tile');return {s:e.querySelectorAll('img').length, cols:getComputedStyle(e).gridTemplateColumns.split(' ').length, one:e.getBoundingClientRect().left>w.getBoundingClientRect().right, art:w.querySelector('img')?.src.startsWith('data:image/svg+xml'), show:!!w.offsetWidth, score:document.querySelector('#eternityStatus').textContent, immortal:document.querySelector('#bossName').textContent.includes('∞')};})()");
-            assert.deepEqual(state,{s:4,cols:2,one:true,art:true,show:true,score:'TU DAÑO 1842',immortal:true});
+            assert.deepEqual(state,{s:4,cols:2,one:true,art:true,show:true,score:'TU DAÑO 1842 · NÚCLEO A LAS 40:00',immortal:true});
             if (process.env.NEON_ETERNITY_SHOT) await h.shot(process.env.NEON_ETERNITY_SHOT);
-            await h.js('window.__smokeKit("finish")'); await h.click('menuBtn');
+            await h.js('window.__smokeKit("expose")');
+            assert.ok(await h.js("document.querySelector('#bossName').textContent.includes('NÚCLEO EXPUESTO') && document.querySelector('#bossFill').style.width==='50%' && !!document.querySelector('#bossFill').offsetWidth"));
+            await h.js('window.__smokeKit("win")');
+            assert.match(await h.js("document.querySelector('#endTitle').textContent"),/DERROTADA/);
+            await h.click('menuBtn');
             await h.js("document.querySelector('[data-panel=ranking]').click()");
-            const rankings = await h.js("document.querySelector('#hangarBody').textContent"); assert.match(rankings,/DAÑO A LA ETERNIDAD/); assert.match(rankings,/1[.\s]?842/);
+            const rankings = await h.js("document.querySelector('#hangarBody').textContent"); assert.match(rankings,/DAÑO A LA ETERNIDAD/); assert.match(rankings,/46[.\s]?842/);
             assert.deepEqual(errors,[]);
-            console.log('OK: six choices, undo-before-confirmation, four-icon fusion, weapon slot, immortality HUD and guest ranking.');
+            console.log('OK: six choices, undo-before-confirmation, four-icon fusion, weapon slot, 40:00 core, half-health bar, victory and raw guest ranking.');
             return;
         }
 
@@ -259,7 +293,7 @@ async function main() {
             const panel=document.querySelector('.station-console').getBoundingClientRect();
             const tabs=[...document.querySelectorAll('.station-nav .module')].map(e=>e.getBoundingClientRect());
             return { width:panel.width, height:panel.height,
-                oneRow:tabs.length===5 && tabs.every((t,i) => t.top===tabs[0].top && t.left>=panel.left && t.right<=panel.right && (!i || tabs[i-1].right<t.left)),
+                fits:tabs.length===6 && new Set(tabs.map(t=>t.top)).size === (innerWidth<=600 ? 2 : 1) && tabs.every((t,i) => t.left>=panel.left && t.right<=panel.right && (!i || tabs[i-1].top!==t.top || tabs[i-1].right<t.left)),
                 idle:getComputedStyle(document.querySelector('.station-idle')).display!=='none' };
         })()`;
         const walletPosition = `(() => {
@@ -280,7 +314,7 @@ async function main() {
         })()`;
         assert.ok(await h.js(portraitOkay),'retrato pixel art dibujado junto a la cuenta');
         const closedDesktop = await h.js(consoleLayout);
-        assert.ok(closedDesktop.idle && closedDesktop.oneRow && closedDesktop.height>=460);
+        assert.ok(closedDesktop.idle && closedDesktop.fits && closedDesktop.height>=460);
         if (process.env.NEON_HANGAR_PREVIEW) await h.shot(process.env.NEON_HANGAR_PREVIEW);
         assert.ok(await h.js(`!document.querySelector('.station-kicker,#hangarClose,#hangarTitle,#hangarKicker')
             && document.querySelector('.station-nav .module').getBoundingClientRect().height <= 44
@@ -310,7 +344,7 @@ async function main() {
             return { open:!panel.hidden, inline:panel.closest('.station-console')?.contains(document.querySelector('.station-nav')),
                 modal:!!document.querySelector('dialog[open]'), title:panel.getAttribute('aria-label') };
         })()`;
-        for (const [module, title] of [['shop','TIENDA DE NEONES'],['locker','TAQUILLA'],['upgrades','MEJORAS'],['missions','MISIONES'],['ranking','RANKINGS'],['account','CUENTA DE PILOTO'],['settings','AJUSTES']]) {
+        for (const [module, title] of [['shop','TIENDA DE NEONES'],['locker','TAQUILLA'],['upgrades','MEJORAS'],['missions','MISIONES'],['ranking','RANKINGS'],['partidas','PARTIDAS'],['account','CUENTA DE PILOTO'],['settings','AJUSTES']]) {
             await h.js(`document.querySelector('[data-panel="${module}"]').click()`);
             assert.deepEqual(await h.js(panelState), { open:true, inline:true, modal:false, title });
             assert.ok(await h.js("!/Saldo disponible/i.test(document.querySelector('#hangarBody').textContent)"));
@@ -344,7 +378,7 @@ async function main() {
         try {
             const closedMobile = await h.js(consoleLayout);
             assert.ok(await h.js(portraitOkay),'el retrato y el nombre siguen visibles a 320 px');
-            assert.ok(closedMobile.idle && closedMobile.oneRow && closedMobile.height>=425);
+            assert.ok(closedMobile.idle && closedMobile.fits && closedMobile.height>=425);
             assert.deepEqual(await h.js(walletPosition), { left:true, amount:'44', glow:true, mark:'#neonCurrency' });
             await h.js("document.querySelector('[data-panel=locker]').click()");
             assert.deepEqual(await h.js(consoleLayout), {...closedMobile, idle:false});
@@ -529,7 +563,8 @@ async function main() {
         await g.js("document.querySelector('#roomCode').value=" + JSON.stringify(code) + ";document.querySelector('#joinForm').requestSubmit()");
         await until(() => g.js("!document.querySelector('#game').classList.contains('hidden')"), 'el invitado vuelve a la sala');
         await h.click('quitBtn');
-        await until(async () => /ANFITRIÓN DESCONECTADO/.test(await text(g, 'levelBanner')), 'aviso cuando sale el anfitrión');
+        await until(async () => /ABANDONADA/.test(await text(g, 'endTitle')), 'retirada del anfitrión reflejada en el invitado');
+        await h.click('menuBtn');
         assert.deepEqual(errors, [], 'No hay excepciones JavaScript');
         console.log('OK: sala de dos plazas, sincronización entre pestañas, movimiento, habilidad, reconexión y cierre de sala.');
     } finally {

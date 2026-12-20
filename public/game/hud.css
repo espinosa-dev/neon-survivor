@@ -124,7 +124,7 @@
 }
 
 .game-screen .bossbar .eternity-status{display:none}
-.game-screen .bossbar.is-eternal>div{display:none}
+.game-screen .bossbar.is-eternal:not(.is-exposed)>div{display:none}
 .game-screen .bossbar.is-eternal .eternity-status{display:block;color:#ffddf7;font-size:clamp(9px,1vw,12px);margin-top:.65em}
 .end-card .final-eternity{font-weight:bold;color:#ffb7ee}
 
@@ -146,3 +146,29 @@
 #lvlMenu.is-fusion-picker .choice-row:not(.choice-fusion){grid-column:1/-1}
 @media(max-width:610px){#lvlMenu.is-fusion-picker .choice-rows{grid-template-columns:1fr}}
 @media(max-width:380px){.neon-weapon-tile,.neon-skill{width:clamp(31px,12vw,44px)}}
+
+/* Readouts underneath vitals do not steal input. */
+.pilot-metrics{color:#d8e9f7;background:#0a1323eb;border:1px solid #3d5974;box-shadow:2px 3px #050915;pointer-events:none}
+.pilot-metrics h2{margin:0;padding:5px 8px;border-bottom:1px solid #35516c;color:#a4f6e5;font:800 clamp(7px,.85vw,11px)/1.2 ui-monospace,monospace}
+.pilot-metrics h2 i{display:inline-block;width:5px;height:5px;margin-right:4px;background:#a4f6e5}
+.pilot-metrics dl{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));font:700 clamp(7px,.76vw,10px)/1.25 ui-monospace,monospace}
+.pilot-metrics dl div{display:grid;gap:2px;padding:4px 7px;border:1px solid #26384c50;min-width:0}
+.pilot-metrics dt,.pause-metrics dt{color:#a7bfd4}
+.pilot-metrics dd,.pause-metrics dd{margin:0;color:#e5fff9;font-variant-numeric:tabular-nums}
+#pauseMenu{padding:10px;overflow:auto;place-content:safe center}
+.pause-console{width:min(610px,92vw);padding:clamp(10px,2.1vw,22px);text-align:left;background:#101b30;border:2px solid #75c4c6;box-shadow:5px 6px #050812,inset 0 0 0 3px #23374e}
+.pause-console header small{font-size:clamp(9px,1.5vw,12px);color:#92eedd}
+.pause-console h3{margin:4px 0 12px}
+.pause-metrics{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.pause-metrics div{padding:7px;min-width:0;background:#0b1528;border-left:2px solid #527f9a}
+.pause-metrics dt{font-size:clamp(9px,1.3vw,12px);line-height:1.15}
+.pause-metrics dd{margin-top:4px;font-size:clamp(13px,2vw,20px);font-weight:800}
+#pauseMenu .pause-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}
+#pauseMenu .pause-actions button{width:100%;margin:0;line-height:1.1;text-align:left;background:#15273d}
+#pauseMenu .pause-actions #quitBtn{border-color:#b65b7b}
+#pauseMenu .pause-actions #quitBtn small{color:#ffacd0}
+#pauseMenu .pause-actions button:focus-visible{outline:2px solid #b1fff1}
+#lvlMenu .choice-remove{border-color:#d587aa!important}
+@media(min-width:1000px){.pilot-metrics dl{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:450px){.pilot-metrics dl div{padding:2px 3px;letter-spacing:0}.pilot-metrics h2{padding:3px;letter-spacing:0}.pause-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:500px){.pause-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.pilot-metrics dl div{padding:1px 3px}.pause-metrics div{padding:4px}}

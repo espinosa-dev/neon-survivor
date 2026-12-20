@@ -174,10 +174,10 @@ test('both fields have zero outside drift and a smooth capped pull toward their 
   }
 });
 test('browser global renders transition tile buffers and satellite progress into the viewport', () => {
-  let created = 0, images = 0, stops = 0; const labels=[];
+  let created = 0, images = 0, stops = 0; const labels=[], draws=[];
   const fake = () => ({
     createLinearGradient: () => ({ addColorStop: () => stops++ }), createRadialGradient: () => ({ addColorStop() {} }),
-    drawImage() { images++ }, fillRect() {}, beginPath() {}, arc() {}, stroke() {},
+    drawImage(...args) { images++; draws.push(args) }, fillRect() {}, beginPath() {}, arc() {}, stroke() {},
     save() {}, restore() {}, translate() {}, rotate() {}, ellipse() {}, strokeText() {}, fillText(t) { labels.push(t) }
   });
   const sandbox = { window: {}, document: { createElement: () => { created++; return { getContext: fake } } } };
@@ -186,8 +186,80 @@ test('browser global renders transition tile buffers and satellite progress into
   const browser = sandbox.window.NeonWorld, c = fake(), cam = { x: -650, y: -430 };
   browser.drawWorld(c, cam, 1300, 900, seed);
   assert.ok(created > 0 && images === created && stops > 0);
-  const cacheCount = created; browser.drawWorld(c, cam, 1300, 900, seed); assert.equal(created, cacheCount);
+  const before = draws.splice(0), cacheCount = created;
+  browser.drawWorld(c, cam, 1300, 900, seed, 7);
+  assert.equal(created, cacheCount, 'animation reuses cached obstacle sprites');
+  assert.equal(draws.length, before.length);
+  assert.ok(draws.some(([canvas,x,y],i) => canvas === before[i][0] && (x !== before[i][1] || y !== before[i][2])));
+  assert.ok(draws.some(([canvas,x,y],i) => canvas === before[i][0] && x === before[i][1] && y === before[i][2]));
   const o = getSatellite(browser, seed), live = browser.createRun();
   live.tick(1 / 60, seed, [makePlayer(o.x, o.y)]);
   live.draw(c, { x: o.x - 80, y: o.y - 80 }, 160, 160, seed, 4); assert.ok(labels.some(label=>label.startsWith('RECLAMANDO ')));
+});
+
+test('TON 618 is one deterministic distant landmark per seed, without overlap or immediate contact damage', () => {
+  for (const s of [0, seed, 762, 1575]) {
+    const found = [];
+    for (let gy = -25; gy <= 25; gy++) for (let gx = -25; gx <= 25; gx++) {
+      const o = world.objectAt(gx, gy, s);
+      if (o?.type === 'ton618') found.push(o);
+    }
+    assert.equal(found.length, 1);
+    const [ton] = found;
+    assert.ok(Math.hypot(ton.x - 96, ton.y - 96) > 1600);
+    assert.ok(world.isHazard(ton.x, ton.y, 0, s));
+    assert.equal(world.solid(ton.x, ton.y, 13, s), false);
+    assert.equal(world.tonAt(ton.x + ton.r, ton.y, s)?.id, ton.id);
+    assert.equal(world.tonAt(ton.x + ton.r + 1, ton.y, s), null);
+    let hurts = 0;
+    world.createRun().tick(1 / 60, s, [makePlayer(ton.x, ton.y)], { hurt: () => hurts++ });
+    assert.equal(hurts, 0, 'capture has to trigger the encounter, not hidden contact damage');
+  }
+});
+function findTON(api, s) {
+  for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) {
+    const o = api.objectAt(x, y, s);
+    if (o?.type === 'ton618') return o;
+  }
+  throw new Error('Missing TON 618');
+}
+test('TON 618 catches pilots and enemies, smoothly fades outward, and beats ordinary wells', () => {
+  const ton = findTON(world, seed), regular = world.objectAt(2, 1, seed), dt = 1 / 60;
+  const embed = (o, d) => makePlayer(o.x + d, o.y);
+  const far = embed(ton, ton.gravity + .001), edge = embed(ton, ton.gravity - 20);
+  const pilot = embed(ton, ton.r + 5), enemy = embed(ton, ton.r + 5), normal = embed(regular, regular.r + 5);
+  world.applyTONGravity(far, dt, seed);
+  assert.equal(far.x, ton.x + ton.gravity + .001);
+  world.applyTONGravity(edge, dt, seed);
+  assert.ok(ton.x + ton.gravity - 20 - edge.x > 0 && ton.x + ton.gravity - 20 - edge.x < .1);
+  world.applyGravity(pilot, dt, seed); world.applyTONGravity(enemy, dt, seed);
+  assert.equal(world.tonAt(pilot.x, pilot.y, seed)?.id, ton.id);
+  assert.equal(world.tonAt(enemy.x, enemy.y, seed)?.id, ton.id);
+  assert.equal(enemy.x, pilot.x);
+  world.applyGravity(normal, dt, seed);
+  assert.ok(ton.x + ton.r + 5 - pilot.x > 5 * (regular.x + regular.r + 5 - normal.x));
+  assert.ok(pilot.x >= ton.x, 'cannot be slingshot through the horizon in one tick');
+});
+test('gas draws moving cloud lobes instead of a ring or label, while TON has its own signature', () => {
+  const ton = findTON(world, seed);
+  let gas;
+  for (let y = -12; y <= 12 && !gas; y++) for (let x = -12; x <= 12; x++) {
+    const o = world.objectAt(x, y, seed);
+    if (o?.type === 'gas') { gas = o; break; }
+  }
+  assert.ok(gas);
+  const labels = [], fills = [], arcs = [];
+  const c = { save(){}, restore(){}, fillRect(...p){fills.push(p)}, strokeText(){}, fillText(t){labels.push(t)},
+    beginPath(){}, arc(...p){arcs.push(p)}, stroke(){}, createRadialGradient(){return {addColorStop(){}}} };
+  const state = world.createRun();
+  state.draw(c, {x:gas.x - 1,y:gas.y - 1},2,2,seed,0);
+  assert.ok(fills.length >= 10);
+  assert.equal(labels.some(t => /gas|ralentiz/i.test(t)), false);
+  assert.equal(arcs.some(([x,y])=>x===gas.x&&y===gas.y),false);
+  const first = fills.splice(0, 10);
+  fills.length = 0;
+  state.draw(c, {x:gas.x - 1,y:gas.y - 1},2,2,seed,8);
+  assert.notDeepEqual(fills.slice(0,10),first);
+  state.draw(c, {x:ton.x - 1,y:ton.y - 1},2,2,seed,0);
+  assert.ok(labels.includes('TON 618'));
 });

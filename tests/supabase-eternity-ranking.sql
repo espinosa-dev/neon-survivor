@@ -55,9 +55,9 @@ begin
   perform public.neon_submit_eternity(b,1220,400,15,0,'host',200);
   perform public.neon_submit_eternity(c,1210,350,18,0,'guest',200);
   roster := public.neon_rankings()->'eternity';
-  if (select count(*) from jsonb_array_elements(roster) x where x->>'name'='eternity_one') <> 1
+  if (select count(*) from jsonb_array_elements(roster) x where x->>'name'='eternity_one') <> 3
     or not exists (select from jsonb_array_elements(roster) x where x->>'name'='eternity_one' and x->>'time'='1210' and x->>'eternityDamage'='200') then
-    raise exception 'No conserva una sola marca por piloto ni desempata por menor tiempo: %',roster;
+    raise exception 'No conserva las tres partidas de un piloto ni desempata por menor tiempo: %',roster;
   end if;
 end;
 $$;

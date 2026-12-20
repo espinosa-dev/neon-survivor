@@ -100,3 +100,18 @@ test('Eternity speeds up beyond the last phase, with two distinct summoner arche
     assert.equal(E.echoType(90,4),'forge');
     assert.notEqual(E.echoBroods.matriarch.minion,E.echoBroods.forge.minion);
 });
+
+test('fury and concurrent Echo capacity keep increasing past the vulnerable phase', () => {
+    const times = [0, 52, 104, 180, 600, 720, 1200, 1260, 1560, 1920, 9000];
+    const rage = times.map(t => E.finalRage(t)), echo = times.map(t => E.echoPressure(t, 4));
+    for (let i = 1; i < times.length; i++) {
+        assert.ok(rage[i].damageScale > rage[i-1].damageScale);
+        assert.ok(rage[i].specialInterval < rage[i-1].specialInterval);
+        assert.ok(rage[i].shotInterval < rage[i-1].shotInterval);
+        assert.ok(echo[i].cap - echo[i-1].cap <= 2 && echo[i].cap >= echo[i-1].cap);
+    }
+    assert.ok(E.echoPressure(1560,1).cap > E.echoPressure(1200,1).cap);
+    assert.ok(E.echoPressure(1560,1).interval < E.echoPressure(1200,1).interval);
+    assert.ok(echo.at(-1).cap <= 9 && echo.at(-1).minionCap <= 24 && echo.at(-1).interval >= 2.9);
+    assert.ok(rage.at(-1).warningScale >= .87);
+});
