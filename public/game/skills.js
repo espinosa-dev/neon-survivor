@@ -42,11 +42,12 @@
         slots[i] = { ids: [id], ranks: { [id]: 1 }, left: 0, total: 0 };
         return true;
     }
-    // A fused slot is one build choice: remove it atomically, along with its cooldown.
-    function remove(slots, index) {
-        if (!Number.isInteger(index) || index < 0 || index >= slots.length || !slots[index]) return false;
-        slots[index] = null;
-        return true;
+    // Preserve loadout positions so a pilot can configure only the second unlock.
+    function normalizeExclusions(ids) {
+        if (!Array.isArray(ids)) return [null, null];
+        const safe = id => typeof id === 'string' && Object.hasOwn(catalog, id) ? id : null;
+        const first = safe(ids[0]), second = safe(ids[1]);
+        return [first, second !== first ? second : null];
     }
     function upgrade(slots, id) {
         const slot = slots.find(s => s?.ids.includes(id));
@@ -184,10 +185,10 @@
         }
     }
     // Front-load the four slots, then reserve at least every other level for passive-only cards.
-    function battleOffer(slots, level, random = Math.random) {
+    function battleOffer(slots, level, random = Math.random, exclusions = null) {
         if (level < 2 || (level > 5 && level % 2 !== 0)) return null;
-        const owned = idsOf(slots);
-        const fresh = slots.includes(null) ? Object.keys(catalog).filter(id => !owned.includes(id)) : [];
+        const blocked = normalizeExclusions(exclusions), owned = idsOf(slots).filter(id => !blocked.includes(id));
+        const fresh = slots.includes(null) ? Object.keys(catalog).filter(id => !blocked.includes(id) && !owned.includes(id)) : [];
         const upgrades = owned.map(id => ({ id, rank: rank(slots.find(s => s?.ids.includes(id)), id) }))
             .filter(x => x.rank < MAX);
         if (fresh.length) return { id: fresh[Math.floor(random() * fresh.length)], type: 'new' };
@@ -202,5 +203,7 @@
     }
     const rankName = n => n >= MAX ? 'MÁX.' : 'NV. ' + n;
     const label = slot => slot?.ids.map(id => catalog[id].name + ' · ' + rankName(rank(slot,id))).join(' + ') || 'Hueco vacío';
-    window.NeonSkills = { catalog, MAX, create, clone, tick, acquire, remove, upgrade, castExtra, canFuse, fuse, use, label, rank, maxed, power, cooldown, idsOf, related, battleOffer, xpForLevel, rankName };
+    const api = Object.freeze({ catalog, MAX, create, clone, tick, acquire, normalizeExclusions, upgrade, castExtra, canFuse, fuse, use, label, rank, maxed, power, cooldown, idsOf, related, battleOffer, xpForLevel, rankName });
+    if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    else window.NeonSkills = api;
 })();

@@ -30,14 +30,19 @@
   };
   const EXTENDED_STATS = ['regen', 'armor', 'ability'];
   const TRAINING_STATS = ['xp','mag'];
-  const WEAPON_PRICE = 10000, AUTO_SKILL_PRICE = 3000, Ships = window.NeonShipEncounters;
+  const WEAPON_PRICE = 10000, AUTO_SKILL_PRICE = 3000, EXCLUSION_PRICES = [3000, 6000], Ships = window.NeonShipEncounters;
   const DEFAULT_SETTINGS = { sound: true, graphics: 'high', shake: true, controls: 'both' };
   const LOCAL_KEY = 'neon-survivor.hangar.local.v1', SETTINGS_KEY = 'neon-survivor.settings.v1';
   function read(key) { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
   function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true } catch { return false } }
   function cleanProfile(o = {}) {
     const x = o && typeof o === 'object' ? o : {}, skins = Array.isArray(x.skins) ? [...new Set(['default', ...x.skins.filter(s => Object.hasOwn(SKINS, s))])] : ['default'];
-    return { neons: cap(x.neons), skins, skin: skins.includes(x.skin) ? x.skin : 'default', ...Object.fromEntries(Object.keys(STATS).map(id => [id, cap(x[id], 5)])), starterSlots: cap(x.starterSlots, 2), starter: window.NeonSuits.normalizeStarter(x.starter, cap(x.starterSlots, 2)),
+    const starter = window.NeonSuits.normalizeStarter(x.starter, cap(x.starterSlots, 2));
+    const skillExclusionUnlocked = cap(x.skillExclusionUnlocked, 2);
+    const skillExclusions = (window.NeonSkills?.normalizeExclusions?.(x.skillExclusions) || [null,null])
+      .map((id, i) => i < skillExclusionUnlocked && !starter.includes(id) ? id : null);
+    return { neons: cap(x.neons), skins, skin: skins.includes(x.skin) ? x.skin : 'default', ...Object.fromEntries(Object.keys(STATS).map(id => [id, cap(x[id], 5)])), starterSlots: cap(x.starterSlots, 2), starter,
+      skillExclusionUnlocked, skillExclusions, hasSkillExclusions: Number.isInteger(x.skillExclusionUnlocked),
       primaryUnlocked: x.primaryUnlocked === true, primaryWeapon: x.primaryUnlocked === true ? Ships.normalizeWeapon(x.primaryWeapon) : 'standard',
       autoSkillUnlocked: x.autoSkillUnlocked === true, autoSkill: x.autoSkillUnlocked === true && x.autoSkill === true,
       hasAutoSkill: typeof x.autoSkillUnlocked === 'boolean', hasPrimaryWeapon: typeof x.primaryUnlocked === 'boolean', hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 3), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 4) : null }
@@ -332,6 +337,7 @@
   function selectStarter(index, id) {
     return doAction(async () => {
       const current = profile(), next = id || null;
+      if (next && current.skillExclusions.includes(next)) throw Error('Quita primero la exclusión de esa habilidad.');
       if (current.starterSlots <= index ||
         next && (!Cosmetics.starterIds.includes(next) || current.starter[1-index] === next)) {
         throw Error('Elige una habilidad distinta para cada ranura desbloqueada.');
@@ -368,7 +374,7 @@
         const catalog = window.NeonSkills?.catalog || {};
         for (const id of Cosmetics.starterIds) {
           const option=elem('option','',catalog[id]?.name || id); option.value=id;
-          option.disabled=p.starter[1-index]===id;
+          option.disabled=p.starter[1-index]===id || p.skillExclusions.includes(id);
           pick.append(option);
         }
         pick.value=p.starter[index] || ''; pick.disabled=unavailable;
@@ -393,7 +399,7 @@
         const next = { ...current };
         if (id === null) { next.neons -= WEAPON_PRICE; next.primaryUnlocked = true; }
         else next.primaryWeapon = id;
-        if (!save(LOCAL_KEY, { profile: next, rows: localRows })) throw Error('No se pudo guardar el equipamiento.');
+        if (!save(LOCAL_KEY, { profile: next, rows: localRows, history: localHistory })) throw Error('No se pudo guardar el equipamiento.');
         local = next; saveOK = true;
       }
       return id === null ? 'Selector desbloqueado. Ya puedes elegir tu arma principal.' : Ships.firePlan(id).name + ' equipada para la próxima partida.';
@@ -435,7 +441,7 @@
       } else {
         const next = { ...current, autoSkill: enabled ?? true };
         if (enabled === null) { next.neons -= AUTO_SKILL_PRICE; next.autoSkillUnlocked = true; }
-        if (!save(LOCAL_KEY, { profile: next, rows: localRows })) throw Error('No se pudo guardar la preferencia.');
+        if (!save(LOCAL_KEY, { profile: next, rows: localRows, history: localHistory })) throw Error('No se pudo guardar la preferencia.');
         local = next; saveOK = true;
       }
       return enabled === false ? 'Autohabilidad desactivada para la próxima partida.' : 'Autohabilidad activada para la próxima partida.';
@@ -457,6 +463,65 @@
     }
     group.append(card);
     group.append(elem('p','module-caption',unavailable ? 'Disponible cuando se actualice el servidor.' : 'Se aplica al inicio de la siguiente partida.'));
+    return group;
+  }
+  function changeSkillExclusion(index, skill, buying = false) {
+    return doAction(async () => {
+      const remote = isCloud(), current = remote ? account : cleanProfile(read(LOCAL_KEY)?.profile ?? local);
+      if (remote && !current?.hasSkillExclusions) throw Error('Las exclusiones aún no están disponibles en esta versión del servidor.');
+      if (index !== 0 && index !== 1) throw Error('Ranura desconocida.');
+      const price = EXCLUSION_PRICES[index];
+      const next = { ...current, skillExclusions: [...current.skillExclusions] };
+      if (buying) {
+        if (current.skillExclusionUnlocked !== index || current.neons < price) throw Error('No puedes desbloquear esta ranura.');
+        next.skillExclusionUnlocked++; next.neons -= price;
+      } else {
+        if (index >= current.skillExclusionUnlocked) throw Error('Desbloquea primero esta ranura.');
+        if (skill && (!Object.hasOwn(window.NeonSkills.catalog, skill) || current.skillExclusions[1-index] === skill || current.starter.includes(skill))) {
+          throw Error('Elige una habilidad distinta que no esté equipada como inicial.');
+        }
+        next.skillExclusions[index] = skill;
+      }
+      if (remote) {
+        const receipt = buying ? await cloud().buySkillExclusion(index) : await cloud().setSkillExclusion(index, skill);
+        account = cleanProfile({ ...account, ...receipt });
+      } else {
+        if (!save(LOCAL_KEY, { profile: next, rows: localRows, history: localHistory })) throw Error('No se pudo guardar la exclusión.');
+        local = next; saveOK = true;
+      }
+      return buying ? 'Ranura desbloqueada. Ya puedes elegir una habilidad.' : skill ? 'No aparecerá en tu próxima partida.' : 'Exclusión vacía.';
+    });
+  }
+  function renderSkillExclusions(p) {
+    const group = put(elem('section','starter-training loadout-training skill-exclusions'), elem('h3','','EXCLUIR HABILIDADES'),
+      elem('p','module-caption','Elige hasta dos habilidades que no quieres que salgan al subir de nivel. Cambia o vacía la selección gratis antes de jugar.'));
+    const unavailable = isCloud() && !p.hasSkillExclusions;
+    if (unavailable) group.append(elem('p','module-caption','Disponible cuando se actualice el servidor.'));
+    const catalog = window.NeonSkills?.catalog || {};
+    const names = Object.keys(catalog).sort((a,b) => catalog[a].name.localeCompare(catalog[b].name, 'es'));
+    for (const [index, price] of EXCLUSION_PRICES.entries()) {
+      const name = 'Exclusión ' + (index + 1);
+      const card = put(elem('article','shop-item'), elem('b','',name));
+      if (p.skillExclusionUnlocked <= index) {
+        const buy = pricedButton(price, 'Desbloquear', changeSkillExclusion(index, null, true),
+          unavailable || p.skillExclusionUnlocked !== index || p.neons < price);
+        buy.setAttribute('aria-label','Desbloquear ' + name.toLowerCase() + ' por ' + num(price) + ' neones');
+        if (index > p.skillExclusionUnlocked) card.append(elem('p','','Desbloquea primero la Exclusión 1.'));
+        card.append(buy);
+      } else {
+        const picker = elem('select','starter-pick');
+        picker.setAttribute('aria-label', name);
+        const empty = elem('option','','Ninguna habilidad excluida'); empty.value=''; picker.append(empty);
+        for (const id of names) {
+          const option = elem('option','',catalog[id].name + (p.starter.includes(id) ? ' · inicial equipada' : ''));
+          option.value = id; option.disabled = p.starter.includes(id) || p.skillExclusions[1-index] === id; picker.append(option);
+        }
+        picker.value = p.skillExclusions[index] || ''; picker.disabled = unavailable;
+        picker.addEventListener('change', () => void changeSkillExclusion(index,picker.value || null)());
+        card.append(picker);
+      }
+      group.append(card);
+    }
     return group;
   }
   function renderUpgrades() {
@@ -481,7 +546,7 @@
     }
     const notices = [];
     if (!isCloud() && !saveOK) notices.push(elem('p', 'module-caption', 'El navegador no permite guardar las mejoras al cerrar.'));
-    stats.append(renderStarterTraining(p), renderWeaponTraining(p), renderAutoSkillTraining(p));
+    stats.append(renderStarterTraining(p), renderWeaponTraining(p), renderAutoSkillTraining(p), renderSkillExclusions(p));
     stats.className = 'upgrade-purchases';
     stats.tabIndex = 0;
     stats.setAttribute('aria-label', 'Mejoras permanentes');
@@ -710,7 +775,7 @@
     if (panel === 'partidas' || panel === 'ranking') render();
     output.textContent = '+' + num(reward) + ' NEONES' + (x.abandoned ? ' · RETIRADA (50 %)' : '')
   }
-  window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], weapon: p.primaryWeapon, autoSkill: p.autoSkill, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
+  window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], skillExclusions: [...p.skillExclusions], weapon: p.primaryWeapon, autoSkill: p.autoSkill, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
   connectStatus();
   if (cloud()?.ready) Promise.resolve(cloud().ready()).then(() => { connectStatus(); if (panel === 'account' && !busy) render(); return refresh() }).catch(() => { });
 })();

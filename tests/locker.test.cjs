@@ -33,7 +33,7 @@ function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile
     const window = { NeonSpriteArt: {drawPilot: (_ctx,_x,_y,suit)=>portraits.push(suit)}, NeonCloud: cloud, dispatchEvent() {}, addEventListener() {} };
     const context = createContext({ window, document: doc, CustomEvent: class {},
         localStorage: { getItem: k => values.get(k), setItem: (k, v) => values.set(k, v) } });
-    for(const f of ['game/suits.js','game/ship-encounters.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
+    for(const f of ['game/suits.js','game/ship-encounters.js','game/skills.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
     return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), wallet: id('wallet'), status: id('hangarMessage'), name:id('pilotName'), portraits, triggers, values };
 }
 const itemStarts = (view, name) => view.body.find(e => e.tag === 'article' && e.text.trimStart().startsWith(name)).find(e => e.tag === 'button');
@@ -316,4 +316,29 @@ test('online Autohabilidad persists its server receipt without spending guest ne
     await view.body.find(e=>e['aria-label']==='Desactivar Autohabilidad').click();
     assert.deepEqual(calls,[null,false]);assert.equal(view.api.loadout().autoSkill,false);
     assert.equal(view.wallet.textContent,'1');assert.equal(hangar({},null,view.values).wallet.textContent,'42');
+});
+
+test('hangar skill exclusions unlock once in order, ignore locked or conflicting loadouts, and persist', async () => {
+    const seed = { neons: 9000, starterSlots: 1, starter: ['dash', null], skillExclusions: ['nova', 'solar'] };
+    const view = hangar(seed);
+    assert.deepEqual(Array.from(view.api.loadout().skillExclusions), [null,null]);
+    await view.triggers.upgrades.click();
+    const group = () => view.body.find(e => e.className?.includes('skill-exclusions'));
+    const card = i => group().children.filter(e => e.tag==='article')[i];
+    const buy = i => card(i).find(e => e.tag==='button');
+    const pick = i => card(i).find(e => e.tag==='select');
+    assert.equal(buy(1).disabled,true);
+    await buy(0).click();
+    assert.equal(view.wallet.textContent,'6.000');
+    assert.equal(pick(0).children.find(x=>x.value==='dash').disabled,true);
+    const change = async(i,id) => {const e=pick(i);e.value=id;await e.listeners.change();await new Promise(r=>setImmediate(r));};
+    await change(0,'nova');await buy(1).click();await change(1,'starfall');
+    assert.equal(view.wallet.textContent,'0');
+    assert.equal(pick(1).children.find(x=>x.value==='nova').disabled,true);
+    assert.deepEqual(Array.from(view.api.loadout().skillExclusions),['nova','starfall']);
+    const reloaded = hangar(undefined,undefined,view.values);
+    assert.deepEqual(Array.from(reloaded.api.loadout().skillExclusions),['nova','starfall']);
+    await change(0,'');
+    assert.deepEqual(Array.from(view.api.loadout().skillExclusions),[null,'starfall']);
+    assert.equal(view.wallet.textContent,'0');
 });

@@ -21,8 +21,8 @@ function fixture() {
 }
 
 test('new skills enter the battle offer pool and have four distinct recharge/power ranks', () => {
-    const slots = skills.create();
     for (const id of extra) {
+        const slots = skills.create();
         const ids = Object.keys(skills.catalog), i = ids.indexOf(id);
         assert.equal(skills.battleOffer(slots, 2, () => (i + .5) / ids.length).id, id);
         assert.equal(skills.acquire(slots, id), true);
@@ -35,24 +35,24 @@ test('new skills enter the battle offer pool and have four distinct recharge/pow
             skills.tick(slots, last);
             assert.equal(skills.upgrade(slots, id), rank !== 4);
         }
-        assert.equal(skills.remove(slots, 0), true);
     }
 });
-test('removing a fused slot clears both IDs and cooldown without touching adjacent slots', () => {
+test('normalizes at most two saved exclusions without filling skipped or invalid positions', () => {
+    const nodeSkills = require('../public/game/skills.js');
+    assert.deepEqual(nodeSkills.normalizeExclusions(['nova','nova','cryo']), ['nova',null]);
+    assert.deepEqual(nodeSkills.normalizeExclusions([null,'solar']), [null,'solar']);
+    assert.deepEqual(nodeSkills.normalizeExclusions(['__proto__','harpoon']), [null,'harpoon']);
+    assert.deepEqual(nodeSkills.normalizeExclusions([{toString(){throw Error('not a string')}},'rail']), [null,'rail']);
+    assert.deepEqual(nodeSkills.normalizeExclusions({0:'dash',1:'nova'}), [null,null]);
+});
+test('filters exclusions before choosing new offers and ignores rank-ups of blocked IDs', () => {
     const slots = skills.create();
-    for (const id of ['solar', 'harpoon', 'nova']) assert.ok(skills.acquire(slots, id));
-    skills.use(slots, 1, 1, () => {});
-    assert.ok(skills.fuse(slots, 0, 1));
-    assert.deepEqual(Array.from(slots[0].ids), ['solar', 'harpoon']);
-    assert.ok(slots[0].left > 0);
-    assert.equal(skills.remove(slots, -1), false);
-    assert.equal(skills.remove(slots, '0'), false);
-    assert.ok(skills.remove(slots, 0));
-    assert.equal(slots[0], null);
-    assert.equal(skills.remove(slots, 0), false);
-    assert.deepEqual(Array.from(slots[2].ids), ['nova']);
-    assert.ok(skills.acquire(slots, 'harpoon', 0));
-    assert.equal(slots[0].left, 0);
+    const ids = Object.keys(skills.catalog), allowed = ids.slice(2);
+    for (const [i,id] of allowed.entries())
+        assert.equal(skills.battleOffer(slots, 2, () => (i + .5) / allowed.length, ids.slice(0,2)).id, id);
+    for (const id of ['dash','nova','cryo','aegis']) assert.ok(skills.acquire(slots, id));
+    assert.equal(skills.battleOffer(slots, 4, () => 0, ['dash','nova']).id, 'cryo');
+    assert.equal(skills.battleOffer(slots, 4, () => .999, ['dash','nova']).id, 'aegis');
 });
 test('Solar is directional and Impacto Astral rewards center hits without crossing target range', () => {
     const f = fixture();

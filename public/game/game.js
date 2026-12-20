@@ -18,7 +18,7 @@
     const actor = () => guests() ? players.find(p => p.id === (net?.slot ?? 1)) : players[0];
     const active = () => players.filter(p => p.hp > 0 && !p.offline);
     function closestPlayer(x, y) { let chosen = null, d = Infinity; for (const p of active()) { const q = (p.x - x) ** 2 + (p.y - y) ** 2; if (q < d) { d = q; chosen = p } } return chosen }
-    function makePlayer(id, provided = {}) { const spec = window.NeonSuits.startingStats(provided), slots = Skills.create(); if (Array.isArray(provided.starter)) provided.starter.slice(0,2).forEach((skill,index) => Skills.acquire(slots,skill,index)); return { id, ...spec, suit: window.NeonSuits?.normalize(provided.suit, provided.skin), skin: Object.hasOwn(window.NeonSuits.colours, provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp: spec.max, lvl: 1, xp: 0, next: Skills.xpForLevel(1), runUpgrades: {}, eternityDamage: 0, combat: { damageDealt: 0, damageTaken: 0, shotsFired: 0, skillsUsed: 0, echoKills: 0 }, baseStats: { ...spec }, inv: 0, dash: 0, slots, shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, rate: 1, multi: 1, pierce: 0, mag: spec.mag || 95, weapon: Ships.normalizeWeapon(provided.weapon), autoSkill: provided.autoSkill === true, burstLeft: 0, corrosion: null, orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
+    function makePlayer(id, provided = {}) { const spec = window.NeonSuits.startingStats(provided), slots = Skills.create(), skillExclusions = Skills.normalizeExclusions?.(provided.skillExclusions) || [null, null]; if (Array.isArray(provided.starter)) provided.starter.slice(0,2).forEach((skill,index) => { if (!skillExclusions.includes(skill)) Skills.acquire(slots,skill,index); }); return { id, ...spec, skillExclusions, suit: window.NeonSuits?.normalize(provided.suit, provided.skin), skin: Object.hasOwn(window.NeonSuits.colours, provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp: spec.max, lvl: 1, xp: 0, next: Skills.xpForLevel(1), runUpgrades: {}, eternityDamage: 0, combat: { damageDealt: 0, damageTaken: 0, shotsFired: 0, skillsUsed: 0, echoKills: 0 }, baseStats: { ...spec }, inv: 0, dash: 0, slots, shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, rate: 1, multi: 1, pierce: 0, mag: spec.mag || 95, weapon: Ships.normalizeWeapon(provided.weapon), autoSkill: provided.autoSkill === true, burstLeft: 0, corrosion: null, orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
     const moves = {
         solo: ['KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft', 'KeyS', 'ArrowDown', 'KeyW', 'ArrowUp'],
         p1: ['KeyD', null, 'KeyA', null, 'KeyS', null, 'KeyW', null],
@@ -116,25 +116,13 @@
         describe: p => Skills.label(p.slots[a]) + ' + ' + Skills.label(p.slots[b]) + ' · irreversible; ocupa la ranura ' + (a + 1),
         allowed: p => Skills.canFuse(p.slots, a, b), f: () => Skills.fuse(P.slots, a, b)
     });
-    const removeOffer = { n: 'ELIMINAR UNA HABILIDAD', iconId: 'removeSkill', removal: 'menu',
-        describe: p => (2 - (p.removalsUsed || 0)) + ' retiros disponibles · elige qué ranura liberar.',
-        allowed: p => (p.removalsUsed || 0) < 2 && p.slots.some(Boolean) };
-    const removeBack = { n: 'VOLVER A LAS MEJORAS', d: 'No se gasta ningún retiro.', iconId: 'back', removal: 'back' };
-    const removeSlots = Array.from({ length: 4 }, (_, i) => ({
-        n: 'ELIMINAR RANURA ' + (i + 1), removal: 'slot', iconId: 'removeSkill',
-        art: p => p.slots[i]?.ids || [],
-        describe: p => Skills.label(p.slots[i]) + ' · se perderán sus rangos y fusiones.',
-        allowed: p => removeOffer.allowed(p) && !!p.slots[i],
-        f: () => { if (Skills.remove(P.slots,i)) P.removalsUsed = (P.removalsUsed || 0) + 1; }
-    }));
-    let removalChoices = null;
-    const rewards = [...UPS, ...RIFT_UPS, ...Object.values(skillRewards).flatMap(v => Object.values(v)), ...fuseRewards, fuseMenu, fuseBack, ...WEAPON_UPS, removeOffer, ...removeSlots, removeBack];
+    const rewards = [...UPS, ...RIFT_UPS, ...Object.values(skillRewards).flatMap(v => Object.values(v)), ...fuseRewards, fuseMenu, fuseBack, ...WEAPON_UPS];
     const rewardOptions = list => list.map(o => ({ ...o, i: rewards.indexOf(o) }));
     function refreshLayers() { ['lvlMenu', 'pauseMenu', 'bossBar'].forEach(i => $(i).classList.add('hidden')); $('levelBanner').classList.remove('show') }
     function start(next = 'solo', worldSeed = (R() * 0x7fffffff) | 0, coopLoadout = {}) {
         run++; mode = next; seed = worldSeed; sector = ''; remoteBrief = null; remoteKeys = {}; replicateAt = 0; netWasActive = false;
         au = au || (window.AudioContext ? new AudioContext() : null); au?.resume().catch(() => { });
-        abandonedRun = false; guestInspect = false; removalChoices = null;
+        abandonedRun = false; guestInspect = false;
         show('game'); resize(); st = 'playing'; paused = false; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = []; keys = {}; T = 0; wave = 1; waveT = 0; kills = 0; score = 0; boss = null; spawnT = .65; shake = 0; hurtF = 0; opts = []; portal = null; arena = null; riftMode = false; riftWins = 0; mainTime = 0; nextPortalAt = RIFT_EVERY; nextPortalLevel = 7; portalGateAt = RIFT_MIN_GAP; riftPhase = ''; world = World.createRun?.(); finalStarted = false; rewarding = false; pickSerial = 0; upgradeFor = 0; rewardSeats = []; splitView = false; shipInside = ''; shipCleared = new Set(); shipRetryAt = 0; openingShip = pickOpeningShip(seed); arenaLeft = 0; syncPortalHint();
         try { void Promise.resolve(window.NeonCloud?.beginRun?.()).catch(console.error) } catch (e) { console.error(e) }
         const seats = mode === 'host' && Array.isArray(coopLoadout) ? coopLoadout : mode === 'solo' ? [] : [{ slot: 1, loadout: mode === 'host' ? coopLoadout : mode === 'local' ? upgrades() : {} }];
@@ -380,7 +368,7 @@
     function syncPortalHint() {
         const label = $('portalHint'); if (!label) return; const p = actor() || P;
         if (riftMode) {
-            if (boss?.darkness) { label.textContent = 'TON 618 · DERROTA A LA OSCURIDAD O PIERDES LA PARTIDA'; label.classList.remove('hidden'); return; }
+            if (boss?.darkness) { label.textContent = ''; label.classList.add('hidden'); return; }
             if (shipInside) { label.textContent = 'ABORDAJE · DERROTA AL JEFE'; label.classList.remove('hidden'); return; }
             if (riftPhase !== 'fight') { label.textContent = riftPhase === 'loot' ? 'RECOGE EL NÚCLEO DEL JEFE' : 'ELIGE LAS MEJORAS DEL BOTÍN'; label.classList.remove('hidden'); return }
             const y = arena ? Math.max(0, Math.ceil((arena.ship ? 140 : RIFT_TIME) - (T - arena.at))) : arenaLeft, t = y === null ? 'RUPTURA · DERROTA AL JEFE' : 'RUPTURA · ' + y + ' s · DERROTA AL JEFE';
@@ -607,12 +595,12 @@
     }
     function nextWave() { wave++; waveT = 0; bn('OLEADA ' + wave) }
     function showUpgrade(options, isRift, pick, recipient = actor() || P) {
-        const m = $('lvlMenu'), combining = options.some(o => o.fusion === 'pair'), removing = options.some(o => o.removal === 'slot'), title = removing ? 'LIBERAR UNA RANURA' : combining ? 'ELIGE DOS RANURAS' : isRift ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + recipient.lvl + '!';
+        const m = $('lvlMenu'), combining = options.some(o => o.fusion === 'pair'), title = combining ? 'ELIGE DOS RANURAS' : isRift ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + recipient.lvl + '!';
         m.innerHTML = '<section class="choice-console"><header><span>◆ ' + (isRift ? 'RECOMPENSA DE RUPTURA' : 'MEJORA DE COMBATE') + (players.length > 1 ? ' · P' + (recipient.id + 1) : '') + '</span><h3 id="choiceTitle">' + title + '</h3></header><div class="choice-rows">' + options.map((o, i) => {
             const nextRank = o.nextRank?.(recipient), maxRank = nextRank === Skills.MAX;
             const id = o.skill || o.iconId, ids = o.art?.(recipient) || (id ? [id] : []);
-            const key = o.fusion === 'back' || o.removal === 'back' ? 'ESC' : mode === 'local' && recipient.id === 1 ? ['7','8','9','0','N5','N6'][i] : i + 1;
-            return '<button type="button" class="choice-row' + (o.fusion === 'pair' ? ' choice-fusion' : '') + (maxRank ? ' choice-max' : '') + (o.removal && o.removal !== 'back' ? ' choice-remove' : '') + '" data-i="' + i + '"><span class="choice-icon' + (ids.length ? ' pixel-icon-grid' : '') + (ids.length > 1 ? ' is-fused' : '') + '" aria-hidden="true">' + (ids.length ? iconMarkup(ids) : o.icon || (isRift ? '◈' : '◆')) + '</span><span class="choice-copy">' +
+            const key = o.fusion === 'back' ? 'ESC' : mode === 'local' && recipient.id === 1 ? ['7','8','9','0','N5','N6'][i] : i + 1;
+            return '<button type="button" class="choice-row' + (o.fusion === 'pair' ? ' choice-fusion' : '') + (maxRank ? ' choice-max' : '') + '" data-i="' + i + '"><span class="choice-icon' + (ids.length ? ' pixel-icon-grid' : '') + (ids.length > 1 ? ' is-fused' : '') + '" aria-hidden="true">' + (ids.length ? iconMarkup(ids) : o.icon || (isRift ? '◈' : '◆')) + '</span><span class="choice-copy">' +
                 (nextRank ? '<span class="choice-rank">' + (maxRank ? 'NIVEL MÁXIMO' : 'SUBE A NIVEL ' + nextRank) + '</span>' : '') +
                 '<b>' + o.n + '</b><small>' + (o.describe ? o.describe(recipient) : o.d) + '</small></span><kbd>' + key + '</kbd></button>';
         }).join('') + '</div></section>';
@@ -641,7 +629,6 @@
             rewardSeats = players.filter(p => !p.offline).map(p => p.id);
             recipient = players.find(p => p.id === rewardSeats[0]) || P;
         }
-        removalChoices = null;
         st = 'levelup'; rewarding = fromRift; upgradeFor = recipient.id; pickSerial++; sfx('lvl');
         if (fromRift) {
             const fusions = fuseRewards.filter(o => o.allowed(recipient));
@@ -654,10 +641,8 @@
                 : recipient.lvl > 3 && recipient.lvl % 3 === 0 && arsenal.length ? arsenal[(R() * arsenal.length) | 0] : null;
             const pool = [...passives, ...arsenal].filter(o => o !== extra);
             for (let i = pool.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]] }
-            const skill = Skills.battleOffer(recipient.slots, recipient.lvl, R);
-            const remove = removeOffer.allowed(recipient) && recipient.lvl >= 12
-                && (recipient.lvl === 12 || recipient.lvl === 24 || R() < .105);
-            const fixed = [...(skill ? [skillRewards[skill.id][skill.type]] : []), ...(extra ? [extra] : []), ...(remove ? [removeOffer] : [])];
+            const skill = Skills.battleOffer(recipient.slots, recipient.lvl, R, recipient.skillExclusions);
+            const fixed = [...(skill ? [skillRewards[skill.id][skill.type]] : []), ...(extra ? [extra] : [])];
             opts = rewardOptions([...fixed, ...pool.slice(0, 3 - fixed.length)]);
         }
         if (hosting() && recipient.id !== 0) waitForPilot(recipient.id);
@@ -669,18 +654,8 @@
         if (recipient && !recipient.offline) {
             if (opts[i].fusion === 'menu' || opts[i].fusion === 'back') { openLvl(true, recipient, opts[i].fusion === 'menu'); return; }
             if (opts[i].allowed && !opts[i].allowed(recipient)) return;
-            if (opts[i].removal === 'menu' || opts[i].removal === 'back') {
-                if (opts[i].removal === 'menu') {
-                    removalChoices = opts; opts = rewardOptions([...removeSlots.filter(o => o.allowed(recipient)), removeBack]);
-                } else { if (!removalChoices) return; opts = removalChoices; removalChoices = null; }
-                pickSerial++;
-                if (hosting() && recipient.id !== 0) waitForPilot(recipient.id);
-                else showUpgrade(opts, false, n => pickLv(n, recipient.id), recipient);
-                return;
-            }
             P = recipient; const down = P.hp <= 0; opts[i].f(); if (down) P.hp = 0;
         }
-        removalChoices = null;
         P = players[0]; $('lvlMenu').classList.add('hidden'); cv.focus?.({ preventScroll: true }); st = 'playing'; rewarding = false; last = performance.now();
         if (wasReward) {
             rewardSeats = rewardSeats.filter(id => id !== seat && !players.find(p => p.id === id)?.offline);
@@ -1079,6 +1054,8 @@
         if (boss) {
             $('bossBar').classList.toggle('is-eternal', !!boss.final);
             $('bossBar').classList.toggle('is-exposed', !!boss.exposed);
+            $('bossBar').classList.toggle('is-darkness', !!boss.darkness);
+            if (boss.darkness) $('eternityStatus').textContent = 'TON 618 · VENCE PARA ESCAPAR';
             $('bossFill').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
             if (boss.final) { const pDamage = Math.floor(p.eternityDamage || 0).toLocaleString('es-ES'); $('eternityStatus').textContent = (mode === 'local' ? 'P1 ' + pDamage + ' · P2 ' + Math.floor(players[1].eternityDamage || 0).toLocaleString('es-ES') : 'TU DAÑO ' + pDamage) + (players.length > 1 ? ' · EQUIPO ' + finalDamage().toLocaleString('es-ES') : '') + (boss.exposed ? ' · ' + Math.ceil(boss.hp).toLocaleString('es-ES') + ' PV · ×' + Foes.exposedDamageFactor : ' · NÚCLEO A LAS 40:00'); }
         }
@@ -1436,7 +1413,7 @@
             const player = players.find(p => p.id === slot);
             if (s.loadout && typeof s.loadout === 'object') {
                 if (net.transport !== 'cloud') netGuestLoadout = s.loadout;
-                if (hosting() && T < 2 && player && player.lvl === 1 && !player.remoteLoadoutSet && net.transport !== 'cloud') { const p = player, set = makePlayer(slot, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod, baseStats: set.baseStats, xpGain: set.xpGain, mag: set.mag, slots: set.slots, weapon: set.weapon, autoSkill: set.autoSkill, burstLeft: 0, shoot: 0, remoteLoadoutSet: true }) }
+                if (hosting() && T < 2 && player && player.lvl === 1 && !player.remoteLoadoutSet && net.transport !== 'cloud') { const p = player, set = makePlayer(slot, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod, baseStats: set.baseStats, xpGain: set.xpGain, mag: set.mag, slots: set.slots, skillExclusions: set.skillExclusions, weapon: set.weapon, autoSkill: set.autoSkill, burstLeft: 0, shoot: 0, remoteLoadoutSet: true }) }
             }
             if (!hosting() || !player || player.offline) return;
             const controls = remoteKeys[slot] = {}, actions = hostActions[slot] ||= emptyActions(); for (const k of Array.isArray(s.keys) ? s.keys : []) if (actionCodes.includes(k)) controls[k] = true;
@@ -1486,10 +1463,10 @@
         if (st === 'levelup' && !e.repeat) {
             const localSecond = mode === 'local' && upgradeFor === 1;
             let pick = -1;
-            if (e.code === 'Escape') pick = opts.findIndex(o => o.fusion === 'back' || o.removal === 'back');
+            if (e.code === 'Escape') pick = opts.findIndex(o => o.fusion === 'back');
             else if (localSecond) pick = ({ Digit7: 0, Digit8: 1, Digit9: 2, Digit0: 3 })[e.code] ?? (/^Numpad[1-6]$/.test(e.code) ? +e.code.at(-1) - 1 : -1);
             else if (/^Digit[1-6]$/.test(e.code)) pick = +e.code.at(-1) - 1;
-            if (pick >= 0 && pick < opts.length && (e.code === 'Escape' || opts[pick].fusion !== 'back' && opts[pick].removal !== 'back')) {
+            if (pick >= 0 && pick < opts.length && (e.code === 'Escape' || opts[pick].fusion !== 'back')) {
                 e.preventDefault();
                 if (guests()) { if (actor()?.id === upgradeFor) pickRemote(pick) } else pickLv(pick, localSecond ? 1 : 0);
             }

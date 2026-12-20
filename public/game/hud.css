@@ -125,7 +125,7 @@
 
 .game-screen .bossbar .eternity-status{display:none}
 .game-screen .bossbar.is-eternal:not(.is-exposed)>div{display:none}
-.game-screen .bossbar.is-eternal .eternity-status{display:block;color:#ffddf7;font-size:clamp(9px,1vw,12px);margin-top:.65em}
+.game-screen .bossbar.is-darkness .eternity-status,.game-screen .bossbar.is-eternal .eternity-status{display:block;color:#ffddf7;font-size:clamp(9px,1vw,12px);margin-top:.65em}
 .end-card .final-eternity{font-weight:bold;color:#ffb7ee}
 
 .pixel-icon-grid{display:grid;place-items:stretch;grid-template-columns:1fr;grid-template-rows:1fr}
@@ -168,7 +168,6 @@
 #pauseMenu .pause-actions #quitBtn{border-color:#b65b7b}
 #pauseMenu .pause-actions #quitBtn small{color:#ffacd0}
 #pauseMenu .pause-actions button:focus-visible{outline:2px solid #b1fff1}
-#lvlMenu .choice-remove{border-color:#d587aa!important}
 @media(min-width:1000px){.pilot-metrics dl{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:450px){.pilot-metrics dl div{padding:2px 3px;letter-spacing:0}.pilot-metrics h2{padding:3px;letter-spacing:0}.pause-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-height:500px){.pause-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.pilot-metrics dl div{padding:1px 3px}.pause-metrics div{padding:4px}}

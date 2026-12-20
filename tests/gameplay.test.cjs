@@ -10,7 +10,7 @@ window.__test={start,update,setPause,onPacket,updateLobby,actor,openLvl,attackPl
  get:()=>({upgradeFor,shipCleared,RG,P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
  set:o=>{if('mainTime' in o)mainTime=o.mainTime;if('t' in o)T=o.t;if('portal' in o)portal=o.portal;if('waveT' in o)waveT=o.waveT;if('spawnT' in o)spawnT=o.spawnT;}
 };})();`);
-function setup(finalStart, weapon, autoSkill) {
+function setup(finalStart, weapon, autoSkill, pilotConfig = {}) {
     const draws = new Proxy({}, { get: (target, k) => target[k] || (() => { }), set: (t, k, v) => (t[k] = v, true) });
     const map = new Map(), reports = [], listeners = {}; let starts = 0;
     function el(id) {
@@ -19,7 +19,7 @@ function setup(finalStart, weapon, autoSkill) {
         v.appendChild = () => {}; v.append = () => {}; if (id === 'gameCanvas') v.parentElement = el('game-surface'); map.set(id, v); return v;
     }
     const sandbox = {
-        window: { NeonCloud: { beginRun() { starts++ } }, NeonHangar: { settings: () => ({ sound: false, graphics: 'high', shake: false, controls: 'both' }), loadout: () => ({ skin: 'ion', weapon, autoSkill, hp: 2, dmg: 2, speed: 2, regen: 2, armor: 2, ability: 2 }), recordRun: r => reports.push(r) }, addEventListener: (k, fn) => listeners[k] = fn },
+        window: { NeonCloud: { beginRun() { starts++ } }, NeonHangar: { settings: () => ({ sound: false, graphics: 'high', shake: false, controls: 'both' }), loadout: () => ({ skin: 'ion', weapon, autoSkill, hp: 2, dmg: 2, speed: 2, regen: 2, armor: 2, ability: 2, ...pilotConfig }), recordRun: r => reports.push(r) }, addEventListener: (k, fn) => listeners[k] = fn },
         document: { body: { dataset: { eternityStartSeconds: finalStart } }, getElementById: el, createElement: () => el(Symbol()), addEventListener: () => { } },
         requestAnimationFrame() { }, ResizeObserver: class { observe() { } }, performance: { now: () => 2000 }, setTimeout() { }, clearTimeout() { }, setInterval() { return 1 }, clearInterval() { },
         localStorage: { getItem() { return '0' }, setItem() { } }, location: { protocol: 'http:', origin: 'http://localhost:3000' }, console
@@ -637,18 +637,48 @@ test('pilot flight stats count effective damage, bank on thrust and retain stats
     el('quitBtn').onclick();
     assert.equal(reports[0].abandoned,true);assert.equal(reports[0].damageDealt,40);assert.equal(reports[0].damageTaken,21);
 });
-test('removal can cancel without reroll or clear up to two separate slots per pilot',()=>{
-    const {g,skills}=setup();g.start('solo',17);const {P}=g.get();
-    for(const id of ['dash','nova','cryo','aegis'])skills.acquire(P.slots,id);
-    for(const level of [12,24]){
-        P.lvl=level;g.openLvl();
-        const choices=g.get().opts.map(x=>x.i);
-        const menu=g.get().opts.findIndex(x=>x.removal==='menu');assert.ok(menu>=0);g.pickLv(menu);
-        assert.equal(g.get().opts.filter(x=>x.removal==='slot').length, level===12?4:3);
-        g.pickLv(g.get().opts.findIndex(x=>x.removal==='back'));
-        assert.deepEqual(g.get().opts.map(x=>x.i),choices);
-        g.pickLv(menu);g.pickLv(0);
+test('solo and shared-keyboard runs snapshot exclusions and do not acquire a conflicting starter',()=>{
+    for (const mode of ['solo','local']) {
+        const selected=['dash','nova'], loadout={starter:['dash','aegis'],skillExclusions:selected};
+        const {g}=setup(undefined, undefined, undefined, loadout);g.start(mode,17);
+        const snapshot=g.get().players;
+        for (const p of snapshot) {
+            assert.deepEqual(Array.from(p.skillExclusions), ['dash','nova']);
+            assert.equal(p.slots[0],null);
+            assert.equal(p.slots[1].ids[0],'aegis');
+            p.lvl=3;
+            for(let i=0;i<60;i++){
+                g.openLvl(false,p);
+                const opts=g.get().opts;
+                assert.equal(opts.length,3);
+                assert.ok(opts.some(o=>o.skill));
+                assert.ok(opts.every(o=>!p.skillExclusions.includes(o.skill)));
+                assert.ok(opts.every(o=>!o.removal));
+            }
+        }
+        selected[0]='rail';
+        assert.equal(snapshot[0].skillExclusions[0],'dash','changes cannot alter the active run');
+        g.start(mode,17);
+        assert.equal(g.get().P.skillExclusions[0],'rail','starts a fresh run with updated settings');
+        assert.equal(g.get().P.slots[0].ids[0],'dash');
     }
-    assert.equal(P.removalsUsed,2);assert.equal(P.slots.filter(Boolean).length,2);
-    P.lvl=24;g.openLvl();assert.equal(g.get().opts.some(x=>x.removal==='menu'),false);
+});
+test('LAN and Internet hosts preserve each remote pilot\'s exclusions independently in snapshots',()=>{
+    for (const transport of ['lan','cloud']) {
+        const {g}=setup(undefined,undefined,undefined,{skillExclusions:['dash',null]}), frames=[];
+        g.connect({isHost:true,transport,send:f=>frames.push(structuredClone(f))});
+        const other={starter:['cryo','aegis'],skillExclusions:[null,'cryo']};
+        g.start('host',17,transport==='cloud' ? [{slot:1,loadout:other}] : {});
+        if(transport==='lan') g.onPacket({type:'input',loadout:other});
+        const [host,guest]=g.get().players;
+        assert.deepEqual(Array.from(host.skillExclusions), ['dash',null]);
+        assert.deepEqual(Array.from(guest.skillExclusions), [null,'cryo']);
+        assert.equal(guest.slots[0],null);assert.equal(guest.slots[1].ids[0],'aegis');
+        guest.lvl=3;
+        for(let i=0;i<60;i++){
+            g.openLvl(false,guest);
+            assert.ok(g.get().opts.every(o=>o.skill!=='cryo'));
+        }
+        g.sendSnapshot();assert.deepEqual(frames.at(-1).players[1].skillExclusions,[null,'cryo']);
+    }
 });
