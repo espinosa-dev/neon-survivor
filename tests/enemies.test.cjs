@@ -89,3 +89,14 @@ test('wave density climbs throughout normal survival without runaway live popula
     assert.ok(E.wavePlan(1000,4).cap<=156);
     assert.ok(rate(E.wavePlan(1000,4))<21);
 });
+
+test('Eternity speeds up beyond the last phase, with two distinct summoner archetypes',()=>{
+    const times=[0,52,104,156,240,600], plans=times.map(t=>E.echoPressure(t,4));
+    assert.ok(plans.every((p,i)=>!i||p.interval<plans[i-1].interval));
+    assert.ok(plans.every((p,i)=>!i||p.cap>=plans[i-1].cap));
+    assert.equal(plans[0].cap,1);assert.equal(plans.at(-1).cap,5);
+    assert.ok(plans.at(-1).interval>5&&plans.at(-1).interval<6);
+    assert.equal(E.echoType(20,1),'reaver');assert.equal(E.echoType(41,1),'matriarch');
+    assert.equal(E.echoType(90,4),'forge');
+    assert.notEqual(E.echoBroods.matriarch.minion,E.echoBroods.forge.minion);
+});

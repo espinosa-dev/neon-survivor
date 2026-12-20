@@ -358,10 +358,61 @@
     const phaseAt = b => Foes.finalPhase([1, .75, .5, .25][Math.min(3, Math.floor(b.t / 52))]);
     function finalName(b) { return b.nm + ' ∞ · ' + phaseAt(b).name; }
     function makeEternityEcho(type, origin) {
-        spawn(type, origin);
-        const e = E.at(-1), hp = Foes.finalHealth(Math.max(...players.map(p => p.lvl)), players.length);
+        const brood = Foes.echoBroods[type];
+        spawn(brood?.body || type, origin);
+        const e = E.at(-1), scaled = Foes.finalHealth(Math.max(...players.map(p => p.lvl)), players.length);
+        const hp = brood ? Math.round(scaled * .76) : scaled;
         Object.assign(e, { echo: true, hp, max: hp, r: 37, tEcho: 0, shot: 2.2, leapIn: 4.8, n: 0, xp: 65 });
+        if (brood) Object.assign(e, { brood: type, broodIn: 3.5, broodWind: null, c: brood.color });
         World.resolveSky(e);
+        if (brood) FT.push({ x: e.x, y: e.y - e.r - 22, t: brood.name, l: 2.2, c: brood.color });
+        return e;
+    }
+    function tickEchoSummons(b, dt) {
+        b.summon = Math.max(0, b.summon - dt);
+        if (b.summon > 0) return;
+        const { interval, cap } = Foes.echoPressure(b.t, players.length);
+        let living = 0;
+        for (const e of E) if (e.echo && e.hp > 0) living++;
+        if (living >= cap) { b.summon = Math.min(2, interval); return; }
+        b.summon = interval;
+        makeEternityEcho(Foes.echoType(b.t, b.serial++), b);
+    }
+    function broodSpace(mark, owner) {
+        return !World.skySolid(mark.x, mark.y, 13)
+            && active().every(p => hyp(p.x - mark.x, p.y - mark.y) > 102)
+            && E.every(e => e === owner || e.hp <= 0 || hyp(e.x - mark.x, e.y - mark.y) > e.r + 15);
+    }
+    function tickEchoBrood(e, dt) {
+        const brood = Foes.echoBroods[e.brood]; if (!brood) return;
+        const { minionCap } = Foes.echoPressure(boss.t, players.length);
+        const count = E.filter(other => other.broodMinion && other.hp > 0).length;
+        if (e.broodWind) {
+            const wind = e.broodWind;
+            wind.left -= dt; if (wind.left > 0) return;
+            e.broodWind = null; e.broodIn = brood.cadence;
+            let spare = minionCap - count;
+            for (const mark of wind.marks) {
+                if (spare <= 0) break;
+                if (!broodSpace(mark, e)) continue;
+                const base = Foes.catalog[brood.minion], hp = brood.minion === 'runner' ? 8 : 13;
+                E.push({ ...base, x: mark.x, y: mark.y, t: brood.minion, hp, max: hp, r: 9,
+                    xp: 2, pt: 95, sp: base.sp, d: 10, c: brood.color, cd: .7, atk: 1, ph: 0, hit: 0, broodMinion: true });
+                spare--;
+                fx(mark.x, mark.y, brood.color, 7, 85);
+            }
+            return;
+        }
+        e.broodIn -= dt; if (e.broodIn > 0 || e.leap) return;
+        if (count >= minionCap) { e.broodIn = 1.5; return; }
+        const marks = [], offset = (e.tEcho * 1.83) % TAU;
+        for (let i = 0; i < 16 && marks.length < Math.min(brood.count, minionCap - count); i++) {
+            const angle = offset + i * TAU / 16, distance = i % 2 ? 110 : 78;
+            const mark = { x: e.x + Math.cos(angle) * distance, y: e.y + Math.sin(angle) * distance };
+            if (broodSpace(mark, e) && marks.every(m => hyp(mark.x - m.x, mark.y - m.y) > 28)) marks.push(mark);
+        }
+        if (!marks.length) { e.broodIn = 2; return; }
+        e.broodWind = { marks, left: 1.1 };
     }
     function beginFinalAttack(b, p, phase, kind) {
         const { x, y } = b, a = Math.atan2(p.y - y, p.x - x);
@@ -429,6 +480,7 @@
         e.tEcho += dt; e.hit = Math.max(0, e.hit - dt); e.oh -= dt; e.ph += dt;
         const phase = Foes.finalPhase(e.hp / e.max), p = closestPlayer(e.x, e.y);
         if (!p) return;
+        tickEchoBrood(e, dt);
         if (e.leap) { resolveFinalLeap(e, dt); return; }
         if (e.recovery > 0) { e.recovery -= dt; return; }
         e.shot -= dt; e.leapIn -= dt;
@@ -451,10 +503,11 @@
     }
     function finalAI(b, dt) {
         b.t += dt; b.flash = Math.max(0, b.flash - dt); b.oh -= dt;
+        if (active().length) tickEchoSummons(b, dt);
         if (b.leap) { resolveFinalLeap(b, dt); return; }
         if (b.special) { tickFinalAttack(b, dt); return; }
         if (b.recovery > 0) { b.recovery -= dt; return; }
-        b.shot -= dt; b.summon -= dt; b.leapIn -= dt;
+        b.shot -= dt; b.leapIn -= dt;
         const phase = phaseAt(b), i = phase.index;
         if (b.ph !== i) { b.ph = i; $('bossName').textContent = finalName(b); bn('LA ETERNIDAD · ' + phase.name); }
         const p = closestPlayer(b.x, b.y); if (!p) return;
@@ -467,11 +520,6 @@
                 bn({ ray: 'RAYO GIRATORIO', wave: 'ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR', meteors: 'LLUVIA DE METEOROS' }[shape]); sfx('lvl');
             }
             return;
-        }
-        if (b.summon <= 0) {
-            b.summon = phase.summonInterval;
-            const echoes = E.filter(e => e.echo && e.hp > 0).length;
-            if (echoes < (i >= 2 ? 2 : 1)) makeEternityEcho(Foes.summonTypes(i, b.serial++)[0], b);
         }
         advanceEternity(b, p, dt, { ...phase, projectileDamage: phase.projectileDamage + 5, contactDamage: phase.contactDamage + 5 });
     }
@@ -867,7 +915,19 @@
         for (const p of PK) if (vis(p.x, p.y)) { block(p.x - 8, p.y - 7, 16, 14, '#142d35'); block(p.x - 5, p.y - 2, 10, 4, '#8bffbd'); block(p.x - 2, p.y - 5, 4, 10, '#8bffbd') }
         for (const b of B) if (vis(b.x, b.y)) { const d = b.splash ? 9 : b.hm ? 8 : Math.max(4,b.r || 4); block(b.x - b.vx * .012 - d / 2, b.y - b.vy * .012 - d / 2, d, d, b.c); block(b.x - d / 2, b.y - d / 2, d, d, '#e6ffff') }
         for (const b of EB) if (vis(b.x, b.y)) { if (CombatArt) { CombatArt.drawProjectile(cx, b, T); continue; } block(b.x - b.r, b.y - b.r, 2 * b.r, 2 * b.r, b.color || '#ff4d9d'); block(b.x - 2, b.y - 2, 4, 4, '#ffdae9') }
-        for (const e of E) { if (e.leap) drawLeapFlight(e); else drawE(e); } if (boss) drawB(); for (const p of players) drawP(p);
+        for (const e of E) {
+            const brood = Foes.echoBroods[e.brood];
+            if (brood && e.broodWind) for (const mark of e.broodWind.marks) {
+                if (!vis(mark.x, mark.y, 18)) continue;
+                const offset = Math.round(7 + Math.max(0,e.broodWind.left) * 7);
+                for (const dx of [-offset,offset]) for (const dy of [-offset,offset]) block(mark.x + dx - 2, mark.y + dy - 2, 4, 4, brood.color);
+            }
+            if (e.leap) drawLeapFlight(e); else drawE(e);
+            if (brood && !e.leap && vis(e.x,e.y,e.r)) {
+                for (const dx of [-12,0,12]) block(e.x + dx - 2, e.y - e.r - 14, 4, 4, brood.color);
+            }
+        }
+        if (boss) drawB(); for (const p of players) drawP(p);
         for (const g of RG) { cx.globalAlpha = g.l * 2; cx.strokeStyle = g.c; cx.lineWidth = 5; cx.beginPath(); cx.arc(g.x, g.y, g.r, 0, TAU); cx.stroke() }
         for (const p of (prefs().graphics === 'low' ? FX.slice(-110) : FX)) if (vis(p.x, p.y)) { cx.globalAlpha = Math.max(0, p.l / p.m); block(p.x, p.y, Math.ceil(p.s / 2) * 2, Math.ceil(p.s / 2) * 2, p.c) }
         cx.font = 'bold 13px monospace'; cx.textAlign = 'center'; for (const f of FT) if (vis(f.x, f.y)) { cx.globalAlpha = Math.min(1, f.l * 2); cx.fillStyle = f.c; cx.fillText(f.t, Math.round(f.x), Math.round(f.y)) }

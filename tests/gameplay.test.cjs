@@ -6,7 +6,7 @@ const here = path.join(__dirname, '..', 'public', 'game');
 const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
 const libs = ['world.js', 'enemies.js', 'ship-encounters.js', 'skills.js', 'suits.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
-window.__test={start,update,setPause,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,beginFinalAttack,tickFinalAttack,inWaveCover,finalDamage,paintBossHud,hurt,finish,orbits,pickLv,pickRemote,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
+window.__test={start,update,setPause,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,makeEternityEcho,tickEchoBrood,tickEchoSummons,beginFinalAttack,tickFinalAttack,inWaveCover,finalDamage,paintBossHud,hurt,finish,orbits,pickLv,pickRemote,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
  get:()=>({upgradeFor,shipCleared,RG,P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
  set:o=>{if('mainTime' in o)mainTime=o.mainTime;if('t' in o)T=o.t;if('portal' in o)portal=o.portal;if('waveT' in o)waveT=o.waveT;if('spawnT' in o)spawnT=o.spawnT;}
 };})();`);
@@ -526,4 +526,38 @@ test('host handles the WAN loadout and only boolean true enables the LAN late lo
         assert.equal(guest.slots[0].left>0,expected);
         g.sendSnapshot(); assert.equal(frames.at(-1).players[1].autoSkill,expected);
     }
+});
+
+test('Eternity Echoes appear sooner, cap the living roster, and continue during the main boss attacks', () => {
+    const {g}=setup(); g.start('solo',17);g.set({mainTime:1200});g.update(1/60);
+    const {boss:b,E}=g.get();
+    b.summon=0;b.t=1;b.recovery=40;g.finalAI(b,.1);
+    assert.equal(E.length,1);const first=b.summon;
+    b.summon=0;g.finalAI(b,.1);
+    assert.equal(E.length,1,'first cap still one');
+    b.summon=0;b.t=60;g.finalAI(b,.1);
+    assert.equal(E.length,2);assert.equal(E[1].brood,'matriarch');
+    assert.ok(b.summon<first,'elapsed time shortens the timer');
+    b.t=300;for(let i=0;i<12;i++){b.summon=0;g.finalAI(b,.05);}
+    assert.equal(E.filter(e=>e.echo).length,4);
+    assert.equal(b.hp,1);
+});
+test('new Echoes telegraph small pursuers or shooters, not immediate contact or unbounded waves',()=>{
+    const {g,world}=setup();g.start('solo',17);g.set({mainTime:1200});g.update(1/60);
+    const {boss,E,P}=g.get();
+    P.x=0; P.y=400;
+    const a=g.makeEternityEcho('matriarch',boss);a.x=-135;a.y=-220;a.broodIn=0;
+    g.tickEchoBrood(a,.02);
+    assert.ok(a.broodWind?.marks.length>=2);assert.equal(E.filter(e=>e.broodMinion).length,0);
+    const mark=a.broodWind.marks[0]; P.x=mark.x; P.y=mark.y;
+    g.tickEchoBrood(a,1.15);
+    const runners=E.filter(e=>e.broodMinion);
+    assert.ok(runners.length>=1&&runners.length<=4);
+    assert.ok(runners.every(e=>e.t==='runner'&&e.r===9&&!world.skySolid(e.x,e.y,e.r)&&Math.hypot(e.x-P.x,e.y-P.y)>102));
+    P.x=0; P.y=400;
+    const b=g.makeEternityEcho('forge',boss);b.x=210;b.y=-210;
+    for(let i=0;i<30;i++){b.broodIn=0;g.tickEchoBrood(b,.05);g.tickEchoBrood(b,1.2);}
+    assert.ok(E.some(e=>e.broodMinion&&e.t==='shooter'));
+    assert.ok(E.filter(e=>e.broodMinion).length<=9);
+    const before=E.length;b.hp=0;g.update(.016);assert.ok(E.length<before);
 });

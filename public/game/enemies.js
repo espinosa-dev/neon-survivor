@@ -127,6 +127,22 @@
         return Array.from({ length: phase.summons }, (_, i) => roster[((Math.trunc(serial) || 0) + i + 3) % 3] || roster[i]);
     }
 
+    const echoBroods = Object.freeze({
+        matriarch: Object.freeze({ name: 'MATRIZ DEL ECO', body: 'herald', minion: 'runner', count: 4, cadence: 9, color: '#78ffad' }),
+        forge: Object.freeze({ name: 'FORJADOR DEL VACÍO', body: 'oracle', minion: 'shooter', count: 3, cadence: 11, color: '#ffc16e' })
+    });
+    function echoPressure(elapsed, crew = 1) {
+        const t = Math.max(0, Number(elapsed) || 0);
+        const cap = 1 + Number(t >= 52) + Number(t >= 104) + Number(t >= 180) + Number(crew > 1 && t >= 240);
+        return { interval: 5 + 24 * Math.exp(-t / 105), cap, minionCap: Math.min(20, 9 + Math.max(0, crew - 1) * 3) };
+    }
+    function echoType(elapsed, serial) {
+        const n = Math.max(0, Math.trunc(serial) || 0);
+        if (elapsed >= 40 && n % 6 === 1) return 'matriarch';
+        if (elapsed >= 85 && n % 6 === 4) return 'forge';
+        return ['herald', 'reaver', 'oracle'][n % 3];
+    }
+
     // Sprite rows: 0 is transparent; 1 shadow, 2 shell, 3 face/light, 4 outline.
     const sprites = {
         drone: ['000111000','001222100','012232210','122333221','123242321','122333221','012222210','010111010','100000001'],
@@ -177,7 +193,7 @@
         }
     }
 
-    const api = Object.freeze({ catalog, choose, stats, steer, wavePlan, draw, finalStart, finalHealth, finalPhase, summonTypes });
+    const api = Object.freeze({ catalog, choose, stats, steer, wavePlan, draw, finalStart, finalHealth, finalPhase, summonTypes, echoBroods, echoPressure, echoType });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else window.NeonEnemies = api;
 })();
