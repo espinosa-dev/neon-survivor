@@ -73,3 +73,19 @@ test('todos los enemigos y el jefe tienen siluetas de píxeles diferenciadas', (
     }
     assert.equal(traces.size, Object.keys(E.catalog).length + 1);
 });
+
+test('wave density climbs throughout normal survival without runaway live populations', () => {
+    const waves=Array.from({length:37},(_,i)=>E.wavePlan(i+1));
+    const rate=p=>p.pack/p.interval;
+    assert.equal(waves[0].pack,1);
+    assert.ok(rate(waves[4])>rate(waves[0])*3);
+    assert.ok(rate(waves[9])>rate(waves[0])*8);
+    assert.ok(rate(waves[19])>rate(waves[9])*1.5);
+    for(let i=1;i<waves.length;i++) {
+        assert.ok(rate(waves[i])>rate(waves[i-1]));
+        assert.ok(waves[i].cap>=waves[i-1].cap);
+    }
+    assert.ok(E.wavePlan(37,4).cap>waves.at(-1).cap);
+    assert.ok(E.wavePlan(1000,4).cap<=156);
+    assert.ok(rate(E.wavePlan(1000,4))<21);
+});

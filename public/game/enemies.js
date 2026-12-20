@@ -19,6 +19,16 @@
         oracle: define(25, 63, 56, '#aff5ff', 13, 22, 1100, 'minibossSnipe', Infinity, 0)
     });
 
+    // Growth applies only outside special arenas. Both the burst rate and the live cap
+    // ramp up; caps bound contact checks and cooperative snapshots.
+    function wavePlan(wave, playerCount = 1) {
+        const stage = Math.max(0, wave - 1);
+        const interval = .22 + .58 * Math.exp(-stage * .21);
+        const pack = 1 + 3.5 * (1 - Math.exp(-stage / 9));
+        const cap = Math.floor(48 + 90 * (1 - Math.exp(-stage / 10))) + (clamp(playerCount, 1, 4) - 1) * 6;
+        return { interval, pack, cap };
+    }
+
     function choose(time, wave, random = Math.random) {
         const choices = Object.entries(catalog).filter(([, e]) => e.weight > 0 && time >= e.unlock);
         if (!choices.length) return 'drone';
@@ -167,7 +177,7 @@
         }
     }
 
-    const api = Object.freeze({ catalog, choose, stats, steer, draw, finalStart, finalHealth, finalPhase, summonTypes });
+    const api = Object.freeze({ catalog, choose, stats, steer, wavePlan, draw, finalStart, finalHealth, finalPhase, summonTypes });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else window.NeonEnemies = api;
 })();

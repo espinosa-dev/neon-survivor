@@ -28,6 +28,7 @@
   };
   const EXTENDED_STATS = ['regen', 'armor', 'ability'];
   const TRAINING_STATS = ['xp','mag'];
+  const WEAPON_PRICE = 10000, AUTO_SKILL_PRICE = 3000, Ships = window.NeonShipEncounters;
   const DEFAULT_SETTINGS = { sound: true, graphics: 'high', shake: true, controls: 'both' };
   const LOCAL_KEY = 'neon-survivor.hangar.local.v1', SETTINGS_KEY = 'neon-survivor.settings.v1';
   function read(key) { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
@@ -35,7 +36,9 @@
   function cleanProfile(o = {}) {
     const x = o && typeof o === 'object' ? o : {}, skins = Array.isArray(x.skins) ? [...new Set(['default', ...x.skins.filter(s => Object.hasOwn(SKINS, s))])] : ['default'];
     return { neons: cap(x.neons), skins, skin: skins.includes(x.skin) ? x.skin : 'default', ...Object.fromEntries(Object.keys(STATS).map(id => [id, cap(x[id], 5)])), starterSlots: cap(x.starterSlots, 2), starter: window.NeonSuits.normalizeStarter(x.starter, cap(x.starterSlots, 2)),
-      hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 3), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 4) : null }
+      primaryUnlocked: x.primaryUnlocked === true, primaryWeapon: x.primaryUnlocked === true ? Ships.normalizeWeapon(x.primaryWeapon) : 'standard',
+      autoSkillUnlocked: x.autoSkillUnlocked === true, autoSkill: x.autoSkillUnlocked === true && x.autoSkill === true,
+      hasAutoSkill: typeof x.autoSkillUnlocked === 'boolean', hasPrimaryWeapon: typeof x.primaryUnlocked === 'boolean', hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 3), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 4) : null }
   }
   function cleanResult(x = {}) {
     const time = cap(x.time, 86400), eternityDamage = time >= 1200 && Number.isFinite(x.eternityDamage) ? cap(x.eternityDamage, 1e8) : 0;
@@ -237,7 +240,7 @@
     const metric = (label,value) => put(elem('div'),elem('dt','',label),elem('dd','',value));
     const decimal = value => new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(value);
     const list = put(elem('dl','pilot-stats'),
-      metric('Daño',decimal(Cosmetics.shotBase * spec.dmg) + ' HP/proyectil'),
+      metric('Daño',decimal((p.primaryWeapon === 'standard' ? Cosmetics.shotBase : Ships.firePlan(p.primaryWeapon).damage) * spec.dmg) + ' HP/proyectil'),
       metric('Vida máxima',num(spec.max) + ' HP'),
       metric('Velocidad',decimal(spec.speed) + ' u/s'),
       metric('Regeneración',decimal(spec.regen) + ' HP/s'),
@@ -352,6 +355,86 @@
     }
     return group
   }
+  function setPrimaryWeapon(id = null) {
+    return doAction(async () => {
+      const remote = isCloud(), current = remote ? account : cleanProfile(read(LOCAL_KEY)?.profile ?? local);
+      if (remote && !current?.hasPrimaryWeapon) throw Error('Esta mejora necesita una actualización del servidor.');
+      if (id !== null && (!current.primaryUnlocked || !Object.hasOwn(Ships.weapons, id))) throw Error('Desbloquea primero el selector de armas.');
+      if (id === null && current.primaryUnlocked) return 'El selector ya está desbloqueado.';
+      if (id === null && current.neons < WEAPON_PRICE) throw Error('No tienes suficientes neones.');
+      if (remote) {
+        const receipt = await cloud().setPrimaryWeapon(id);
+        account = cleanProfile({ ...account, ...receipt });
+      } else {
+        const next = { ...current };
+        if (id === null) { next.neons -= WEAPON_PRICE; next.primaryUnlocked = true; }
+        else next.primaryWeapon = id;
+        if (!save(LOCAL_KEY, { profile: next, rows: localRows })) throw Error('No se pudo guardar el equipamiento.');
+        local = next; saveOK = true;
+      }
+      return id === null ? 'Selector desbloqueado. Ya puedes elegir tu arma principal.' : Ships.firePlan(id).name + ' equipada para la próxima partida.';
+    });
+  }
+  function renderWeaponTraining(p) {
+    const group = put(elem('section','starter-training loadout-training'), elem('h3','','ARMA PRINCIPAL'),
+      elem('p','module-caption','Elige con qué arma empezar. Las armas de los jefes aún se pueden equipar durante la partida.'));
+    const unavailable = isCloud() && !p.hasPrimaryWeapon;
+    const card = put(elem('article','shop-item'), elem('b','','Elegir arma principal'));
+    if (!p.primaryUnlocked) {
+      const buy = pricedButton(WEAPON_PRICE, 'Desbloquear', setPrimaryWeapon(), unavailable || p.neons < WEAPON_PRICE);
+      buy.setAttribute('aria-label','Desbloquear elegir arma principal por ' + num(WEAPON_PRICE) + ' neones');
+      card.append(buy);
+    } else {
+      const pick = elem('select','starter-pick');
+      pick.setAttribute('aria-label','Elegir arma principal');
+      for (const [id, gun] of Object.entries(Ships.weapons)) {
+        const option = elem('option','',gun.name); option.value = id; pick.append(option);
+      }
+      pick.value = p.primaryWeapon;
+      pick.addEventListener('change',()=> { if (pick.value !== p.primaryWeapon) void setPrimaryWeapon(pick.value)(); });
+      card.append(pick);
+    }
+    group.append(card);
+    group.append(elem('p','module-caption',unavailable ? 'Disponible cuando se actualice el servidor.' : p.primaryUnlocked ? Ships.firePlan(p.primaryWeapon).description : 'Desbloqueo permanente. Cambiar de arma no cuesta neones.'));
+    return group;
+  }
+  function setAutoSkill(enabled = null) {
+    return doAction(async () => {
+      const remote = isCloud(), current = remote ? account : cleanProfile(read(LOCAL_KEY)?.profile ?? local);
+      if (remote && !current?.hasAutoSkill) throw Error('Esta mejora necesita una actualización del servidor.');
+      if (enabled === null && current.autoSkillUnlocked) return 'Autohabilidad ya está desbloqueada.';
+      if (enabled === null && current.neons < AUTO_SKILL_PRICE) throw Error('No tienes suficientes neones.');
+      if (enabled !== null && !current.autoSkillUnlocked) throw Error('Desbloquea primero Autohabilidad.');
+      if (remote) {
+        const receipt = await cloud().setAutoSkill(enabled);
+        account = cleanProfile({ ...account, ...receipt });
+      } else {
+        const next = { ...current, autoSkill: enabled ?? true };
+        if (enabled === null) { next.neons -= AUTO_SKILL_PRICE; next.autoSkillUnlocked = true; }
+        if (!save(LOCAL_KEY, { profile: next, rows: localRows })) throw Error('No se pudo guardar la preferencia.');
+        local = next; saveOK = true;
+      }
+      return enabled === false ? 'Autohabilidad desactivada para la próxima partida.' : 'Autohabilidad activada para la próxima partida.';
+    });
+  }
+  function renderAutoSkillTraining(p) {
+    const group = put(elem('section','starter-training loadout-training'), elem('h3','','AUTOHABILIDAD'),
+      elem('p','module-caption','Lanza tus habilidades activas al terminar su recarga.'));
+    const unavailable = isCloud() && !p.hasAutoSkill;
+    const card = put(elem('article','shop-item'), elem('b','','Autohabilidad'));
+    if (!p.autoSkillUnlocked) {
+      const buy = pricedButton(AUTO_SKILL_PRICE, 'Desbloquear', setAutoSkill(), unavailable || p.neons < AUTO_SKILL_PRICE);
+      buy.setAttribute('aria-label','Desbloquear Autohabilidad por ' + num(AUTO_SKILL_PRICE) + ' neones');
+      card.append(buy);
+    } else {
+      const toggle = button(p.autoSkill ? 'Desactivar' : 'Activar',setAutoSkill(!p.autoSkill));
+      toggle.setAttribute('aria-label',p.autoSkill ? 'Desactivar Autohabilidad' : 'Activar Autohabilidad');
+      card.append(elem('p','',p.autoSkill ? 'Activada' : 'Desactivada'), toggle);
+    }
+    group.append(card);
+    group.append(elem('p','module-caption',unavailable ? 'Disponible cuando se actualice el servidor.' : 'Se aplica al inicio de la siguiente partida.'));
+    return group;
+  }
   function renderUpgrades() {
     const p = profile();
     const stats = put(elem('section'), elem('h3', '', 'MEJORAS PERMANENTES'),
@@ -374,7 +457,7 @@
     }
     const notices = [];
     if (!isCloud() && !saveOK) notices.push(elem('p', 'module-caption', 'El navegador no permite guardar las mejoras al cerrar.'));
-    stats.append(renderStarterTraining(p));
+    stats.append(renderStarterTraining(p), renderWeaponTraining(p), renderAutoSkillTraining(p));
     stats.className = 'upgrade-purchases';
     stats.tabIndex = 0;
     stats.setAttribute('aria-label', 'Mejoras permanentes');
@@ -551,14 +634,15 @@
   window.addEventListener('focus', () => { if (!busy) { drawHeader(); if (panel === 'missions') { render(); if (isCloud()) void refresh(); } } });
   window.addEventListener('neon:account', () => { suitPreview = null; connectStatus(); if (panel === 'account' && !busy) render(); void refresh() });
   async function recordRun(result) {
-    const x = cleanResult(result), reward = Math.min(250, Math.floor(x.time / 8) + Math.floor(x.kills / 4) + x.rifts * 30);
+    const x = cleanResult(result), reward = Missions.runReward(x);
     const output = $('rewardSummary');
     if (!x.time && !x.score && !x.kills && !x.rifts) { output.textContent = 'RUN SIN RECOMPENSA'; return }
     if (isCloud()) {
       output.textContent = 'GUARDANDO RESULTADO ONLINE…';
       try {
         const saved = await cloud().run(x);
-        output.textContent = 'RESULTADO ONLINE GUARDADO · +' + num(reward) + ' NEONES' + (saved?.eternityUnpublished ? ' · RANKING DE DAÑO NO DISPONIBLE' : '');
+        const credited = Number.isSafeInteger(saved?.runReward) && saved.runReward >= 0 ? saved.runReward : null;
+        output.textContent = 'RESULTADO ONLINE GUARDADO' + (credited === null ? '' : ' · +' + num(credited) + ' NEONES') + (saved?.eternityUnpublished ? ' · RANKING DE DAÑO NO DISPONIBLE' : '');
         await refresh();
       }
       catch { output.textContent = 'NO SE PUDO GUARDAR EL RESULTADO ONLINE' }
@@ -571,7 +655,7 @@
     localRows = [...new Set([...time, ...score, ...eternity])]; localSave(); drawHeader();
     output.textContent = '+' + num(reward) + ' NEONES'
   }
-  window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
+  window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], weapon: p.primaryWeapon, autoSkill: p.autoSkill, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
   connectStatus();
   if (cloud()?.ready) Promise.resolve(cloud().ready()).then(() => { connectStatus(); if (panel === 'account' && !busy) render(); return refresh() }).catch(() => { });
 })();

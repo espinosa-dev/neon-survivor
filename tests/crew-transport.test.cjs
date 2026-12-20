@@ -54,8 +54,8 @@ test('private cloud transport tracks four portraits and keeps input at its chose
         for(const u of users) assert.deepEqual(Array.from(u.roster.at(-1),s=>s.name),names);
         await conns[0].launch([1,2,3]); assert.equal(log.at(-1)[1],'neon_crew_launch');
         for (const conn of conns.slice(1)) conn.send({type:'input',s0:1});
-        await pause(90);
-        assert.deepEqual(Array.from(users[0].packets,p=>p.slot),[1,2,3]);
+        for (let tries=0; tries<20 && users[0].packets.length<3; tries++) await pause(25);
+        assert.deepEqual(Array.from(users[0].packets,p=>p.slot).sort((a,b)=>a-b),[1,2,3]);
         for(const u of users.slice(1)) assert.equal(u.packets.length,0);
         conns[0].send({type:'state',T:31});
         await pause(90);

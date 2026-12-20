@@ -42,7 +42,7 @@ begin
   exception when invalid_parameter_value then null;
   end;
   progress := public.neon_submit_eternity(a,1230,250,10,0,'solo',100);
-  if progress->>'neons' <> '155' or progress->>'runs' <> '1' or not (progress ? 'recurring') then
+  if progress->>'neons' <> '1420' or progress->>'runReward' <> '1420' or progress->>'runs' <> '1' or not (progress ? 'recurring') then
     raise exception 'Perdió el progreso normal o añadió premio extra: %',progress;
   end if;
   if public.neon_submit_eternity(a,1230,250,10,0,'solo',50000) <> progress then

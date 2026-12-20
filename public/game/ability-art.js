@@ -194,7 +194,8 @@
         xp:['#414179','#8e6eed','#ca9bff','#ffefff'], medkit:['#762f50','#d35974','#ff97a8','#fff3e6'],
         fang:['#332f5d','#8559c7','#bb91ff','#fff3ff'], orbNova:['#492f77','#af57ef','#f3a5ff','#fff0ff'],
         core:['#322858','#7e53cb','#c694fa','#fff1ff'], combine:['#244f69','#49a9c5','#a0f4e3','#eafff5'],
-        back:['#324466','#668dbb','#a6dcff','#edffff']
+        multishot:['#24375a','#3e98eb','#84dffa','#f2ffff'], piercing:['#57315f','#bd56b2','#ff96de','#fff0ff'],
+        accelerator:['#274e59','#4497bf','#87f7cd','#edffff'], back:['#324466','#668dbb','#a6dcff','#edffff']
     });
     function upgradeArt(p,[s,m,l,w],id) {
         const {dot,rect,poly,line,circle,ring}=p;
@@ -209,6 +210,20 @@
             rect(6,9,18,6,s);rect(8,8,15,3,m);rect(10,9,11,2,l);rect(23,10,3,6,metal);
             line(21,17,19,23,m,4);line(18,24,15,25,l,3);line(16,26,12,25,m,2);
             rect(9,12,5,3,w);rect(15,13,4,1,m);sparkle(p,26,22,l);dot(5,22,l);dot(26,5,w);
+        } else if(id==='multishot'){
+            for(const [x,y,bend] of [[12,8,-4],[15,16,0],[12,24,4]]){
+                line(4,16,x,y,m,2);line(x,y,25,y+bend,s,5);line(x,y,26,y+bend,l,3);
+                dot(26,y+bend,w);dot(27,y+bend,w);
+            }
+            rect(3,14,4,5,metal);
+        } else if(id==='piercing'){
+            for(const x of [11,21]){rect(x,5,4,22,ink);rect(x+1,7,2,18,s);rect(x,13,4,6,m);}
+            line(3,16,28,16,l,3);line(9,16,28,16,w);dot(29,15,w);dot(29,16,w);dot(29,17,w);
+            sparkle(p,13,12,l);sparkle(p,23,20,l);
+        } else if(id==='accelerator'){
+            for(const [y,x] of [[9,11],[16,5],[23,11]]){line(x,y,20,y,m,2);line(x+5,y,17,y,l);}
+            poly([[15,12],[23,12],[29,16],[23,20],[15,20]],ink);
+            poly([[17,14],[23,14],[27,16],[23,18],[17,18]],l);line(20,15,24,16,w,2);dot(6,10,s);dot(6,22,s);dot(29,15,w);
         } else if(id==='engine'){
             poly([[7,3],[14,3],[16,8],[18,3],[25,3],[27,7],[26,18],[23,22],[20,22],[16,18],[12,22],[8,22],[5,18],[5,7]],ink);
             for(const x of [6,18]){

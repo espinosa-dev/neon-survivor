@@ -171,8 +171,61 @@
         c.restore();
     }
 
+    // The warning/spatial position is server-owned; this arc is purely visual.
+    function leapFlight(leap) {
+        if (!leap || !Number.isFinite(leap.fromX) || !Number.isFinite(leap.fromY)) return null;
+        const p = clamp(1 - leap.left / (leap.duration || 1), 0, 1);
+        const t = clamp((p - .47) / .53, 0, 1), ease = t * t * (3 - 2 * t);
+        const dx = leap.x - leap.fromX, dy = leap.y - leap.fromY;
+        const loft = Math.sin(Math.PI * t);
+        return {
+            x: leap.fromX + dx * ease, y: leap.fromY + dy * ease - loft * 58,
+            angle: Math.atan2(dy, dx), scale: 1 + loft * .18,
+            bob: t ? 0 : Math.round(Math.sin(p / .47 * Math.PI) * 5), launched: t > 0
+        };
+    }
+
+    // Different trajectories, one impact moment matching the original hit check.
+    function meteorFlight(m, progress, index = 0) {
+        const start = .25 + (index % 5) * .065;
+        if (progress <= start) return null;
+        const t = clamp((progress - start) / (1 - start), 0, 1);
+        const remaining = 1 - t * t;
+        const dx = (index % 2 ? 1 : -1) * (92 + index % 4 * 39), dy = -(235 + index % 4 * 31);
+        return { x: m.x + dx * remaining, y: m.y + dy * remaining, tx: dx, ty: dy, size: 5 + t * 10, t };
+    }
+    const asteroidMask = [
+        '000111000','001222100','012332210','123443221','123423221',
+        '122332210','012222210','001221100','000110000'
+    ];
+    function drawMeteor(c, m, progress, index, low) {
+        const f = meteorFlight(m, progress, index); if (!f) return;
+        const distance = Math.hypot(f.tx,f.ty), dx = f.tx / distance, dy = f.ty / distance;
+        const trail = 27 + f.t * 37, backX = f.x + dx * trail, backY = f.y + dy * trail;
+        c.globalAlpha = .68;
+        line(c, backX, backY, f.x, f.y, '#7f2438', Math.max(3, f.size * .9));
+        c.globalAlpha = .9;
+        line(c, f.x + dx * trail * .72, f.y + dy * trail * .72, f.x, f.y, '#ff762f', Math.max(2, f.size * .49));
+        line(c, f.x + dx * trail * .4, f.y + dy * trail * .4, f.x, f.y, '#ffe2a1', Math.max(1, f.size * .22));
+        c.globalAlpha = 1;
+        if (low) {
+            rect(c, f.x - f.size / 2, f.y - f.size / 2, Math.ceil(f.size), Math.ceil(f.size), '#4a2336');
+            rect(c, f.x - 2, f.y - 2, 4, 4, '#ffd79c');
+            return;
+        }
+        const unit = Math.max(1, Math.round(f.size / 7)), palette = [null,'#3d2133','#703649','#c96c4e','#ffbd6d'];
+        for (let y = 0; y < asteroidMask.length; y++) for (let x = 0; x < asteroidMask[y].length; x++) {
+            const color = palette[+asteroidMask[y][x]];
+            if (color) rect(c, f.x + (x - 4.5) * unit, f.y + (y - 4.5) * unit, unit, unit, color);
+        }
+        for (let i = 1; i <= 4; i++) {
+            const d = f.size + trail * (.23 + i * .12), w = (i % 2 ? 1 : -1) * (5 + i * 1.7);
+            rect(c, f.x + dx * d + dy * w, f.y + dy * d - dx * w, 2, 2, i % 2 ? '#f5995d' : '#ffe9b8');
+        }
+    }
+
     // Parent retains the arena clip and pillar cover; this function only replaces the attack artwork.
-    function drawFinal(c,a,time=0) {
+    function drawFinal(c,a,time=0,options={}) {
         if (!a) return;
         c.save();
         if(a.kind==='ray') {
@@ -190,17 +243,21 @@
             circle(c,a.x,a.y,r,wind?'#9944c7':'#a9178a',wind?4:15,wind?[9,5]:[]);
             if (!wind) circle(c,a.x,a.y,r,'#ffdbf5',3);
             ringNodes(c,a.x,a.y,r,wind?'#cf9aff':'#ffb1e2',clamp(Math.round(r/12),8,42),time*.16,'diamond');
-        } else if (Array.isArray(a.marks)) for(const m of a.marks) {
-            fillCircle(c,m.x,m.y,m.r,'#eb703d',.25);
-            circle(c,m.x,m.y,m.r,'#4e2838',6);
-            circle(c,m.x,m.y,m.r,'#ff9a65',3,[9,5]);
-            cross(c,m.x,m.y,9,'#ffd9a8');
-            ringNodes(c,m.x,m.y,m.r,'#ffb477',8,Math.PI/4,'plus');
+        } else if (Array.isArray(a.marks)) {
+            const progress = clamp(1 - (a.left ?? (a.duration || 1)) / (a.duration || 1),0,1);
+            for (const m of a.marks) {
+                fillCircle(c,m.x,m.y,m.r,'#eb703d',.18 + progress * .15);
+                circle(c,m.x,m.y,m.r,'#4e2838',6);
+                circle(c,m.x,m.y,m.r,'#ff9a65',3,[9,5]);
+                cross(c,m.x,m.y,9,'#ffd9a8');
+                if (!options.low) ringNodes(c,m.x,m.y,m.r,'#ffb477',8,Math.PI/4,'plus');
+            }
+            a.marks.forEach((m, i) => drawMeteor(c, m, progress, i, !!options.low));
         }
         c.restore();
     }
 
-    const api=Object.freeze({projectileStyle,drawProjectile,drawAim,drawLeap,drawShipWarning,drawFinal});
+    const api=Object.freeze({projectileStyle,drawProjectile,drawAim,drawLeap,drawShipWarning,drawFinal,leapFlight,meteorFlight});
     if (typeof module !== 'undefined' && module.exports) module.exports=api;
     else window.NeonCombatArt=api;
 })();

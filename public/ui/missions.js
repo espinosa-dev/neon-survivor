@@ -10,6 +10,13 @@
   };
   const metrics = ['kills', 'rifts', 'runs', 'time'];
   const count = v => Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(Number(v) || 0)));
+  // Must match the server run_reward(): the time milestones stack, independent of damage ranking.
+  function runReward(result = {}) {
+    const time = count(result.time), kills = count(result.kills), rifts = count(result.rifts);
+    const milestones = (time >= 300 ? 100 : 0) + (time >= 600 ? 150 : 0) +
+      (time >= 900 ? 200 : 0) + (time >= 1200 ? 350 : 0);
+    return Math.min(3000, Math.floor(time / 2) + Math.floor(kills / 2) + rifts * 70 + milestones);
+  }
   const validKey = /^(daily|weekly):\d{4}-\d{2}-\d{2}$/;
   function cleanLedger(source) {
     if (!source || typeof source !== 'object') return {};
@@ -64,7 +71,7 @@
         progress: Math.min(count(row.goal), count(row.progress)), claimed: row.claimed === true, ends: row.ends, starts: row.starts }))
       .filter(row => row.goal > 0);
   }
-  const api = { cleanLedger, view, addRun, claim, remote };
+  const api = { cleanLedger, view, addRun, claim, remote, runReward };
   if (typeof module !== 'undefined') module.exports = api;
   if (root) root.NeonMissions = api;
 })(typeof window !== 'undefined' ? window : null);

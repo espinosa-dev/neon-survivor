@@ -8,6 +8,7 @@ const path = require('node:path');
 const { existsSync } = require('node:fs');
 const { config, supportFormId } = require('./config.cjs');
 const cosmetics = require('../public/game/suits.js');
+const { normalizeWeapon } = require('../public/game/ship-encounters.js');
 const root = path.resolve(__dirname, '..');
 const envFile = path.join(root, '.env.local');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -95,7 +96,7 @@ const server = http.createServer(async (req, res) => {
                 const l = data.loadout;
                 const validLevel = n => Number.isInteger(n) && n >= 0 && n <= 5 ? n : 0;
                 const suit = l?.suit && typeof l.suit === 'object' ? cosmetics.normalize(l.suit, l.skin) : undefined;
-                const loadout = l && typeof l === 'object' ? { skin: Object.hasOwn(cosmetics.colours, l.skin) ? l.skin : 'default', suit, hp: validLevel(l.hp), dmg: validLevel(l.dmg), speed: validLevel(l.speed), regen: validLevel(l.regen), armor: validLevel(l.armor), ability: validLevel(l.ability), xp: validLevel(l.xp), mag: validLevel(l.mag), starter: cosmetics.normalizeStarter(l.starter) } : undefined;
+                const loadout = l && typeof l === 'object' ? { skin: Object.hasOwn(cosmetics.colours, l.skin) ? l.skin : 'default', suit, hp: validLevel(l.hp), dmg: validLevel(l.dmg), speed: validLevel(l.speed), regen: validLevel(l.regen), armor: validLevel(l.armor), ability: validLevel(l.ability), xp: validLevel(l.xp), mag: validLevel(l.mag), starter: cosmetics.normalizeStarter(l.starter), weapon: normalizeWeapon(l.weapon), autoSkill: l.autoSkill === true } : undefined;
                 event(room.host, 'packet', { type: 'input', keys, s0: data.s0, s1: data.s1, s2: data.s2, s3: data.s3, pick: data.pick, choice: data.choice, level: data.level, loadout })
             }
             noContent(res)

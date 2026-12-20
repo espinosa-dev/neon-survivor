@@ -47,3 +47,13 @@ test('Remote contract display rejects stale and invalid rows', () => {
   assert.equal(M.remote(cards, mon).length, 0);
   assert.deepEqual(M.remote(null, fri), []);
 });
+
+test('run payout increases at survival milestones and ignores eternity damage', () => {
+  assert.equal(M.runReward({time:8,kills:4,rifts:1}),76);
+  assert.equal(M.runReward({time:1199,kills:300}),1199);
+  assert.equal(M.runReward({time:1200,kills:300}),1550);
+  assert.equal(M.runReward({time:1200,kills:300,rifts:2}),1690);
+  assert.equal(M.runReward({time:1200,kills:300,rifts:2,eternityDamage:1e8}),1690);
+  assert.equal(M.runReward({time:1200}),1400);
+  assert.equal(M.runReward({time:28800,kills:350000,rifts:3000}),3000);
+});

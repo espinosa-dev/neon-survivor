@@ -6,11 +6,11 @@ const here = path.join(__dirname, '..', 'public', 'game');
 const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
 const libs = ['world.js', 'enemies.js', 'ship-encounters.js', 'skills.js', 'suits.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
-window.__test={start,update,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,beginFinalAttack,tickFinalAttack,inWaveCover,finalDamage,paintBossHud,hurt,finish,orbits,pickLv,pickRemote,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
+window.__test={start,update,setPause,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,beginFinalAttack,tickFinalAttack,inWaveCover,finalDamage,paintBossHud,hurt,finish,orbits,pickLv,pickRemote,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
  get:()=>({upgradeFor,shipCleared,RG,P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
  set:o=>{if('mainTime' in o)mainTime=o.mainTime;if('t' in o)T=o.t;if('portal' in o)portal=o.portal;if('waveT' in o)waveT=o.waveT;if('spawnT' in o)spawnT=o.spawnT;}
 };})();`);
-function setup(finalStart) {
+function setup(finalStart, weapon, autoSkill) {
     const draws = new Proxy({}, { get: (target, k) => target[k] || (() => { }), set: (t, k, v) => (t[k] = v, true) });
     const map = new Map(), reports = [], listeners = {}; let starts = 0;
     function el(id) {
@@ -19,13 +19,13 @@ function setup(finalStart) {
         v.appendChild = () => {}; v.append = () => {}; if (id === 'gameCanvas') v.parentElement = el('game-surface'); map.set(id, v); return v;
     }
     const sandbox = {
-        window: { NeonCloud: { beginRun() { starts++ } }, NeonHangar: { settings: () => ({ sound: false, graphics: 'high', shake: false, controls: 'both' }), loadout: () => ({ skin: 'ion', hp: 2, dmg: 2, speed: 2, regen: 2, armor: 2, ability: 2 }), recordRun: r => reports.push(r) }, addEventListener: (k, fn) => listeners[k] = fn },
+        window: { NeonCloud: { beginRun() { starts++ } }, NeonHangar: { settings: () => ({ sound: false, graphics: 'high', shake: false, controls: 'both' }), loadout: () => ({ skin: 'ion', weapon, autoSkill, hp: 2, dmg: 2, speed: 2, regen: 2, armor: 2, ability: 2 }), recordRun: r => reports.push(r) }, addEventListener: (k, fn) => listeners[k] = fn },
         document: { body: { dataset: { eternityStartSeconds: finalStart } }, getElementById: el, createElement: () => el(Symbol()), addEventListener: () => { } },
         requestAnimationFrame() { }, ResizeObserver: class { observe() { } }, performance: { now: () => 2000 }, setTimeout() { }, clearTimeout() { }, setInterval() { return 1 }, clearInterval() { },
         localStorage: { getItem() { return '0' }, setItem() { } }, location: { protocol: 'http:', origin: 'http://localhost:3000' }, console
     };
     vm.createContext(sandbox); vm.runInContext(art, sandbox); libs.forEach(code => vm.runInContext(code, sandbox)); vm.runInContext(game, sandbox);
-    return { g: sandbox.window.__test, skills: sandbox.window.NeonSkills, art: sandbox.window.NeonArt, world: sandbox.window.NeonWorld, el, reports, starts: () => starts };
+    return { g: sandbox.window.__test, skills: sandbox.window.NeonSkills, foes: sandbox.window.NeonEnemies, art: sandbox.window.NeonArt, world: sandbox.window.NeonWorld, el, reports, starts: () => starts };
 }
 function launchRift(g) {
     g.set({ mainTime: 186, spawnT: Infinity }); g.update(1 / 60);
@@ -174,16 +174,60 @@ test('four ranks alter the power and cooldown; fused ranks survive, max locks sl
     assert.equal(g.get().opts.length,3); assert.ok(g.get().opts.every(o => !o.skill));
     assert.deepEqual(casts, [['dash',1],['dash',4]]);
 });
-test('higher ranks and a full deck make rank offers less frequent', () => {
-    const {skills:sk} = setup();
-    const s = sk.create(); sk.acquire(s,'nova');
-    const roll = () => .35;
-    assert.ok(sk.offer(s, roll).some(o=>o.type==='rank'));
-    for (const id of ['rail','mend','dash']) sk.acquire(s,id);
-    assert.equal(sk.offer(s,roll).length,0);
-    assert.equal(sk.offer(s,()=>.22)[0].type,'rank');
-    for (const id of sk.idsOf(s)) sk.upgrade(s,id);
-    assert.equal(sk.offer(s,()=>.22).length,0);
+test('skill cards never crowd out passives; four slots can reach max rank by level 28', () => {
+    const {g, skills} = setup(); g.start('solo',17); const p=g.get().P;
+    for (let level=2; level<=30; level++) {
+        p.xp=p.next; g.lvUp(p);
+        const cards=g.get().opts, pick=cards.findIndex(o=>o.skill);
+        assert.equal(cards.length,3);
+        assert.ok(cards.filter(o=>!o.skill).length>=2);
+        if (level>5 && level%2!==0) assert.equal(pick,-1);
+        if (level===3) assert.ok(cards.some(o=>o.iconId==='multishot'));
+        g.pickLv(pick<0 ? 0 : pick);
+        if (level===28) assert.ok(p.slots.every(skills.maxed));
+        if (level===30) assert.equal(pick,-1);
+    }
+});
+test('a modeled minute-20 route with partial crystal pickup can arrive nearly maxed or maxed', () => {
+    const {g, skills, foes} = setup(); g.start('solo',17);
+    g.set({spawnT:Infinity});
+    const p=g.get().P;
+    // 12 defeats/minute, one crystal out of two recovered, no satellite or rift loot.
+    const encounters=['drone','drone','runner','shooter','tank','splitter','charger','sniper','leech','warden'];
+    const finishChoices=()=>{
+        g.choicesAfter();
+        while(g.get().st==='levelup') {
+            const i=g.get().opts.findIndex(o=>o.skill);
+            const weapon=g.get().opts.findIndex(o=>o.iconId==='multishot');
+            const stat=g.get().opts.findIndex(o=>!o.skill && o.iconId!=='xp' && o.iconId!=='multishot');
+            g.pickLv(p.lvl===3 && weapon>=0 ? weapon : i>=0 ? i : stat);
+        }
+    };
+    for(let i=0;i<240;i++) {
+        const second=i*5, available=encounters.filter(id=>foes.catalog[id].unlock<=second);
+        const stats=foes.stats(available[(i*7+Math.floor(i/2))%available.length],1+Math.floor(second/33),second);
+        g.grantXp(1);
+        if (i%2===0) g.grantXp(stats.xp);
+        finishChoices();
+    }
+    const buildRanks=p.slots.map(slot=>slot?skills.rank(slot,slot.ids[0]):0);
+    assert.ok(buildRanks.every(rank=>rank>=3), 'level '+p.lvl+', ranks '+buildRanks.join(','));
+    assert.ok(p.multi>=2);
+    g.set({mainTime:1200}); g.update(1/60);
+    assert.equal(g.get().finalStarted,true);
+    assert.deepEqual(p.slots.map(slot=>skills.rank(slot,slot.ids[0])),buildRanks);
+});
+test('disparo múltiple adds real projectiles and is not offered again above its cap', () => {
+    const {g} = setup(); g.start('solo',41);const p=g.get().P;
+    p.lvl=3;g.openLvl(false,p);
+    g.pickLv(g.get().opts.findIndex(o=>o.iconId==='multishot'));
+    assert.equal(p.multi,2);g.primary(p,0);
+    assert.equal(g.get().B.length,2);
+    assert.ok(g.get().B[0].vy<0 && g.get().B[1].vy>0);
+    p.lvl=3;g.openLvl(false,p);g.pickLv(g.get().opts.findIndex(o=>o.iconId==='multishot'));
+    assert.equal(p.multi,3);
+    for(let i=0;i<12;i++) {p.lvl=3;g.openLvl(false,p);assert.ok(g.get().opts.every(o=>o.iconId!=='multishot'));}
+    g.start('solo',41);assert.equal(g.get().P.multi,1);
 });
 test('portal labels are crisp DOM text and the direction marker stays on the viewport edge', () => {
     const { g } = setup(); g.start('solo', 56);
@@ -305,7 +349,7 @@ test('Orbe Nova creates a visible periodic pulse centered on the moving orbs', (
 });
 test('same keyboard lets both pilots independently choose and cast a skill', () => {
     const {g} = setup(); g.start('local',17);
-    g.grantXp(10);
+    g.grantXp(g.get().P.next);
     g.choicesAfter();
     assert.equal(g.get().upgradeFor,0);
     const one = g.get().opts[0].skill;
@@ -418,4 +462,68 @@ test('a guest chooses a non-default fusion from all six pairs', () => {
     assert.deepEqual(Array.from(host.g.get().players[1].slots[2].ids),['aegis','rail']);
     assert.equal(host.g.get().players[1].slots[3],null);
     assert.deepEqual(Array.from(host.g.get().players[0].slots[2].ids),['aegis']);
+});
+
+test('the chosen primary really fires at the start of the next run; unknown IDs default safely', () => {
+    const {g}=setup(undefined,'scatter');
+    g.start('solo',17);
+    const {P,B}=g.get();
+    assert.equal(P.weapon,'scatter'); P.shoot=0; P.aim=0;
+    g.primary(P, 1/60);
+    assert.equal(B.length,5);
+    g.start('local',17);
+    assert.deepEqual(Array.from(g.get().players,p=>p.weapon),['scatter','scatter']);
+    const invalid=setup(undefined,'constructor'); invalid.g.start('solo',17);
+    assert.equal(invalid.g.get().P.weapon,'standard');
+});
+
+test('pilot thrust accelerates, then briefly coasts and settles without input', () => {
+    const {g} = setup(); g.start('solo',17);
+    const p = g.get().P, start = p.x, dt = 1/60;
+    const controls = ['d',null,'a',null,'s',null,'w',null];
+    g.movePlayer(dt,p,{d:true},controls);
+    assert.ok(p.x > start && p.x - start < p.speed * dt, 'not a one-frame ground step');
+    for (let i=0;i<10;i++) g.movePlayer(dt,p,{d:true},controls);
+    const old = p.x, velocity = p.flightX;
+    g.movePlayer(dt,p,{},controls);
+    assert.ok(p.x > old && p.flightX > 0 && p.flightX < velocity);
+    for (let i=0;i<52;i++) g.movePlayer(dt,p,{},controls);
+    assert.equal(p.flightX,0);
+    const rest = p.x; g.movePlayer(dt,p,{},controls);
+    assert.ok(Math.abs(p.x-rest) < 1e-8);
+});
+
+test('auto skills cast when ready, use the normal cooldown and obey per-pilot controls', () => {
+    const {g,skills}=setup(undefined, undefined, true);
+    g.start('local',17); g.set({ spawnT: Infinity });
+    const [a,b]=g.get().players;
+    assert.equal(a.autoSkill,true); assert.equal(b.autoSkill,true);
+    b.autoSkill=false;
+    for (const p of [a,b]) { skills.acquire(p.slots,'mend'); p.hp-=32; }
+    const before=a.hp, bBefore=b.hp;
+    g.update(.01);
+    const slot=a.slots[0], cd=skills.cooldown(slot.ids, slot.ranks, a.cooldownMod);
+    assert.ok(a.hp>before && slot.left===cd);
+    assert.ok(b.hp-bBefore<1 && b.slots[0].left===0);
+    assert.ok(g.activate(b,0),'manual still works');
+    assert.equal(g.activate(a,0),false,'shared normal cooldown');
+    a.hp-=35; slot.left=.018;
+    g.update(.01); assert.ok(slot.left>0 && slot.left<.018);
+    g.update(.01); assert.equal(slot.left,cd,'fires on the same tick it becomes ready');
+    slot.left=0; g.setPause(true); g.attackPlayer(.01,a); assert.equal(slot.left,0);
+    g.setPause(false); a.offline=true; g.attackPlayer(.01,a); assert.equal(slot.left,0);
+    a.offline=false; a.hp=0; g.attackPlayer(.01,a); assert.equal(slot.left,0);
+});
+
+test('host handles the WAN loadout and only boolean true enables the LAN late loadout', () => {
+    for (const [transport, flag, expected] of [['cloud',true,true],['lan',true,true],['lan','true',false]]) {
+        const {g}=setup(), frames=[];
+        g.connect({isHost:true,transport,send:f=>frames.push(structuredClone(f))});
+        g.start('host',17,transport==='cloud' ? [{slot:1,loadout:{starter:['aegis'],autoSkill:flag}}] : {});
+        if(transport==='lan') g.onPacket({type:'input',loadout:{starter:['aegis'],autoSkill:flag}});
+        const [host,guest]=g.get().players; assert.equal(host.autoSkill,false); assert.equal(guest.autoSkill,expected);
+        g.attackPlayer(.01,guest);
+        assert.equal(guest.slots[0].left>0,expected);
+        g.sendSnapshot(); assert.equal(frames.at(-1).players[1].autoSkill,expected);
+    }
 });

@@ -100,9 +100,10 @@
         lance: gun('HILO ESTELAR', 'Pulso largo y estrecho que perfora dos objetivos adicionales.', .6, 4.1, 885, 4, 1, '#b9afff', { pierce: 2 }),
         scatter: gun('REFRACTOR', 'Cinco pulsos cortos en abanico.', .66, 1.5, 585, 4, .54, '#ffb3f0', { offsets: Object.freeze([-.31, -.155, 0, .155, .31]) })
     });
-    function firePlan(id) { return Object.hasOwn(weapons, id) ? weapons[id] : weapons.standard }
+    const normalizeWeapon = id => typeof id === 'string' && Object.hasOwn(weapons, id) ? id : 'standard';
+    function firePlan(id) { return weapons[normalizeWeapon(id)] }
 
-    const api = Object.freeze({ CELL, byCell, nearby, variants: catalog, plan, pattern, statusForHit, tickStatus, weapons, firePlan });
+    const api = Object.freeze({ CELL, byCell, nearby, variants: catalog, plan, pattern, statusForHit, tickStatus, weapons, normalizeWeapon, firePlan });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else window.NeonShipEncounters = api;
 })();

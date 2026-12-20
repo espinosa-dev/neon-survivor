@@ -79,6 +79,7 @@ async function acquireFirst(tab, pick = tab, inspect) {
     assert.equal(await tab.js("document.querySelectorAll('#lvlMenu .choice-row').length"), 3);
     if (inspect) await inspect(tab);
     const local = (await text(tab,'runMode')) === 'COOPERATIVO LOCAL';
+    assert.ok(await tab.js("!!document.querySelector('#lvlMenu .choice-row:first-child [aria-hidden=true] img')"), 'primera elección con icono local');
     await tab.key('Digit1', true); await tab.key('Digit1', false);
     if (pick !== tab || local) {
         await until(() => pick.js("document.querySelectorAll('#lvlMenu .choice-row').length===3 && !document.querySelector('#lvlMenu').classList.contains('hidden')"), 'mejora individual del segundo piloto');
@@ -270,7 +271,7 @@ async function main() {
         })()`;
         assert.deepEqual(await h.js(walletPosition), { left:true, amount:'0', glow:true, mark:'#neonCurrency' });
         await h.js("window.NeonHangar.recordRun({time:80, score:200, kills:8, rifts:0, mode:'solo'})");
-        assert.deepEqual(await h.js(walletPosition), { left:true, amount:'12', glow:true, mark:'#neonCurrency' });
+        assert.deepEqual(await h.js(walletPosition), { left:true, amount:'44', glow:true, mark:'#neonCurrency' });
         const portraitOkay = `(() => {
             const c=document.querySelector('#pilotPortrait'), b=document.querySelector('#pilotBtn'), r=c.getBoundingClientRect();
             return c && b.textContent.includes('PILOTO INVITADO') && r.width>=24 && r.height>=24 &&
@@ -344,7 +345,7 @@ async function main() {
             const closedMobile = await h.js(consoleLayout);
             assert.ok(await h.js(portraitOkay),'el retrato y el nombre siguen visibles a 320 px');
             assert.ok(closedMobile.idle && closedMobile.oneRow && closedMobile.height>=425);
-            assert.deepEqual(await h.js(walletPosition), { left:true, amount:'12', glow:true, mark:'#neonCurrency' });
+            assert.deepEqual(await h.js(walletPosition), { left:true, amount:'44', glow:true, mark:'#neonCurrency' });
             await h.js("document.querySelector('[data-panel=locker]').click()");
             assert.deepEqual(await h.js(consoleLayout), {...closedMobile, idle:false});
             assert.ok(await h.js("document.documentElement.scrollWidth <= innerWidth && document.querySelector('#hangarPanel').getBoundingClientRect().right <= innerWidth"));
@@ -377,7 +378,7 @@ async function main() {
                 bastion.querySelector('button').click(); const second=proof();
                 tab('Estampado'); if(proof()!==second) return false;
                 testItem('Zona de riesgo').querySelector('button').click();
-                return first!==second && second!==proof() && wallet.textContent==='12' &&
+                return first!==second && second!==proof() && wallet.textContent==='44' &&
                     NeonHangar.loadout().suit.shape==='standard' && NeonHangar.loadout().suit.pattern==='none' &&
                     b.querySelector('figcaption').textContent.includes('Bastión · Zona de riesgo');
             })()`), 'forma y estampado combinables, incluso sin saldo para comprarlos');
@@ -394,6 +395,39 @@ async function main() {
             await h.js("document.querySelector('[data-panel=upgrades]').click()");
             assert.ok(!(await h.js(panelState)).open);
         } finally { await h.viewport(1240,805) }
+        // Test the permanent unlock against the real game in an isolated browser profile.
+        const shopUrl = await h.js('location.href'), shopKey = 'neon-survivor.hangar.local.v1';
+        const shopSave = await h.js('localStorage.getItem(' + JSON.stringify(shopKey) + ')');
+        await h.js('localStorage.setItem(' + JSON.stringify(shopKey) + ',JSON.stringify({profile:{neons:13100}}))');
+        await h.visit(shopUrl);
+        await h.js("document.querySelector('[data-panel=upgrades]').click()");
+        assert.ok(await h.js('(' + (() => {
+            const b = [...document.querySelectorAll('.upgrade-purchases button')].find(x => x.getAttribute('aria-label')?.includes('arma principal'));
+            if (!b || b.disabled || !b.textContent.includes('10.000')) return false;
+            b.scrollIntoView({block:'nearest'}); b.click(); return true;
+        }).toString() + ')()'), 'selector comprable por 10.000 neones');
+        await until(() => h.js('(' + (() => {
+            const pick = document.querySelector('select[aria-label="Elegir arma principal"]');
+            return pick?.options.length === 5 && document.getElementById('wallet').textContent === '3.100';
+        }).toString() + ')()'), 'selector y cobro único en navegador');
+        await h.js('(' + (() => {
+            const pick = document.querySelector('select[aria-label="Elegir arma principal"]');
+            pick.value = 'scatter'; pick.dispatchEvent(new Event('change', {bubbles:true}));
+        }).toString() + ')()');
+        assert.ok(await h.js('(' + (() => {
+            const b = document.querySelector('[aria-label^="Desbloquear Autohabilidad"]');
+            if (!b || b.disabled || !b.textContent.includes('3.000')) return false;
+            b.scrollIntoView({block:'nearest'}); b.click(); return true;
+        }).toString() + ')()'), 'Autohabilidad comprable por 3.000 neones');
+        await until(() => h.js("NeonHangar.loadout().autoSkill && document.getElementById('wallet').textContent==='100'"), 'Autohabilidad activa y saldo exacto');
+        await h.visit(shopUrl);
+        assert.equal(await h.js('NeonHangar.loadout().weapon'),'scatter');
+        assert.equal(await h.js('NeonHangar.loadout().autoSkill'),true);
+        await h.click('startBtn');
+        await until(() => text(h,'weaponName').then(name=>name==='REFRACTOR'), 'arma inicial real en el HUD');
+        await h.js(shopSave === null ? 'localStorage.removeItem('+JSON.stringify(shopKey)+')' :
+            'localStorage.setItem('+JSON.stringify(shopKey)+','+JSON.stringify(shopSave)+')');
+        await h.visit(shopUrl);
         // Exercise the real entry point before using the disposable fixture for controlled late-game state.
         await h.click('startBtn'); await until(() => h.js("document.querySelectorAll('.neon-skill.is-empty').length===4"), 'run real sin habilidades');
         await h.visit(pathToFileURL(path.join(fixture,'public','index.html')).href);
@@ -405,7 +439,7 @@ async function main() {
         assert.equal(await h.js("document.querySelectorAll('#mini,#tTime,.game-screen>.side').length"), 0);
         await until(() => h.js("!!document.querySelector('#clockGlyphs').getAttribute('d')"), 'reloj de píxeles');
         assert.equal(await text(h, 'sHp'), '100/100');
-        assert.equal(await text(h, 'sXp'), '0/5');
+        assert.equal(await text(h, 'sXp'), '0/4');
         assert.ok(await h.js(`(() => {
             const bar=document.querySelector('.bars .bar'), b=bar.getBoundingClientRect();
             const face=getComputedStyle(document.querySelector('#hpFill')).backgroundImage;

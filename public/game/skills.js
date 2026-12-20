@@ -59,24 +59,24 @@
         for (const id of s.ids) effect(id, rank(s,id));
         return true;
     }
-    // With four occupied slots only one rank offer can roll, and higher ranks are rarer.
-    function offer(slots, random = Math.random) {
-        const owned = idsOf(slots), vacant = slots.includes(null);
-        const pool = Object.keys(catalog).filter(id => !owned.includes(id));
-        const sample = a => a.splice(Math.floor(random() * a.length), 1)[0];
-        if (!owned.length) return Array.from({length: 3}, () => ({ id: sample(pool), type: 'new' }));
-        const items = [];
-        if (vacant && pool.length) items.push({ id: sample(pool), type: 'new' });
+    // Front-load the four slots, then reserve at least every other level for passive-only cards.
+    function battleOffer(slots, level, random = Math.random) {
+        if (level < 2 || (level > 5 && level % 2 !== 0)) return null;
+        const owned = idsOf(slots);
+        const fresh = slots.includes(null) ? Object.keys(catalog).filter(id => !owned.includes(id)) : [];
         const upgrades = owned.map(id => ({ id, rank: rank(slots.find(s => s?.ids.includes(id)), id) }))
             .filter(x => x.rank < MAX);
-        if (upgrades.length) {
-            const candidate = sample(upgrades);
-            const chance = (vacant ? [.8,.52,.33] : [.32,.18,.09])[candidate.rank - 1];
-            if (random() < chance) items.push({ id: candidate.id, type: 'rank' });
-        }
-        return items;
+        if (fresh.length) return { id: fresh[Math.floor(random() * fresh.length)], type: 'new' };
+        if (!upgrades.length) return null;
+        const minRank = Math.min(...upgrades.map(x => x.rank));
+        const pool = upgrades.filter(x => x.rank === minRank);
+        return { id: pool[Math.floor(random() * pool.length)].id, type: 'rank' };
+    }
+    function xpForLevel(level) {
+        const n = Math.max(0, Math.floor(level) - 1);
+        return 4 + Math.floor(n * 1.65) + Math.max(0, n - 29) * 2;
     }
     const rankName = n => n >= MAX ? 'MÁX.' : 'NV. ' + n;
     const label = slot => slot?.ids.map(id => catalog[id].name + ' · ' + rankName(rank(slot,id))).join(' + ') || 'Hueco vacío';
-    window.NeonSkills = { catalog, MAX, create, clone, tick, acquire, upgrade, canFuse, fuse, use, label, rank, maxed, power, cooldown, idsOf, related, offer, rankName };
+    window.NeonSkills = { catalog, MAX, create, clone, tick, acquire, upgrade, canFuse, fuse, use, label, rank, maxed, power, cooldown, idsOf, related, battleOffer, xpForLevel, rankName };
 })();

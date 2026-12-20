@@ -33,7 +33,7 @@ function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile
     const window = { NeonSpriteArt: {drawPilot: (_ctx,_x,_y,suit)=>portraits.push(suit)}, NeonCloud: cloud, dispatchEvent() {}, addEventListener() {} };
     const context = createContext({ window, document: doc, CustomEvent: class {},
         localStorage: { getItem: k => values.get(k), setItem: (k, v) => values.set(k, v) } });
-    for(const f of ['game/suits.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
+    for(const f of ['game/suits.js','game/ship-encounters.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
     return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), wallet: id('wallet'), status: id('hangarMessage'), name:id('pilotName'), portraits, triggers, values };
 }
 const itemStarts = (view, name) => view.body.find(e => e.tag === 'article' && e.text.trimStart().startsWith(name)).find(e => e.tag === 'button');
@@ -253,4 +253,67 @@ test('online training uses RPC receipts without changing guest wallet', async ()
     assert.deepEqual(Array.from(view.api.loadout().starter),['cryo',null]);
     assert.equal(view.wallet.textContent,'1.240');
     assert.equal(hangar({},null,view.values).wallet.textContent,'17');
+});
+
+test('primary weapon unlock costs exactly 10,000, is permanent, and cannot be bypassed by a saved locked weapon', async () => {
+    const empty=hangar({neons:9999, primaryUnlocked:false, primaryWeapon:'rockets'});
+    empty.triggers.upgrades.click();
+    assert.equal(itemStarts(empty,'Elegir arma principal').disabled,true);
+    assert.equal(empty.api.loadout().weapon,'standard');
+    const view=hangar({neons:10007}); view.triggers.upgrades.click();
+    const buy=itemStarts(view,'Elegir arma principal');
+    assert.equal(buy.textContent,'10.000'); assert.equal(buy.disabled,false);
+    await buy.click(); await buy.click();
+    assert.equal(view.wallet.textContent,'7');
+    const pick=()=>view.body.find(e=>e.tag==='select'&&e['aria-label']==='Elegir arma principal');
+    assert.equal(pick().children.length,5);
+    pick().value='scatter'; pick().listeners.change();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(hangar({},null,view.values).api.loadout().weapon,'scatter');
+    pick().value='standard'; pick().listeners.change();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(hangar({},null,view.values).api.loadout().weapon,'standard');
+    assert.equal(view.wallet.textContent,'7');
+});
+test('online primary purchase and selection update account only; older schema disables the option',async()=>{
+    let pilot={neons:10007,primaryUnlocked:false,primaryWeapon:'standard',starterSlots:1,starter:['nova',null]},calls=[];
+    const cloud={status:()=>({configured:true,signedIn:true}),ready:async()=>{},ranking:async()=>null,profile:async()=>pilot,
+      setPrimaryWeapon:async id=>{calls.push(id);return pilot=id===null?{...pilot,neons:7,primaryUnlocked:true}:{...pilot,primaryWeapon:id}}};
+    const view=hangar({neons:90},cloud);
+    await new Promise(resolve=>setImmediate(resolve)); view.triggers.upgrades.click();
+    await itemStarts(view,'Elegir arma principal').click();
+    const pick=view.body.find(e=>e.tag==='select'&&e['aria-label']==='Elegir arma principal');
+    pick.value='lance';pick.listeners.change(); await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(calls,[null,'lance']);
+    assert.equal(view.api.loadout().weapon,'lance');assert.equal(view.wallet.textContent,'7');
+    assert.equal(view.api.loadout().starter[0],'nova');
+    assert.equal(hangar({},null,view.values).wallet.textContent,'90');
+    pilot={neons:25000};const old=hangar({},cloud);await new Promise(resolve=>setImmediate(resolve));old.triggers.upgrades.click();
+    assert.equal(itemStarts(old,'Elegir arma principal').disabled,true);
+});
+
+test('Autohabilidad costs 3,000 once and persists free manual/automatic switching',async()=>{
+    const locked=hangar({neons:2999,autoSkill:true});locked.triggers.upgrades.click();
+    assert.equal(itemStarts(locked,'Autohabilidad').disabled,true);
+    assert.equal(locked.api.loadout().autoSkill,false);
+    const view=hangar({neons:3006});view.triggers.upgrades.click();
+    const buy=itemStarts(view,'Autohabilidad');
+    assert.equal(buy.textContent,'3.000');await buy.click();await buy.click();
+    assert.equal(view.wallet.textContent,'6');assert.equal(view.api.loadout().autoSkill,true);
+    await view.body.find(e=>e['aria-label']==='Desactivar Autohabilidad').click();
+    assert.equal(hangar({},null,view.values).api.loadout().autoSkill,false);
+    await view.body.find(e=>e['aria-label']==='Activar Autohabilidad').click();
+    assert.equal(hangar({},null,view.values).api.loadout().autoSkill,true);
+    assert.equal(view.wallet.textContent,'6');
+});
+test('online Autohabilidad persists its server receipt without spending guest neons',async()=>{
+    let pilot={neons:3001,autoSkillUnlocked:false,autoSkill:false}, calls=[];
+    const cloud={status:()=>({configured:true,signedIn:true}),ready:async()=>{},ranking:async()=>null,profile:async()=>pilot,
+      setAutoSkill:async enabled=>{calls.push(enabled);return pilot=enabled===null?{neons:1,autoSkillUnlocked:true,autoSkill:true}:{...pilot,autoSkill:enabled}}};
+    const view=hangar({neons:42},cloud);await new Promise(r=>setImmediate(r));view.triggers.upgrades.click();
+    await itemStarts(view,'Autohabilidad').click();
+    assert.equal(view.api.loadout().autoSkill,true);
+    await view.body.find(e=>e['aria-label']==='Desactivar Autohabilidad').click();
+    assert.deepEqual(calls,[null,false]);assert.equal(view.api.loadout().autoSkill,false);
+    assert.equal(view.wallet.textContent,'1');assert.equal(hangar({},null,view.values).wallet.textContent,'42');
 });

@@ -48,7 +48,7 @@ begin
   exception when invalid_parameter_value then null;
   end;
   after_run := public.neon_submit_run(ticket, 8, 1500, 4, 1, 'solo');
-  if after_run->>'neons' <> '32' or after_run->>'runs' <> '1' or after_run->>'rifts' <> '1' then
+  if after_run->>'neons' <> '76' or after_run->>'runReward' <> '76' or after_run->>'runs' <> '1' or after_run->>'rifts' <> '1' then
     raise exception 'Premio de partida incorrecto: %',after_run;
   end if;
   if public.neon_submit_run(ticket, 8, 2000, 4, 1, 'solo') <> after_run then
@@ -59,7 +59,7 @@ begin
     raise exception 'Se concedió una misión retirada incluso después de cumplirla';
   exception when invalid_parameter_value then null;
   end;
-  if public.neon_profile() is distinct from after_run then raise exception 'La misión retirada alteró el perfil'; end if;
+  if public.neon_profile() is distinct from (after_run - 'runReward') then raise exception 'La misión retirada alteró el perfil'; end if;
 end;
 $$;
 
@@ -114,7 +114,7 @@ begin
   end;
   perform public.neon_start_run(t);
   mine := public.neon_submit_run(t, 12, 900, 2, 0, 'cloud');
-  if mine->>'neons' <> '1' then raise exception 'Premio Beta incorrecto: %',mine; end if;
+  if mine->>'neons' <> '7' or mine->>'runReward' <> '7' then raise exception 'Premio Beta incorrecto: %',mine; end if;
   if public.neon_rankings()->'time'->0->>'name' <> 'Beta'
     or public.neon_rankings()->'score'->0->>'name' <> 'Alpha' then
     raise exception 'Orden incorrecto o el alias no se saneó';

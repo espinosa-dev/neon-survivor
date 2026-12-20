@@ -17,13 +17,26 @@
     const actor = () => guests() ? players.find(p => p.id === (net?.slot ?? 1)) : players[0];
     const active = () => players.filter(p => p.hp > 0 && !p.offline);
     function closestPlayer(x, y) { let chosen = null, d = Infinity; for (const p of active()) { const q = (p.x - x) ** 2 + (p.y - y) ** 2; if (q < d) { d = q; chosen = p } } return chosen }
-    function makePlayer(id, provided = {}) { const spec = window.NeonSuits.startingStats(provided), slots = Skills.create(); if (Array.isArray(provided.starter)) provided.starter.slice(0,2).forEach((skill,index) => Skills.acquire(slots,skill,index)); return { id, ...spec, suit: window.NeonSuits?.normalize(provided.suit, provided.skin), skin: Object.hasOwn(window.NeonSuits.colours, provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp: spec.max, lvl: 1, xp: 0, next: 5, runUpgrades: {}, eternityDamage: 0, baseStats: { ...spec }, inv: 0, dash: 0, slots, shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, rate: 1, multi: 1, pierce: 0, mag: spec.mag || 95, weapon: 'standard', burstLeft: 0, corrosion: null, orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
+    function makePlayer(id, provided = {}) { const spec = window.NeonSuits.startingStats(provided), slots = Skills.create(); if (Array.isArray(provided.starter)) provided.starter.slice(0,2).forEach((skill,index) => Skills.acquire(slots,skill,index)); return { id, ...spec, suit: window.NeonSuits?.normalize(provided.suit, provided.skin), skin: Object.hasOwn(window.NeonSuits.colours, provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp: spec.max, lvl: 1, xp: 0, next: Skills.xpForLevel(1), runUpgrades: {}, eternityDamage: 0, baseStats: { ...spec }, inv: 0, dash: 0, slots, shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, rate: 1, multi: 1, pierce: 0, mag: spec.mag || 95, weapon: Ships.normalizeWeapon(provided.weapon), autoSkill: provided.autoSkill === true, burstLeft: 0, corrosion: null, orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
     const moves = {
         solo: ['KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft', 'KeyS', 'ArrowDown', 'KeyW', 'ArrowUp'],
         p1: ['KeyD', null, 'KeyA', null, 'KeyS', null, 'KeyW', null],
         p2: ['ArrowRight', null, 'ArrowLeft', null, 'ArrowDown', null, 'ArrowUp', null]
     };
     const battleSolid = (x, y, r) => finalStarted ? World.skySolid(x, y, r) : riftMode ? hyp(x, y) + r > RIFT_RADIUS : World.solid(x, y, r, seed);
+    // Velocities are authoritative host state, also used to draw the thrusters on guests.
+    // Exponential steering keeps the amount of drift stable across frame rates.
+    function glide(body, tx, ty, dt, response) {
+        const blend = -Math.expm1(-dt * response);
+        const vx = body.flightX || 0, vy = body.flightY || 0;
+        body.flightX = vx + (tx - vx) * blend;
+        body.flightY = vy + (ty - vy) * blend;
+        if (!tx && Math.abs(body.flightX) < 1) body.flightX = 0;
+        if (!ty && Math.abs(body.flightY) < 1) body.flightY = 0;
+        body.x += body.flightX * dt;
+        body.y += body.flightY * dt;
+    }
+    function clearFlight(body) { body.flightX = 0; body.flightY = 0; body.moving = false; }
     function resolveBattle(p) { if (finalStarted) World.resolveSky(p); else if (riftMode) boundArena(p); else World.resolve(p, seed); }
     function centerCam(immediate = false, dt = .016) {
         const a = actor(); if (!a) return;
@@ -68,6 +81,11 @@
         { n: 'NÚCLEO DE RECARGA', iconId: 'recharge', d: '+8% de la tasa de recarga inicial · mínimo 2 s por habilidad.', f: () => { const n = (P.runUpgrades.cooldown || 0) + 1; P.runUpgrades.cooldown = n; P.cooldownMod = P.baseStats.cooldownMod / (1 + n * .08) } },
         { n: 'APRENDIZAJE TÁCTICO', iconId: 'xp', d: '+10% de la experiencia inicial ganada.', f: () => P.xpGain += .1 * (P.baseStats.xpGain || 1) }
     ];
+    const WEAPON_UPS = [
+        { n: 'DISPARO MÚLTIPLE', iconId: 'multishot', d: '+1 línea de disparo del arma principal · hasta 3.', allowed: p => p.multi < 3, f: () => P.multi++ },
+        { n: 'MUNICIÓN PERFORANTE', iconId: 'piercing', d: 'Los disparos principales atraviesan 1 enemigo más · hasta +3.', allowed: p => p.pierce < 3, f: () => P.pierce++ },
+        { n: 'ACELERADOR DE PROYECTILES', iconId: 'accelerator', d: '+15% de velocidad de proyectil base y más alcance · hasta +45%.', allowed: p => (p.runUpgrades.velocity || 0) < 3, f: () => P.runUpgrades.velocity = (P.runUpgrades.velocity || 0) + 1 }
+    ];
     const helmetArmor = p => Math.min(1 - Number.EPSILON, 1 - (1 - p.baseStats.armor) * .92 ** ((p.runUpgrades.armor || 0) + 1));
     const RIFT_UPS = [
         { n: 'COLMILLO ORBITAL', iconId: 'fang', d: '+2 orbes anclados al traje', f: () => P.orbs = Math.min(12, P.orbs + 2) },
@@ -97,7 +115,7 @@
         describe: p => Skills.label(p.slots[a]) + ' + ' + Skills.label(p.slots[b]) + ' · irreversible; ocupa la ranura ' + (a + 1),
         allowed: p => Skills.canFuse(p.slots, a, b), f: () => Skills.fuse(P.slots, a, b)
     });
-    const rewards = [...UPS, ...RIFT_UPS, ...Object.values(skillRewards).flatMap(v => Object.values(v)), ...fuseRewards, fuseMenu, fuseBack];
+    const rewards = [...UPS, ...RIFT_UPS, ...Object.values(skillRewards).flatMap(v => Object.values(v)), ...fuseRewards, fuseMenu, fuseBack, ...WEAPON_UPS];
     const rewardOptions = list => list.map(o => ({ ...o, i: rewards.indexOf(o) }));
     function refreshLayers() { ['lvlMenu', 'pauseMenu', 'bossBar'].forEach(i => $(i).classList.add('hidden')); $('levelBanner').classList.remove('show') }
     function start(next = 'solo', worldSeed = (R() * 0x7fffffff) | 0, coopLoadout = {}) {
@@ -129,7 +147,7 @@
     }
     function hurt(p, d, corrosion = false, coverOnly = false) { if (st !== 'playing' || (!coverOnly && p.inv > 0) || p.hp <= 0) return; d *= 1 - p.armor; if (!coverOnly && p.shieldTime > 0) { const absorbed = Math.min(d, p.shield); p.shield -= absorbed; d -= absorbed } if (d <= 0) { p.inv = .23; return } p.hp = Math.max(0, p.hp - d); if (!corrosion) { p.inv = .6; shake = 9; } if (!corrosion) hurtF = p === actor() ? 1 : hurtF; if (!corrosion || p.hp <= 0) { fx(p.x, p.y, corrosion ? '#72ff73' : '#ff4d9d', 20, 170); sfx('hurt'); } if (!p.hp) { p.revive = 0; if (!active().length) { if (arena) arena.failed = true; else finish(false) } else bn('P' + (p.id + 1) + ' CAÍDO · ACÉRCATE PARA REANIMAR') } }
     function segHit(x1, y1, x2, y2, cx_, cy, r) { const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy, t = l ? cl(((cx_ - x1) * dx + (cy - y1) * dy) / l, 0, 1) : 0; return (cx_ - x1 - t * dx) ** 2 + (cy - y1 - t * dy) ** 2 <= r * r }
-    function killE(i) { const e = E.splice(i, 1)[0]; kills++; score += e.pt; G.push({ x: e.x, y: e.y, v: e.xp }); if (R() < .025) PK.push({ x: e.x, y: e.y }); FT.push({ x: e.x, y: e.y - 8, t: '+' + e.pt, l: .8, c: e.c }); fx(e.x, e.y, e.c, 12, 150); sfx('hit'); if (e.t === 'splitter') for (let k = 0; k < 2; k++)E.push({ x: e.x + (k ? 12 : -12), y: e.y, t: 'runner', r: 8, hp: 2, max: 2, sp: 135, c: '#7dff6a', xp: 1, d: 6, pt: 50, hit: 0, cd: 0, atk: 9, ph: 0 }) }
+    function killE(i) { const e = E.splice(i, 1)[0]; kills++; score += e.pt; if (!riftMode && !finalStarted) grantXp(1); G.push({ x: e.x, y: e.y, v: e.xp }); if (R() < .025) PK.push({ x: e.x, y: e.y }); FT.push({ x: e.x, y: e.y - 8, t: '+' + e.pt, l: .8, c: e.c }); fx(e.x, e.y, e.c, 12, 150); sfx('hit'); if (e.t === 'splitter') for (let k = 0, limit = !riftMode && !finalStarted ? Math.min(2, Foes.wavePlan(wave, players.length).cap - E.length) : 2; k < limit; k++)E.push({ x: e.x + (k ? 12 : -12), y: e.y, t: 'runner', r: 8, hp: 2, max: 2, sp: 135, c: '#7dff6a', xp: 1, d: 6, pt: 50, hit: 0, cd: 0, atk: 9, ph: 0 }) }
     function killB() {
         const b = boss; if (!b || b.final) return; boss = null; $('bossBar').classList.add('hidden');
         if (arena?.ship) {
@@ -190,17 +208,17 @@
         if (!p) return;
         const a = Math.atan2(p.y - b.y, p.x - b.x);
         if (!b.warning) {
-            b.x += Math.cos(a) * dt * 38;
-            b.y += Math.sin(a) * dt * 38;
+            glide(b, Math.cos(a) * 38, Math.sin(a) * 38, dt, 8);
             boundArena(b);
             if ((b.shot -= dt) <= 0) {
                 const plan = Ships.plan(b.ship, b.ph, b.serial++);
-                b.warning = { plan, left: plan.windup, angle: a, x: b.x, y: b.y, tx: p.x, ty: p.y };
+                clearFlight(b); b.warning = { plan, left: plan.windup, angle: a, x: b.x, y: b.y, tx: p.x, ty: p.y };
                 bn(plan.name); tone(160, .11, 'square', .026);
             }
         } else if ((b.warning.left -= dt) <= 0) {
             const w = b.warning, q = w.plan;
             b.warning = null; b.shot = q.recovery;
+            if (q.shape === 'ring' || q.shape === 'fan') b.fireFx = { angle: w.angle, until: T + .22, color: q.color };
             if (q.shape === 'beam') {
                 const length = q.radius || 1450, ex = w.x + Math.cos(w.angle) * length, ey = w.y + Math.sin(w.angle) * length;
                 for (const t of active()) if (segHit(w.x, w.y, ex, ey, t.x, t.y, t.r + q.width / 2)) shipHit(t, q.damage, q);
@@ -234,12 +252,12 @@
         cx.stroke(); cx.restore();
     }
     function primary(p, angle) {
-        const gun = Ships?.firePlan(p.weapon);
+        const gun = Ships?.firePlan(p.weapon), boost = 1 + .15 * (p.runUpgrades.velocity || 0);
         if (!gun || !p.weapon || p.weapon === 'standard') {
             p.shoot = Math.max(.09,.32*p.rate);
             for (let i=0;i<Math.min(p.multi,10);i++) {
                 const q = angle+(i-(p.multi-1)/2)*.16;
-                if (B.length < 380) B.push({owner:p.id,x:p.x,y:p.y,vx:Math.cos(q)*640,vy:Math.sin(q)*640,r:4,life:.9,d:window.NeonSuits.shotBase*p.dmg,pi:p.pierce,c:RIM[p.id]});
+                if (B.length < 380) B.push({owner:p.id,x:p.x,y:p.y,vx:Math.cos(q)*640*boost,vy:Math.sin(q)*640*boost,r:4,life:.9,d:window.NeonSuits.shotBase*p.dmg,pi:p.pierce,c:RIM[p.id]});
             }
             return;
         }
@@ -247,7 +265,7 @@
         for (let m=0;m<Math.min(p.multi,3);m++) for (const offset of gun.offsets) {
             if (B.length >= 380) break;
             const a = angle + offset +(m-(Math.min(p.multi,3)-1)/2)*.1;
-            B.push({owner:p.id,x:p.x,y:p.y,vx:Math.cos(a)*gun.speed,vy:Math.sin(a)*gun.speed,r:gun.radius,life:gun.life,
+            B.push({owner:p.id,x:p.x,y:p.y,vx:Math.cos(a)*gun.speed*boost,vy:Math.sin(a)*gun.speed*boost,r:gun.radius,life:gun.life,
                 d:gun.damage*p.dmg,pi:gun.pierce+p.pierce,c:gun.color,splash:gun.splash,splashFactor:gun.splashFactor});
         }
         p.burstLeft--;
@@ -275,7 +293,7 @@
         shipInside = site?.variant || ''; rewardSeats = [];
         arena = { ship: site, players: players.map(p => ({ ...p, slots: Skills.clone(p.slots) })), E, B, EB, G, PK, FX, FT, RG, boss, at: T, failed: false };
         riftMode = true; riftPhase = 'fight'; portal = null; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = [];
-        players = players.map((p, i) => ({ ...p, slots: Skills.clone(p.slots), x: players.length === 1 ? -42 : (i - (players.length - 1) / 2) * 84, y: 140, hp: p.hp > 0 ? Math.max(p.hp, p.max * .65) : p.max * .3, inv: 1.25, revive: 0, dash: 0, shoot: 0 }));
+        players = players.map((p, i) => ({ ...p, slots: Skills.clone(p.slots), x: players.length === 1 ? -42 : (i - (players.length - 1) / 2) * 84, y: 140, hp: p.hp > 0 ? Math.max(p.hp, p.max * .65) : p.max * .3, inv: 1.25, revive: 0, dash: 0, shoot: 0, flightX: 0, flightY: 0, moving: false }));
         P = players[0];
         if (site) {
             const spec = Ships.variants[site.variant], hp = Math.round(spec.hp * (1 + .38 * (players.length - 1)) + 18 * P.lvl);
@@ -290,7 +308,7 @@
         players = won ? upgraded.map((p, i) => ({ ...p, x: saved.players[i].x, y: saved.players[i].y, dash: 0, inv: 1.35 })) : saved.players;
         P = players[0]; ({ E, B, EB, G, PK, FX, FT, RG, boss } = saved);
         if (boss) { $('bossName').textContent = boss.nm; $('bossBar').classList.remove('hidden') } else $('bossBar').classList.add('hidden');
-        for (const p of active()) { p.inv = Math.max(p.inv, 1.35); p.dash = 0 }
+        for (const p of active()) { p.inv = Math.max(p.inv, 1.35); p.dash = 0; clearFlight(p) }
         if (won && saved.ship) score += 2500 + 500 * wave;
         else if (won) { riftWins++; score += 1500 + 500 * wave; bn('RUPTURA SUPERADA · VUELTA A LA RUN') }
         else bn('VUELTA A LA RUN · SIN RECOMPENSA');
@@ -315,11 +333,11 @@
         const b = boss; if (b.ship) { shipAI(b, dt); return } if (b.final) { finalAI(b, dt); return } b.t += dt; b.shot -= dt; b.tel = Math.max(0, b.tel - dt); b.flash = Math.max(0, b.flash - dt); b.oh -= dt; const ph = b.hp < b.max * .3 ? 2 : b.hp < b.max * .65 ? 1 : 0; if (ph !== b.lp) { if (b.lp !== undefined) { bn('FASE ' + (ph + 1) + ' · SOBRECARGA'); shake = 14; sfx('boom'); if (!riftMode) for (let i = 0; i < 4; i++)spawn('drone') } b.lp = ph } b.ph = ph;
         const p = closestPlayer(b.x, b.y) || P, a = Math.atan2(p.y - b.y, p.x - b.x), sh = (q, v, r = 5) => EB.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, r, life: 4, art: b.k ? 'rift-core' : 'rift-guardian' });
         if (b.shot <= 0) {
-            b.tel = .35; b.n++; if (!b.k) { b.shot = [1.2, .9, .65][ph]; if (ph === 0) for (let i = -1; i <= 1; i++)sh(a + i * .22, 210); else if (ph === 1) for (let i = 0; i < 12; i++)sh(b.t + i * TAU / 12, 170); else for (let i = -2; i <= 2; i++)sh(a + i * .16, 270, 6); if (ph && b.n % 4 === 0 && !b.dash) b.dash = { a, w: .65, g: 0 } }
+            b.fireFx = { angle: a, until: T + .22, color: b.k ? '#75f8ef' : '#ff79be' }; b.tel = .35; b.n++; if (!b.k) { b.shot = [1.2, .9, .65][ph]; if (ph === 0) for (let i = -1; i <= 1; i++)sh(a + i * .22, 210); else if (ph === 1) for (let i = 0; i < 12; i++)sh(b.t + i * TAU / 12, 170); else for (let i = -2; i <= 2; i++)sh(a + i * .16, 270, 6); if (ph && b.n % 4 === 0 && !b.dash) b.dash = { a, w: .65, g: 0 } }
             else { b.shot = [.95, .8, .5][ph]; if (ph === 1) { for (let i = 0; i < 14; i++)sh(a + .45 + i * (TAU - .9) / 13, 170) } else { const n = ph ? 4 : 3; for (let i = 0; i < n; i++)sh(b.n * .33 + i * TAU / n, 185 + ph * 30) } if (ph && b.n % 5 === 0 && !b.la) b.la = { a, w: 1.1, t: .8, s: ph > 1 ? .9 : 0 } }
         }
         if (b.la) { const L = b.la; if (L.w > 0) { L.w -= dt; L.a += Math.atan2(Math.sin(a - L.a), Math.cos(a - L.a)) * Math.min(1, dt * 2.2) } else { L.t -= dt; L.a += L.s * dt * (Math.sin(b.t) > 0 ? 1 : -1); for (const t of active()) if (segHit(b.x, b.y, b.x + Math.cos(L.a) * 1800, b.y + Math.sin(L.a) * 1800, t.x, t.y, t.r + 5)) hurt(t, 20); if (L.t <= 0) b.la = null } }
-        if (b.dash) { const D = b.dash; if ((D.w -= dt) <= 0) { D.g += dt; b.x += Math.cos(D.a) * 600 * dt; b.y += Math.sin(D.a) * 600 * dt; if (D.g > .4) b.dash = null } }
+        if (b.dash) { const D = b.dash; if ((D.w -= dt) <= 0) { if (!D.g) tone(118, .14, 'triangle', .025); D.g += dt; b.x += Math.cos(D.a) * 600 * dt; b.y += Math.sin(D.a) * 600 * dt; if (D.g > .4) b.dash = null } }
         else if (b.k) { b.x += (p.x + Math.cos(b.t * .5) * 300 - b.x) * dt * 1.2; b.y += (p.y + Math.sin(b.t * .5) * 220 - b.y) * dt * 1.2 } else { b.x += Math.cos(a) * 65 * dt; b.y += Math.sin(a) * 65 * dt }
         if (riftMode) boundArena(b);
         for (const t of active()) if (hyp(t.x - b.x, t.y - b.y) < b.r + t.r) hurt(t, b.dash && b.dash.w <= 0 ? 22 : 12)
@@ -329,7 +347,7 @@
         finalStarted = true; portal = null; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = [];
         for (const p of players) {
             p.x = (players.indexOf(p) - (players.length - 1) / 2) * 106; p.y = 147;
-            p.dash = 0; p.inv = Math.max(p.inv, 1.5);
+            clearFlight(p); p.dash = 0; p.inv = Math.max(p.inv, 1.5);
         }
         const hp = 1; // sentinel: targetable, but this boss never loses HP
         boss = { x: 0, y: -132, r: 58, hp, max: hp, final: true, nm: 'LA ETERNIDAD', k: 2, ph: 0, t: 0, flash: 0, oh: 0, shot: 2.2, summon: 12, leapIn: 5.5, leap: null, special: null, cycle: 0, recovery: 0, serial: 0, tel: 0, n: 0 };
@@ -387,23 +405,22 @@
     }
     function aimFinalLeap(b, p, phase) {
         const dest = { x: p.x, y: p.y, r: b.r }; World.resolveSky(dest);
-        b.leap = { x: dest.x, y: dest.y, r: phase.leapRadius, left: phase.leapWarn, duration: phase.leapWarn, damage: phase.leapDamage };
+        b.leap = { x: dest.x, y: dest.y, fromX: b.x, fromY: b.y, r: phase.leapRadius, left: phase.leapWarn, duration: phase.leapWarn, damage: phase.leapDamage };
         fx(b.x, b.y, '#93ecff', 16, 110); sfx('lvl');
     }
     function eternityVolley(b, a, phase) {
         b.shot = phase.shotInterval; b.n++;
+        b.fireFx = { angle: a, until: T + .22, color: b.echo ? '#b967ff' : '#ff71d0' };
         const i = phase.index;
         const shot = (q, v) => { if (EB.length < 230) EB.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, r: 5 + (i > 1 ? 1 : 0), life: 4.5, damage: phase.projectileDamage, color: b.echo ? '#b967ff' : '#ff71d0', art: b.echo ? 'eternity-echo' : 'eternity' }) };
         if (b.n % 2 === 0) for (let k = -2 - i; k <= 2 + i; k++) shot(a + k * .16, phase.projectileSpeed + 30);
         else for (let k = 0, n = 12 + i * 4; k < n; k++) shot(a + .28 + k * (TAU - .56) / n, phase.projectileSpeed);
     }
     function advanceEternity(b, p, dt, phase) {
-        const a = Math.atan2(p.y - b.y, p.x - b.x), d = hyp(p.x - b.x, p.y - b.y), step = (42 + phase.index * 12) * dt;
-        if (d > 180) {
-            const side = Math.sin((b.tEcho || b.t) * .5) > 0 ? 1 : -1;
-            const q = battleSolid(b.x + Math.cos(a) * (b.r + 4), b.y + Math.sin(a) * (b.r + 4), b.r) ? a + side * 1.1 : a;
-            b.x += Math.cos(q) * step; b.y += Math.sin(q) * step; resolveBattle(b);
-        }
+        const a = Math.atan2(p.y - b.y, p.x - b.x), d = hyp(p.x - b.x, p.y - b.y), speed = d > 180 ? 42 + phase.index * 12 : 0;
+        const side = Math.sin((b.tEcho || b.t) * .5) > 0 ? 1 : -1;
+        const q = battleSolid(b.x + Math.cos(a) * (b.r + 4), b.y + Math.sin(a) * (b.r + 4), b.r) ? a + side * 1.1 : a;
+        glide(b, Math.cos(q) * speed, Math.sin(q) * speed, dt, 10); resolveBattle(b);
         if (b.shot <= 0) eternityVolley(b, a, phase);
         for (const q of active()) if (hyp(q.x - b.x, q.y - b.y) < b.r + q.r) hurt(q, phase.contactDamage);
     }
@@ -424,7 +441,7 @@
         const leap = b.leap;
         leap.left -= dt;
         if (leap.left > 0) return;
-        b.x = leap.x; b.y = leap.y; b.leap = null; b.recovery = .5;
+        b.x = leap.x; b.y = leap.y; clearFlight(b); b.leap = null; b.recovery = .5;
         b.shot = Math.max(b.shot, .65);
         RG.push({ x: leap.x, y: leap.y, r: 0, max: leap.r, l: .5, c: '#580f5b' });
         RG.push({ x: leap.x, y: leap.y, r: 0, max: leap.r * 1.05, l: .5, c: '#fff2d6' });
@@ -480,7 +497,7 @@
         m.onclick = null; m.classList.remove('hidden');
     }
     function choicesAfter() {
-        const eligible = players.find(p => !p.offline && p.xp >= p.next);
+        const eligible = players.filter(p => !p.offline && p.xp >= p.next).sort((a, b) => a.lvl - b.lvl || a.id - b.id)[0];
         if (eligible) { lvUp(eligible); return; }
         if (riftPhase !== 'upgrades') return;
         if (rewardSeats.length) openLvl(true, players.find(p => p.id === rewardSeats[0]) || P);
@@ -500,11 +517,15 @@
             const runRewards = [RIFT_UPS[1], ...RIFT_UPS.filter((_, n) => n !== 1)];
             opts = rewardOptions(combining && fusions.length ? [...fusions, fuseBack] : [...(fusions.length ? [fuseMenu] : []), ...runRewards].slice(0, 3));
         } else {
-            const pool = rewardOptions(UPS.filter(o => o.n !== 'BOTIQUÍN ESTELAR' || recipient.hp < recipient.max * .8));
+            const passives = UPS.filter(o => o.n !== 'BOTIQUÍN ESTELAR' || recipient.hp < recipient.max * .8);
+            const arsenal = WEAPON_UPS.filter(o => o.allowed(recipient));
+            const extra = recipient.lvl === 3 ? (arsenal.find(o => o.iconId === 'multishot') || arsenal[0])
+                : recipient.lvl > 3 && recipient.lvl % 3 === 0 && arsenal.length ? arsenal[(R() * arsenal.length) | 0] : null;
+            const pool = [...passives, ...arsenal].filter(o => o !== extra);
             for (let i = pool.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]] }
-            const offers = Skills.offer(recipient.slots, R);
-            const skill = offers.length && (recipient.lvl === 2 && !Skills.idsOf(recipient.slots).length || R() < .43) ? offers[(R() * offers.length) | 0] : null;
-            opts = skill ? [...rewardOptions([skillRewards[skill.id][skill.type]]), ...pool.slice(0, 2)] : pool.slice(0, 3);
+            const skill = Skills.battleOffer(recipient.slots, recipient.lvl, R);
+            const fixed = [...(skill ? [skillRewards[skill.id][skill.type]] : []), ...(extra ? [extra] : [])];
+            opts = rewardOptions([...fixed, ...pool.slice(0, 3 - fixed.length)]);
         }
         if (hosting() && recipient.id !== 0) waitForPilot(recipient.id);
         else showUpgrade(opts, fromRift, i => pickLv(i, recipient.id), recipient);
@@ -525,7 +546,7 @@
         }
         choicesAfter();
     }
-    function lvUp(p = P) { p.xp -= p.next; p.lvl++; p.next = p.next + cl(Math.round(p.next * .13), 2, 95) + (p.lvl >= 12 ? 2 : 0); openLvl(false, p) }
+    function lvUp(p = P) { p.xp -= p.next; p.lvl++; p.next = Skills.xpForLevel(p.lvl); openLvl(false, p) }
 
     function movePlayer(dt, p, k, list) {
         P = p;
@@ -536,15 +557,36 @@
         P.inv -= dt; P.dash -= dt; Skills.tick(P.slots, dt); P.shieldTime = Math.max(0, P.shieldTime - dt);
         if (P.phaseTime > 0) { P.phaseTime -= dt; if (P.phaseTime <= 0 && P.phaseBurst) { blast(P, 195, 13 * P.phaseBurst, '#8bb7ff'); P.phaseBurst = false; } } P.shoot -= dt; P.orbA += dt * 2.6; P.hp = Math.min(P.max, P.hp + P.regen * dt);
         const ax = (k[list[0]] || k[list[1]] ? 1 : 0) - (k[list[2]] || k[list[3]] ? 1 : 0), ay = (k[list[4]] || k[list[5]] ? 1 : 0) - (k[list[6]] || k[list[7]] ? 1 : 0), m = hyp(ax, ay) || 1, sp = P.speed * (P.dash > 0 ? 3 : 1) * (!riftMode && !finalStarted ? (World.speedFactor?.(P.x, P.y, seed) ?? 1) : 1);
-        P.moving = !!(ax || ay); if (ax || ay) { P.dirX = ax / m; P.dirY = ay / m }
-        P.x += (P.dash > 0 ? P.dirX : ax / m) * sp * dt; P.y += (P.dash > 0 ? P.dirY : ay / m) * sp * dt;
+        P.moving = !!(ax || ay); if (P.moving) { P.dirX = ax / m; P.dirY = ay / m }
+        const dash = P.dash > 0;
+        if (dash) { P.flightX = P.dirX * sp; P.flightY = P.dirY * sp; P.x += P.flightX * dt; P.y += P.flightY * dt; }
+        else {
+            // Do not carry dash speed into the following second; normal thrust still coasts.
+            const carried = hyp(P.flightX || 0, P.flightY || 0);
+            if (carried > P.speed) { P.flightX *= P.speed / carried; P.flightY *= P.speed / carried; }
+            glide(P, ax / m * sp, ay / m * sp, dt, P.moving ? 24 : 9);
+        }
         if (!riftMode && !finalStarted) World.applyGravity(P, dt, seed);
+        const freeX = P.x, freeY = P.y;
         resolveBattle(P);
-        if ((P.moving || P.dash > 0) && R() < .58) fx(P.x - P.dirX * 10, P.y - P.dirY * 10, P.id ? '#ff8ab7' : '#5af4f5', 1, P.dash > 0 ? 70 : 25);
+        // Push out of walls but don't carry momentum back into the same obstruction.
+        if (Math.abs(P.x - freeX) > .001 && P.flightX * (P.x - freeX) < 0) P.flightX = 0;
+        if (Math.abs(P.y - freeY) > .001 && P.flightY * (P.y - freeY) < 0) P.flightY = 0;
     }
     function attackPlayer(dt, p) {
         P = p;
-        const tg = nearest(P.x,P.y,620); if (tg) { P.aim = Math.atan2(tg.y - P.y, tg.x - P.x); if (P.shoot <= 0) { primary(P,P.aim); if(P===actor()) sfx('shot'); } } else if (P.moving) P.aim = Math.atan2(P.dirY,P.dirX);
+        const tg = nearest(P.x,P.y,620);
+        if (tg) P.aim = Math.atan2(tg.y - P.y, tg.x - P.x);
+        else if (P.moving) P.aim = Math.atan2(P.dirY, P.dirX);
+        // Only the simulation owner casts: guests get the results with the normal snapshots.
+        // Slots contain active skills (also when fused). Passive upgrades never enter this loop.
+        if (p.autoSkill && !guests() && st === 'playing' && !paused && p.hp > 0 && !p.offline) {
+            for (let i = 0; i < p.slots.length; i++) if (p.slots[i]?.left === 0) activate(p, i);
+        }
+        if (tg && targetable(tg) && P.shoot <= 0) {
+            P.aim = Math.atan2(tg.y - P.y, tg.x - P.x);
+            primary(P, P.aim); if (P === actor()) sfx('shot');
+        }
         if (P.miss) { P.missT -= dt; if (P.missT <= 0) { P.missT = 2; for (let i = 0; i < Math.min(P.miss, 8); i++) { const q = P.aim + (R() - .5) * 2; B.push({ owner: P.id, x: P.x, y: P.y, vx: Math.cos(q) * 300, vy: Math.sin(q) * 300, r: 5, life: 2.5, d: 5 * P.dmg, pi: 0, hm: 1, c: '#ffcf6a' }) } } }
         if (P.fusion && !P.pulse) { P.novaBeat = (P.novaBeat ?? 1.65) - dt; if (P.novaBeat <= 0) { P.novaBeat = 2.8; orbits(P,(x,y) => { RG.push({x,y,r:0,max:104,l:.42,c:"#e293ff"}); for (const e of [...E,boss]) if (targetable(e) && hyp(e.x-x,e.y-y)<104+e.r) dmg(e,4.2*P.dmg); }); } }
         if (P.pulse) { P.pulseT -= dt; if (P.pulseT <= 0) { P.pulseT = Math.max(.85, 3.4 - .2 * P.pulse); const r = 130 + 25 * P.pulse; RG.push({ x: P.x, y: P.y, r: 0, max: r, l: .5, c: '#9d6aff' }); for (const e of E) if (hyp(e.x - P.x, e.y - P.y) < r) dmg(e, 3 * P.pulse * P.dmg); if (boss && hyp(boss.x - P.x, boss.y - P.y) < r + boss.r) dmg(boss, 6 * P.pulse * P.dmg) } }
@@ -586,13 +628,17 @@
         if (!arena) for (const dead of players) if (dead.hp <= 0 && !dead.offline) {
             const ally = closestPlayer(dead.x, dead.y);
             dead.revive = ally && hyp(ally.x - dead.x, ally.y - dead.y) < 66 ? dead.revive + dt : Math.max(0, dead.revive - dt * 1.2);
-            if (dead.revive >= 2) { dead.hp = Math.ceil(dead.max * .3); dead.inv = 2; dead.revive = 0; fx(dead.x, dead.y, '#94ffc2', 24, 120); sfx('lvl'); bn('P' + (dead.id + 1) + ' REANIMADO') }
+            if (dead.revive >= 2) { dead.hp = Math.ceil(dead.max * .3); clearFlight(dead); dead.inv = 2; dead.revive = 0; fx(dead.x, dead.y, '#94ffc2', 24, 120); sfx('lvl'); bn('P' + (dead.id + 1) + ' REANIMADO') }
         }
         if (!arena && !finalStarted) {
             spawnT -= dt;
-            if (spawnT <= 0 && E.length < Math.min(115, 43 + wave * 7 + (players.length - 1) * 12)) {
-                spawnT = Math.max(.16, .88 - wave * .075 - waveT * .003);
-                for (let n = wave > 2 && R() < .35 ? 2 : 1; n--;) spawn(Foes.choose(mainTime, wave, R));
+            if (spawnT <= 0) {
+                const { interval, pack, cap } = Foes.wavePlan(wave, players.length);
+                if (E.length < cap) {
+                    spawnT = interval;
+                    const whole = Math.floor(pack), burst = whole + (pack > whole && R() < pack - whole ? 1 : 0);
+                    for (let n = Math.min(burst, cap - E.length); n--;) spawn(Foes.choose(mainTime, wave, R));
+                }
             }
             if (waveT >= 33) nextWave();
         }
@@ -602,7 +648,13 @@
         for (let i = 0; i < E.length; i++) {
             const e = E[i]; if (e.echo) { echoAI(e, dt); continue; } e.hit = Math.max(0, e.hit - dt); e.cd -= dt; e.oh = (e.oh || 0) - dt; e.ph += dt; const p = closestPlayer(e.x, e.y); if (!p) break; const dx = p.x - e.x, dy = p.y - e.y, d = hyp(dx, dy) || 1; if (d > Math.max(1600, Math.max(vw, vh) * 1.6)) { E.splice(i--, 1); continue } const { ux, uy, pace, contact } = Foes.steer(e, { dx, dy, d, dt }, b => { if (EB.length < 230) EB.push(b) });
             e.slow = Math.max(0, (e.slow || 0) - dt);
-            const step = e.sp * pace * dt * (e.slow ? .48 : 1); if (battleSolid(e.x + ux * (e.r + 7), e.y + uy * (e.r + 7), e.r)) { const side = e.way || (e.way = Math.sin(e.ph) > 0 ? 1 : -1); e.x += (ux * .28 - uy * side) * step; e.y += (uy * .28 + ux * side) * step } else { e.way = 0; e.x += ux * step; e.y += uy * step } resolveBattle(e); for (let j = i + 1; j < E.length; j++) { const f = E[j], q = e.r + f.r - hyp(e.x - f.x, e.y - f.y); if (q > 0) { const a = Math.atan2(e.y - f.y, e.x - f.x); e.x += Math.cos(a) * q * .5; e.y += Math.sin(a) * q * .5; f.x -= Math.cos(a) * q * .5; f.y -= Math.sin(a) * q * .5; if (finalStarted) resolveBattle(f) } }
+            const speed = e.sp * pace * (e.slow ? .48 : 1); let courseX = ux, courseY = uy;
+            if (battleSolid(e.x + ux * (e.r + 7), e.y + uy * (e.r + 7), e.r)) {
+                const side = e.way || (e.way = Math.sin(e.ph) > 0 ? 1 : -1);
+                courseX = ux * .28 - uy * side; courseY = uy * .28 + ux * side;
+            } else e.way = 0;
+            glide(e, courseX * speed, courseY * speed, dt, e.burst > 0 ? 48 : (e.wind > 0 || e.slow ? 20 : 10));
+            resolveBattle(e); for (let j = i + 1; j < E.length; j++) { const f = E[j], q = e.r + f.r - hyp(e.x - f.x, e.y - f.y); if (q > 0) { const a = Math.atan2(e.y - f.y, e.x - f.x); e.x += Math.cos(a) * q * .5; e.y += Math.sin(a) * q * .5; f.x -= Math.cos(a) * q * .5; f.y -= Math.sin(a) * q * .5; if (finalStarted) resolveBattle(f) } }
             if (finalStarted) resolveBattle(e);
             if (hyp(p.x - e.x, p.y - e.y) < e.r + p.r && e.cd <= 0 && contact) { hurt(p, e.d); e.cd = .8 }
         }
@@ -636,22 +688,66 @@
     const RIM = ['#5af4f5', '#ff8ab7', '#b7ff99', '#d6afff'];
     const vis = (x, y, pad = 110) => x >= cam.x - pad && x <= cam.x + vw + pad && y >= cam.y - pad && y <= cam.y + vh + pad;
     function block(x, y, w, h, c) { cx.fillStyle = c; cx.fillRect(Math.round(x), Math.round(y), w, h) }
-    function groundShadow(x, y, r) { block(x - r, y, r * 2, 4, '#080c18aa'); block(x - r + 4, y - 2, r * 2 - 8, 8, '#080c18aa') }
+    function drawJets(x, y, angle, radius, color, strength) {
+        const dx = Math.cos(angle), dy = Math.sin(angle), low = prefs().graphics === 'low';
+        const length = strength * (low ? 10 : 10 + Math.sin(T * 29) * 3);
+        for (const side of [-1, 1]) {
+            const px = x - dx * radius - dy * side * radius * .43;
+            const py = y - dy * radius + dx * side * radius * .43;
+            const dots = low ? 2 : 4;
+            for (let i = dots; i >= 1; i--) {
+                const d = i * length / dots, w = i === 1 ? 3 : 2;
+                block(px - dx * d - 1, py - dy * d - 1, w, w, i === 1 ? '#edffff' : color);
+            }
+        }
+    }
+    function drawBossFlash(b) {
+        if (!b.fireFx || b.fireFx.until <= T || !vis(b.x, b.y)) return;
+        const { angle, color, until } = b.fireFx, f = 1 - (until - T) / .22;
+        const px = b.x + Math.cos(angle) * b.r * .75, py = b.y + Math.sin(angle) * b.r * .75;
+        cx.save(); cx.globalAlpha = 1 - f;
+        const size = 5 + f * 13;
+        block(px - size, py - 2, size * 2, 4, color);
+        block(px - 2, py - size, 4, size * 2, color);
+        block(px - 2, py - 2, 4, 4, '#fff3d4');
+        cx.restore();
+    }
+    function drawLeapFlight(b) {
+        const flight = CombatArt?.leapFlight({ fromX: b.x, fromY: b.y, ...b.leap });
+        if (!flight || !vis(flight.x, flight.y)) return;
+        const low = prefs().graphics === 'low', t = b.echo ? b.tEcho : b.t;
+        const model = b.echo ? b : { ...b, t: 'eternity' };
+        const hue = b.echo ? '#9eb6ff' : '#ff8fc9';
+        if (flight.launched && !low) {
+            cx.save(); cx.globalAlpha = .22;
+            for (const gap of [12, 28]) {
+                const trail = CombatArt.leapFlight({ ...b.leap, left: b.leap.left + gap / 230 });
+                if (trail) Foes.draw(cx, { ...model, x: trail.x, y: trail.y, r: b.r * trail.scale }, t, { bob: 0 });
+            }
+            cx.restore();
+        }
+        if (flight.launched) drawJets(flight.x, flight.y, flight.angle, b.r * .72, hue, 2.2);
+        Foes.draw(cx, { ...model, x: flight.x, y: flight.y, r: b.r * flight.scale }, t, { bob: low ? 0 : flight.bob });
+    }
     function drawE(e) {
         if (!vis(e.x, e.y)) return;
-        const r = e.r, bob = (Math.sin(e.ph * 10) * 1.5) | 0, near = closestPlayer(e.x, e.y);
-        groundShadow(e.x, e.y + 8, r); Foes.draw(cx, e, T, { bob, flip: !!near && near.x < e.x, flash: e.hit > 0 });
+        const r = e.r, low = prefs().graphics === 'low', bob = low ? 0 : Math.round(Math.sin(T * 3.2 + e.ph * .17 + e.r) * 2), near = closestPlayer(e.x, e.y);
+        const velocity = hyp(e.flightX || 0, e.flightY || 0);
+        if ((e.burst > 0 || !low) && velocity > 18) drawJets(e.x, e.y, Math.atan2(e.flightY,e.flightX), r * .8, e.c, e.burst > 0 ? 1.8 : .45);
+        Foes.draw(cx, e, T, { bob, flip: !!near && near.x < e.x, flash: e.hit > 0 });
+        drawBossFlash(e);
         if (e.max > 4 && e.hp < e.max) { block(e.x - r, e.y - r - 9, r * 2, 4, '#090d19'); block(e.x - r, e.y - r - 9, r * 2 * Math.max(0, e.hp / e.max), 2, e.c) }
     }
     function drawP(p) {
         if (!vis(p.x, p.y)) return; const x = p.x, y = p.y, dead = p.hp <= 0, mine = p === actor(), c = RIM[p.id];
-        groundShadow(x, y + 12, 14);
         if (dead) { block(x - 15, y - 4, 30, 8, '#110e23'); block(x - 9, y - 2, 18, 4, c); block(x - 14, y + 11, 28, 3, '#211934'); block(x - 14, y + 11, 14 * p.revive, 3, '#94ffc2') }
         else {
             orbits(p, (ox, oy) => { block(ox - 6, oy - 6, 12, 12, p.fusion ? '#7835a1' : '#402429'); block(ox - 4, oy - 4, 8, 8, p.fusion ? '#e293ff' : '#ffb25e'); block(ox - 2, oy - 2, 4, 4, '#fff5b4') });
-            const moving = p.moving || p.dash > 0, bob = moving ? -Math.round(Math.abs(Math.sin(T * 21 + p.id)) * 3) : 0;
+            const thrust = p.moving || p.dash > 0, bob = prefs().graphics === 'low' ? 0 : Math.round(Math.sin(T * 3.8 + p.id) * (thrust ? 1 : 2.5));
             if (p.inv > 0 && (T * 20 | 0) % 2) cx.globalAlpha = .55;
-            if (!window.NeonSpriteArt?.drawPilot(cx, x, y, p.suit || (p.skin === 'default' && p.id ? 'ally' : p.skin), T, { flip: Math.cos(p.aim) < 0, bob, moving })) Art.sprite(cx, 'player', x, y, 2, outfits[p.skin] || COLOR[p.id], { flip: Math.cos(p.aim) < 0, bob });
+            if (thrust) drawJets(x, y + bob, Math.atan2(p.dirY, p.dirX), 11, c, p.dash > 0 ? 2 : 1);
+            // Keep the floats/boots in one pose: the jet does the work, not a walk cycle.
+            if (!window.NeonSpriteArt?.drawPilot(cx, x, y, p.suit || (p.skin === 'default' && p.id ? 'ally' : p.skin), T, { flip: Math.cos(p.aim) < 0, bob })) Art.sprite(cx, 'player', x, y, 2, outfits[p.skin] || COLOR[p.id], { flip: Math.cos(p.aim) < 0, bob });
             const dx = Math.cos(p.aim), dy = Math.sin(p.aim);
             for (let a = 10; a <= 17; a += 2) { block(x + dx * a - 2, y + dy * a + bob + 2, 4, 4, '#141727'); if (a > 12) block(x + dx * a - 1, y + dy * a + bob + 2, 3, 2, c) }
             cx.globalAlpha = 1;
@@ -675,10 +771,14 @@
         block(x - 6,y - 1,12,2,'#fff0c8'); block(x - 1,y - 6,2,12,'#fff0c8');
     }
     function drawB() {
-        const b = boss; if (b.leap) return; if (b.ship && ShipArt) { groundShadow(b.x,b.y+b.r*.6,b.r); ShipArt.drawBoss(cx,b.x,b.y,b.r,b.ship,T); return; } if (b.final) { groundShadow(b.x, b.y + b.r * .6, b.r); Foes.draw(cx, { ...b, t: 'eternity' }, T, { flash: b.flash > 0, bob: Math.round(Math.sin(b.t * 4) * 4) }); return } const c = b.k ? ['#5af4f5', '#fff', '#ff2e75'][b.ph] : ['#ff4d9d', '#bf62ff', '#ff853d'][b.ph]; cx.save(); if (b.dash && b.dash.w > 0) { cx.strokeStyle = '#ffb84d99'; cx.setLineDash([6, 6]); cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x + Math.cos(b.dash.a) * 320, b.y + Math.sin(b.dash.a) * 320); cx.stroke(); cx.setLineDash([]) }
+        const b = boss;
+        if (b.leap) { drawLeapFlight(b); return; }
+        if (b.ship && ShipArt) { ShipArt.drawBoss(cx,b.x,b.y,b.r,b.ship,T); drawBossFlash(b); return; }
+        if (b.final) { Foes.draw(cx, { ...b, t: 'eternity' }, T, { flash: b.flash > 0, bob: Math.round(Math.sin(b.t * 4) * 4) }); drawBossFlash(b); return; } const c = b.k ? ['#5af4f5', '#fff', '#ff2e75'][b.ph] : ['#ff4d9d', '#bf62ff', '#ff853d'][b.ph]; cx.save(); if (b.dash && b.dash.w > 0) { cx.strokeStyle = '#ffb84d99'; cx.setLineDash([6, 6]); cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x + Math.cos(b.dash.a) * 320, b.y + Math.sin(b.dash.a) * 320); cx.stroke(); cx.setLineDash([]) }
         if (b.la) { const L = b.la; cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x + Math.cos(L.a) * 1800, b.y + Math.sin(L.a) * 1800); if (L.w > 0) { cx.strokeStyle = '#ff4d9d88'; cx.setLineDash([8, 8]); cx.stroke() } else { cx.strokeStyle = '#fff'; cx.lineWidth = 10; cx.shadowBlur = 30; cx.shadowColor = '#ff4d9d'; cx.stroke(); cx.strokeStyle = '#ff4d9d'; cx.lineWidth = 4; cx.stroke() } } cx.restore();
-        groundShadow(b.x, b.y + b.r * .55, b.r * .8);
+        if (b.dash && b.dash.w <= 0) drawJets(b.x, b.y, b.dash.a, b.r * .9, '#ffb84d', 2.5);
         if (!window.NeonSpriteArt?.drawBoss(cx, b.k ? 'core' : 'guardian', b.x, b.y, b.r * 3.08, { bob: Math.round(Math.sin(b.t * 4) * 4), flash: b.flash > 0 || b.tel > 0 && (b.t * 22 | 0) % 2 === 0 })) Art.sprite(cx, 'boss', b.x, b.y, b.k ? 5 : 4, [b.k ? '#294b63' : '#603653', c, b.k ? '#fff0c4' : '#ffc4e5'], { bob: Math.round(Math.sin(b.t * 4) * 4), flash: b.flash > 0 || b.tel > 0 && (b.t * 22 | 0) % 2 === 0 });
+        drawBossFlash(b);
     }
     function drawPortal() {
         if (!portal || !vis(portal.x, portal.y, 60)) return;
@@ -750,7 +850,7 @@
                 cx.closePath(); cx.fill();
             }
         }
-        CombatArt?.drawFinal(cx, a, T);
+        CombatArt?.drawFinal(cx, a, T, { low: prefs().graphics === 'low' });
         cx.restore();
     }
     function drawFrame() {
@@ -767,7 +867,7 @@
         for (const p of PK) if (vis(p.x, p.y)) { block(p.x - 8, p.y - 7, 16, 14, '#142d35'); block(p.x - 5, p.y - 2, 10, 4, '#8bffbd'); block(p.x - 2, p.y - 5, 4, 10, '#8bffbd') }
         for (const b of B) if (vis(b.x, b.y)) { const d = b.splash ? 9 : b.hm ? 8 : Math.max(4,b.r || 4); block(b.x - b.vx * .012 - d / 2, b.y - b.vy * .012 - d / 2, d, d, b.c); block(b.x - d / 2, b.y - d / 2, d, d, '#e6ffff') }
         for (const b of EB) if (vis(b.x, b.y)) { if (CombatArt) { CombatArt.drawProjectile(cx, b, T); continue; } block(b.x - b.r, b.y - b.r, 2 * b.r, 2 * b.r, b.color || '#ff4d9d'); block(b.x - 2, b.y - 2, 4, 4, '#ffdae9') }
-        for (const e of E) if (!e.leap) drawE(e); if (boss) drawB(); for (const p of players) drawP(p);
+        for (const e of E) { if (e.leap) drawLeapFlight(e); else drawE(e); } if (boss) drawB(); for (const p of players) drawP(p);
         for (const g of RG) { cx.globalAlpha = g.l * 2; cx.strokeStyle = g.c; cx.lineWidth = 5; cx.beginPath(); cx.arc(g.x, g.y, g.r, 0, TAU); cx.stroke() }
         for (const p of (prefs().graphics === 'low' ? FX.slice(-110) : FX)) if (vis(p.x, p.y)) { cx.globalAlpha = Math.max(0, p.l / p.m); block(p.x, p.y, Math.ceil(p.s / 2) * 2, Math.ceil(p.s / 2) * 2, p.c) }
         cx.font = 'bold 13px monospace'; cx.textAlign = 'center'; for (const f of FT) if (vis(f.x, f.y)) { cx.globalAlpha = Math.min(1, f.l * 2); cx.fillStyle = f.c; cx.fillText(f.t, Math.round(f.x), Math.round(f.y)) }
@@ -1119,7 +1219,7 @@
             const player = players.find(p => p.id === slot);
             if (s.loadout && typeof s.loadout === 'object') {
                 if (net.transport !== 'cloud') netGuestLoadout = s.loadout;
-                if (hosting() && T < 2 && player && player.lvl === 1 && !player.remoteLoadoutSet && net.transport !== 'cloud') { const p = player, set = makePlayer(slot, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod, baseStats: set.baseStats, xpGain: set.xpGain, mag: set.mag, slots: set.slots, remoteLoadoutSet: true }) }
+                if (hosting() && T < 2 && player && player.lvl === 1 && !player.remoteLoadoutSet && net.transport !== 'cloud') { const p = player, set = makePlayer(slot, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod, baseStats: set.baseStats, xpGain: set.xpGain, mag: set.mag, slots: set.slots, weapon: set.weapon, autoSkill: set.autoSkill, burstLeft: 0, shoot: 0, remoteLoadoutSet: true }) }
             }
             if (!hosting() || !player || player.offline) return;
             const controls = remoteKeys[slot] = {}, actions = hostActions[slot] ||= emptyActions(); for (const k of Array.isArray(s.keys) ? s.keys : []) if (actionCodes.includes(k)) controls[k] = true;

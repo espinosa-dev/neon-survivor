@@ -67,3 +67,33 @@ test('warning artwork keeps the attack footprint and balances canvas state',()=>
         assert.deepEqual(ops.at(-1),['restore']);
     }
 });
+
+test('meteor art gives each asteroid a flight ending exactly in the fixed impact mark', () => {
+    const m = { x: 41, y: 29, r: 36 };
+    assert.equal(Art.meteorFlight(m, .11, 0), null, 'telegraph appears first');
+    const early = Art.meteorFlight(m, .6, 0), late = Art.meteorFlight(m, .92, 0);
+    const gap = f => Math.hypot(f.x - m.x, f.y - m.y);
+    assert.ok(gap(early) > gap(late));
+    assert.notEqual(early.x, Art.meteorFlight(m, .6, 1).x);
+    assert.deepEqual([Art.meteorFlight(m, 1, 0).x, Art.meteorFlight(m, 1, 0).y], [m.x, m.y]);
+    const a = { kind: 'meteors', left: .22, duration: 1.55, marks: [m] }, before = structuredClone(a);
+    for (const low of [false, true]) {
+        const {c, ops} = canvas();
+        Art.drawFinal(c, a, 1, { low });
+        assert.ok(ops.some(([method]) => method === 'lineTo'), 'there is a flight trail');
+        assert.ok(ops.some(([method,x,y,r]) => method === 'arc' && x === m.x && y === m.y && r === m.r));
+        assert.deepEqual(a, before);
+        assert.deepEqual(ops.at(-1), ['restore']);
+    }
+});
+
+test('boss launch stays at the telegraph origin first, then arcs into the impact center', () => {
+    const l = { fromX:120, fromY:-90, x:305, y:130, r:400, duration:1.55, left:1.55 };
+    const position = f => [f.x, f.y];
+    assert.deepEqual(position(Art.leapFlight(l)), [l.fromX, l.fromY]);
+    assert.equal(Art.leapFlight(l).launched, false);
+    const f = Art.leapFlight({ ...l, left: .42 });
+    assert.ok(f.launched && f.x > l.fromX && f.x < l.x && f.scale > 1);
+    assert.deepEqual(position(Art.leapFlight({ ...l, left: 0 })), [l.x, l.y]);
+    assert.equal(l.left, 1.55);
+});
