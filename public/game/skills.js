@@ -23,6 +23,12 @@
         harpoon: { name: 'Arpón de plasma', icon: '➶', color: '#ff8391', time: 9.5, desc: 'Clava una lanza de plasma. Atrae y daña a un objetivo; no arrastra a jefes.' }
     });
     const classSkills = Object.freeze({
+        refractor_pulse: {"name":"Pulso Espejo","icon":"◇","color":"#81ffee","time":12,"desc":"Convierte las balas frontales cercanas en pares de fragmentos refractados."},
+        refractor_vortex: {"name":"Vórtice Iónico","icon":"◇","color":"#77b9ff","time":15,"desc":"Agrupa y ralentiza enemigos comunes alrededor de un campo adelantado."},
+        refractor_shear: {"name":"Cizalla cromática","icon":"◇","color":"#ffc8f4","time":10,"desc":"Abre dos cortes cruzados que golpean una vez por enemigo."},
+        refractor_facet: {"name":"Bóveda de facetas","icon":"◇","color":"#bdfff0","time":19,"desc":"Refuerza al piloto y absorbe balas próximas para enviar fragmentos radiales."},
+        refractor_diffraction: {"name":"Difracción","icon":"◇","color":"#eaabff","time":13,"desc":"Concentra fragmentos desde ambos flancos sobre el objetivo."},
+        refractor_spectrum: {"name":"Espectro residual","icon":"◇","color":"#ddf697","time":16,"desc":"Rompe la formación: más daño contra enemigos ralentizados."},
         aurora_lattice: { name: "Red vital", icon: "✚", color: "#70efbd", time: 24, desc: "Cura al equipo, con más efecto para quien tenga menos vida." },
         aurora_tonic: { name: "Suero centella", icon: "✙", color: "#98ffd8", time: 18, desc: "Cura y elimina la corrosión del aliado más herido." },
         aurora_prism: { name: "Prisma de amparo", icon: "◇", color: "#9cf7e6", time: 19, desc: "Protege con un escudo a aliados cercanos." },
@@ -50,7 +56,7 @@
     });
     const catalog = Object.freeze({ ...explorerSkills, ...classSkills });
     const pools = Object.freeze(Object.fromEntries(
-        ["explorer", "aurora", "bastion", "vector", "harpoon"].map(pilot => [pilot, Object.freeze(pilot === "explorer" ? Object.keys(explorerSkills) : Object.keys(classSkills).filter(id => id.startsWith(pilot + "_")))])
+        ["explorer", "aurora", "bastion", "vector", "harpoon", "refractor"].map(pilot => [pilot, Object.freeze(pilot === "explorer" ? Object.keys(explorerSkills) : Object.keys(classSkills).filter(id => id.startsWith(pilot + "_")))])
     ));
     const poolFor = pilot => Object.hasOwn(pools, pilot) ? pools[pilot] : pools.explorer;
     const owns = (pilot, id) => poolFor(pilot).includes(id);
@@ -249,6 +255,65 @@
         c.projectiles.push({owner:p.id,x:o.x,y:o.y,vx:Math.cos(q)*vel,vy:Math.sin(q)*vel,r:hunt?6:4,life,d:damage,pi:pierce,hm:hunt,c:color});
     }
     const classEffects = Object.freeze({
+        refractor_pulse(p,n,c,h) {
+            const radius=175+18*n, limit=2+n, angle=(o)=>Math.atan2(o.y-p.y,o.x-p.x);
+            let reflected=0;
+            for(let i=c.bullets.length-1;i>=0&&reflected<limit;i--) {
+                const b=c.bullets[i], turn=angle(b)-c.aim;
+                if(h.dist(b,p)>radius||Math.abs(Math.atan2(Math.sin(turn),Math.cos(turn)))>1.10||c.projectiles.length>378) continue;
+                c.bullets.splice(i,1); reflected++;
+                for(const split of [-.21,.21]) bolt(c,p,b,c.aim+split,650,(8+Math.min(14,b.damage||0)*.24)*p.dmg*h.boost,h.color,{pierce:1});
+                c.fx(b.x,b.y,h.color,8,105);
+            }
+            if(!reflected) for(const q of [-.14,.14]) bolt(c,p,p,c.aim+q,690,11*p.dmg*h.boost,h.color,{pierce:1});
+            h.ring(p,radius);
+        },
+        refractor_vortex(p,n,c,h) {
+            const o=nearPoint(p,c.aim,155), radius=115+17*n;
+            h.ring(o,radius);h.ring(o,radius*.61);
+            for(const e of h.enemies()) if(h.dist(e,o)<=radius+e.r) {
+                if(canMove(e,c)) {
+                    const d=h.dist(e,o), q=Math.atan2(o.y-e.y,o.x-e.x);
+                    slide(e,q,Math.min(39+n*10,d),c);e.slow=Math.max(e.slow||0,1.4+.42*n);
+                }
+                c.damage(e,10*p.dmg*h.boost,p);
+            }
+        },
+        refractor_shear(p,n,c,h) {
+            const from=nearPoint(p,c.aim,55), pair=[-.38,.38].map(q=>[
+                nearPoint(from,c.aim-Math.sign(q)*Math.PI/2,47),nearPoint(from,c.aim+q,300+20*n)
+            ]);
+            for(const [a,b] of pair) h.visualLine(a,b,13,3);
+            for(const e of h.enemies()) if(pair.some(([a,b])=>along(a,b,e,18+n*2)))
+                c.damage(e,27*p.dmg*h.boost,p);
+        },
+        refractor_facet(p,n,c,h) {
+            const radius=85+9*n; let absorbed=0;
+            shield(p,(14+p.max*.09)*h.boost,3+n*.35);h.ring(p,radius);
+            for(let i=c.bullets.length-1;i>=0&&absorbed<3+n;i--) if(h.dist(c.bullets[i],p)<=radius) {
+                const [b]=c.bullets.splice(i,1); absorbed++;c.fx(b.x,b.y,h.color,5,64);
+            }
+            const count=4+absorbed;
+            for(let i=0;i<count;i++) bolt(c,p,p,c.aim+Math.PI*2*i/count,465,9*h.boost*p.dmg,h.color,{life:.7});
+        },
+        refractor_diffraction(p,n,c,h) {
+            const to=c.target||nearPoint(p,c.aim,260);
+            for(const side of [-1,1]) {
+                let from=nearPoint(p,c.aim+side*Math.PI/2,58+7*n);
+                if(c.solid(from.x,from.y,4)) from=p;
+                const q=Math.atan2(to.y-from.y,to.x-from.x);
+                h.visualLine(p,from,6);
+                for(const cut of [-.12,0,.12]) bolt(c,p,from,q+cut,690,10*h.boost*p.dmg,h.color,{pierce:1});
+            }
+        },
+        refractor_spectrum(p,n,c,h) {
+            const radius=180+18*n;
+            h.ring(p,radius);h.ring(p,radius*.74);
+            for(const e of h.enemies()) if(h.dist(e,p)<=radius+e.r) {
+                c.damage(e,(e.slow>0?32:17)*h.boost*p.dmg,p);
+                if(canMove(e,c)) e.slow=Math.max(e.slow||0,1.1+n*.18);
+            }
+        },
         aurora_lattice(p,n,c,h) {
             const r=220+n*18;
             h.ring(p,r);

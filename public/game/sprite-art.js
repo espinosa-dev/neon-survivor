@@ -843,7 +843,55 @@
             line(-8,-12,5,-12,glow,2); rect(-5,-13,4,3,white); dot(6,-13,shell);
         }
     }
-    const modelByClass = Object.freeze({ aurora: auroraModel, bastion: bastionModel, vector: vectorModel, harpoon: harpoonModel });
+    function refractorModel(p,parts,phase,shape,pattern) {
+        const {poly,line,rect,dot}=p, c=parts.body, step=[0,1,0,-1][phase];
+        const facet=(pts,fill=c.shell)=>classPlate(p,pts,fill,c.ink);
+        const notch=(dir,dy,extent)=>{
+            facet([[9*dir,5+dy],[15*dir,-9+dy],[extent*dir,-14+dy],[(extent-2)*dir,5+dy],[14*dir,12+dy]],c.shade);
+            poly([[15*dir,-8+dy],[(extent-2)*dir,-12+dy],[(extent-4)*dir,-1+dy],[13*dir,4+dy]],c.light);
+            line(14*dir,4+dy,(extent-4)*dir,-3+dy,c.glow);
+        };
+        notch(-1,shape==='crescent'?-6:0,shape==='kite'?25:21);
+        notch(1,shape==='crescent'?6:0,shape==='kite'?25:21);
+        if(shape==='halo-prism') {
+            line(-20,-14,-13,-23,c.ink,3);line(-13,-23,13,-23,c.ink,3);line(13,-23,20,-14,c.ink,3);
+            line(-20,-14,-13,-23,c.glow);line(-13,-23,13,-23,c.glow);line(13,-23,20,-14,c.glow);
+        }
+        if(shape==='crown'||shape==='trident') for(const i of [-1,0,1]) {
+            if(shape==='crown'&&i===0) continue;
+            const x=i*7, y=i===0?-25:-23;
+            facet([[x-3,-13],[x,y],[x+3,-13],[x,-10]],c.light); dot(x,y,c.white);
+        }
+        for(const [x,dy] of [[-6,step],[6,-step]]) {
+            const b=parts.boots;
+            classPlate(p,[[x-3,7],[x+3,7],[x+4,16+dy],[x+2,22+dy],[x-3,21+dy],[x-5,16+dy]],b.shade,b.ink);
+            line(x,9,x-1,18+dy,b.light,2);rect(x-2,20+dy,4,2,b.glow);
+            if(pattern==='prism-veins') {line(x-2,12,x+1,15,b.white,2);line(x+1,15,x-1,18+dy,b.glow,2);dot(x+1,17,b.white);}
+            if(pattern==='diffraction') {line(x-1,12,x+2,12,b.white,2);line(x-1,15,x+2,15,b.glow,2);line(x-1,17,x+2,17,b.light);}
+        }
+        facet([[-9,-7],[9,-7],[12,0],[6,10],[0,15],[-7,10],[-12,0]]);
+        poly([[-10,-1],[0,4],[-5,11],[-8,7]],c.shade);
+        poly([[10,-1],[0,4],[5,11],[8,7]],c.light);
+        facet([[0,-5],[6,1],[0,8],[-6,1]],c.shadow);
+        poly([[0,-4],[4,1],[0,6],[-4,1]],c.glow);line(0,-3,0,4,c.white);
+        if(pattern==='prism-veins') for (const dir of [-1,1]) {
+            line(6*dir,-3,10*dir,0,c.glow);line(10*dir,0,7*dir,5,c.glow);line(7*dir,5,4*dir,7,c.glow);
+            line(16*dir,-5,18*dir,-8,c.white);
+        }
+        if(pattern==='diffraction') for (const dir of [-1,1]) {
+            line(5*dir,4,8*dir,0,c.white);line(6*dir,6,9*dir,2,c.glow);line(12*dir,2,17*dir,-5,c.white);
+        }
+        const h=parts.helmet,v=parts.visor;
+        classPlate(p,[[0,-23],[10,-17],[13,-11],[8,-4],[0,-2],[-8,-4],[-13,-11],[-10,-17]],h.shell,h.ink);
+        poly([[0,-21],[10,-15],[0,-14],[-10,-15]],h.light);
+        poly([[0,-13],[11,-11],[7,-5],[0,-3],[-7,-5],[-11,-11]],v.shadow);
+        line(-10,-11,0,-7,v.glow,2);line(0,-7,10,-11,v.glow,2);
+        line(-7,-10,-3,-9,v.white);line(3,-9,7,-10,v.white);
+        dot(0,-16,h.white);
+        if(pattern==='prism-veins') {line(-6,-17,0,-20,h.glow,2);line(0,-20,6,-17,h.white,2);line(-5,-18,5,-18,h.glow);}
+        if(pattern==='diffraction') {line(-5,-17,5,-17,h.glow,2);line(-3,-19,3,-19,h.white,2);line(-4,-18,4,-18,h.glow);}
+    }
+    const modelByClass = Object.freeze({ aurora: auroraModel, bastion: bastionModel, vector: vectorModel, harpoon: harpoonModel, refractor: refractorModel });
 
     function makeCanvas(size) {
         const canvas = document.createElement('canvas');
@@ -894,7 +942,7 @@
                 }));
                 drawCostumeLining(p,id,theme);
                 drawExtraForm(p,palettes,fit.shape);
-                model(p,palettes,phase,fit.shape);
+                model(p,palettes,phase,fit.shape,fit.pattern);
                 finishArmor(p,id,palettes,fit.shape,phase);
                 coatPattern(p,fit.pattern,palettes);
                 drawCostumeTrim(p,id,theme);

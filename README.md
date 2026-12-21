@@ -143,6 +143,10 @@ El fondo del hangar simula una oleada con Explorador y Bastión. Usa el mapa, lo
 | Partidas | Registro privado de las 10 últimas partidas con daño, tiempo, neones y resultado. |
 | Ajustes | Controles, sonido, calidad gráfica, vibración de cámara y pantalla completa. |
 
+### Atlas de galaxias (previa)
+
+En **Jugar** puedes recorrer Vía Láctea y Andrómeda con flechas o deslizamiento; **Mapas** también permite elegir la galaxia. Los cuatro biomas de cada galaxia se muestran como fichas informativas, no son destinos seleccionables. Las vistas de la Vía Láctea salen del propio motor. Es un mapa continuo y el vuelo inicial sigue despegando en Órbita Cero. Andrómeda todavía no es jugable en esta fase. [Selector](docs/media/actual/selector-de-galaxias.webp) · [Atlas](docs/media/actual/mapas-via-lactea.webp) · [Andrómeda bloqueada](docs/media/actual/andromeda-bloqueada.webp) · [Vista móvil](docs/media/actual/atlas-movil.webp).
+
 ### Presión de oleadas y experiencia
 
 Las oleadas normales duran 33 segundos. La frecuencia prevista sigue en **×1,75** respecto al equilibrio anterior; **el tope simultáneo** se cuadruplica sobre el último ajuste. El tope no es el número de enemigos que aparecen de golpe: solo detiene nuevas apariciones cuando se alcanza. No cambia la vida individual de los enemigos ni los límites de La Eternidad.
@@ -303,6 +307,7 @@ El disparo es automático. En cooperativo cada piloto tiene su propia EXP, nivel
 - **Habilidades.** Empiezas con cuatro ranuras. Las dos primeras pueden llevar una habilidad inicial si las desbloqueas por 3.000 y 6.000 neones y las eliges desde Mejoras. Aprendizaje aumenta la XP y el Imán mejora su recogida. Las primeras cuatro subidas permiten completar el equipo y, después, aparecen cartas de habilidad en niveles alternos. Cada elección incluye al menos dos mejoras pasivas o de arma y como máximo una habilidad. Disparo múltiple, munición perforante y aceleración de proyectiles se ganan durante la partida. Derrotar enemigos da XP directa además de los cristales. No puedes reemplazar una habilidad durante una partida: puedes subirla de rango o fusionarla. Configura tus exclusiones en el hangar antes de despegar. Tanto las habilidades iniciales como las exclusiones se seleccionan por su icono, con el nombre y el estado de cada opción. Cada habilidad puede alcanzar el rango 4; el gris de la ranura muestra la recarga y el borde azul indica que todos sus efectos están al máximo. Una recarga nunca baja de 2 s. Los orbes orbitan al piloto también en movimiento.
 - **Mejoras de partida.** Daño, vida máxima, velocidad, regeneración, imán, recarga, cadencia, armadura y ganancia de XP se pueden mejorar repetidamente, pero solo en la run actual. Las mejoras usan las estadísticas iniciales del piloto como base. Cada Casco Reforzado reduce un 8 % del daño que todavía te llegaba; la protección acumulada nunca da inmunidad.
 - **Rupturas.** El reloj cuenta tiempo activo en el mapa principal y el combate final, no pausas, elecciones ni arenas de agujero negro. Puede aparecer un portal por el temporizador de 3:05 o antes si alcanzas el nivel requerido, respetando al menos dos minutos entre apariciones. Si queda fuera de cámara, verás una flecha con su distancia. En la arena tienes 90 s para derrotar al jefe: recoge su núcleo de XP, elige tus mejoras y vuelve al punto de entrada. Si tienes al menos dos ranuras compatibles, elige tú qué pareja fusionar. La fusión irreversible conserva sus rangos, libera una ranura y combina hasta cuatro efectos, visibles en una cuadrícula 2×2. Si no vences a tiempo o cae todo el equipo, vuelves al mapa sin el botín y la run continúa.
+- **Satélite cartógrafo.** Solo hay uno por mapa, entre los cuadrantes 5 y 6 de distancia desde el origen. Su antena dorada y el casco vertical lo distinguen del satélite de asistencia. Mantente cerca 1,8 s para triangular **TON 618 o Sagitario A\***. La ruta aparece junto al cuadrante con flecha y distancia, se comparte con la tripulación y se conserva al reanudar. No da XP ni vida. [Captura del cartógrafo](docs/media/actual/satelite-cartografo.webp) · [Ruta en el HUD](docs/media/actual/ruta-cartografica.webp).
 - **Encuentros estelares.** Una vez por mapa, TON 618 lleva a La Oscuridad; Betelgeuse, al Corazón de la Supernova; y Sagitario A*, a la Serpiente del Centro Galáctico. Sus focos son mucho mayores que los peligros ordinarios. Acércate a la señal para descubrirlos; en cada duelo hay que vencer para volver al mapa. Si cae toda la tripulación, acaba la partida. El [atlas](docs/ATLAS_DEL_ESPACIO.md#sol-agujero-de-gusano-y-ton-618) explica los ataques.
 - **Telemetría.** Debajo de HP y XP puedes ver el daño del arma, regeneración, armadura, cadencia, velocidad, recarga, ganancia de XP y multidisparo. La pausa añade daño infligido y recibido, tiempo, daño a La Eternidad y el resto de datos del vuelo. Partidas guarda las 10 más recientes y muestra el minuto de victoria sobre La Eternidad cuando la derrotas.
 - **Retirada.** Desde la pausa se pueden consultar las estadísticas y abandonar. Conservas la mitad de los neones redondeada hacia abajo. Si es la **última** partida y la dejaste desde la pausa en solitario o a teclado compartido, puedes reanudarla **una sola vez** desde **Partidas** en el mismo navegador. Si vuelves a abandonar esa partida, ya no se podrá recuperar. Una continuación no suma al ranking ni a los contratos; no se vuelve a pagar lo ya cobrado. No se pueden reanudar salas de red o derrotas.
@@ -418,3 +423,35 @@ La migración [del ranking de La Eternidad](supabase/migrations/202612120003_ete
 - `node scripts/export-ability-atlas.cjs` regenera la tabla de habilidades y armas usando los SVG reales del juego.
 
 Si Git avisa de «dubious ownership» en el disco G:, ejecuta solo para esa operación, sin cambiar la configuración global: `git -c "safe.directory=G:/Juegos/NEON SURVIVOR" status`. Agrupa los cambios en commits por bloque y no publiques hasta que se indique.
+
+## Campaña: Andrómeda
+
+En `http://127.0.0.1:4179/?andromeda-test=1` (o el puerto del servidor local), elige **Andrómeda** sobre **Mapas** y pulsa **Jugar en solitario**. Los cuatro biomas forman un solo mapa y se recorren volando. Esta entrada de prueba solo existe en interfaces de bucle local: no modifica los neones, el ranking, el historial ni los desbloqueos.
+
+| Bioma | Qué cambia |
+| --- | --- |
+| [Mar de Cristal](docs/media/actual/andromeda-cristal.webp) | Formaciones sólidas que obligan a rodearlas, cachés recuperables y depredadores que se fragmentan. La Aguja de Cuarzo rebota hacia otros enemigos. |
+| [Cinturón Magnético](docs/media/actual/andromeda-magnetico.webp) | Campos que atraen y ralentizan. |
+| [Falla Ionizada](docs/media/actual/andromeda-ionizada.webp) | Conductos que avisan antes de emitir pulsos dañinos. |
+| [Corona Prismática](docs/media/actual/andromeda-prismatica.webp) | Corrientes prismáticas que aceleran el movimiento. |
+
+**[El Prisma Viviente](docs/media/actual/andromeda-prisma.webp)** tiene vida finita y cambia de fase. Para probarlo sin una partida larga, aparece a los dos minutos en la previa. Las imágenes se capturaron en el navegador durante la prueba del juego, no son ilustraciones conceptuales. En la web, **Andrómeda se desbloquea al vencer a La Eternidad en la Vía Láctea**. La campaña de Andrómeda es en solitario: su progreso se guarda en el navegador y no cambia los neones ni el ranking online. Las victorias antiguas no se importan automáticamente.
+
+### Transiciones y encuentros
+
+- [Frontera difuminada](docs/media/actual/andromeda-transicion.webp): curva continua de 1.008 unidades, con niebla y decoración que se mezclan a ambos lados.
+- [Celador de Polaridad](docs/media/actual/andromeda-celador.webp): encuentro en el Cinturón Magnético; sus dos rieles anticipan por dónde convergerá el ataque.
+- [Nido Iónico](docs/media/actual/andromeda-nido-ionico.webp): encuentro en Falla Ionizada; marca las minas antes de detonarlas por turnos. Cada minijefe aparece una vez por partida. Su núcleo da hasta 22 PV y una perforación extra hasta el tope de esa mejora.
+- [Refractor](docs/media/actual/andromeda-refractor.webp): piloto de campaña con Emisor facetado, suministro Condensador óptico y seis habilidades propias: Pulso Espejo, Vórtice Iónico, Cizalla cromática, Bóveda de facetas, Difracción y Espectro residual. Se desbloquea con una victoria de campaña, no en la ruleta. El [equipamiento en Taquilla](docs/media/actual/andromeda-taquilla.webp) y el [entrenamiento](docs/media/actual/andromeda-mejoras.webp) son de campaña; los rangos ampliados no cambian la Vía Láctea.
+
+### Objetos de Andrómeda
+
+- [Asteroide facetado](docs/media/actual/andromeda-objeto-asteroid.webp): roca quebrada con fragmentos que orbitan; el núcleo es un obstáculo sólido.
+- [Pliegue bitonal](docs/media/actual/andromeda-objeto-wormhole.webp): dos aperturas enlazadas; desplazan al piloto entre puntos seguros del mapa y no encadenan saltos al salir.
+- [Estrella de pulso](docs/media/actual/andromeda-objeto-star.webp): avisa antes de liberar una descarga cercana.
+- [Sonda resonante](docs/media/actual/andromeda-objeto-relic.webp): se escanea al permanecer cerca y se recoge una vez.
+- [Nube de óxido vivo](docs/media/actual/andromeda-objeto-veneno-activo.webp): gas verde móvil que reduce la velocidad al 63 % y causa daño periódico dentro de la nube. Al salir termina la exposición; la Vía Láctea conserva su gas ralentizante.
+
+### Aspecto en partida
+
+El rediseño usa sprites pixelados con varias capas de luz y sombra, sin cambiar colisiones ni ataques. Capturas del motor: [terreno de cuarzo](docs/media/actual/andromeda-arte-cuarzo.webp), [Depredadores y esquirlas](docs/media/actual/andromeda-arte-depredadores.webp), [Médula magnética](docs/media/actual/andromeda-arte-medula.webp), [Avispa](docs/media/actual/andromeda-arte-avispa.webp) y [Cometa](docs/media/actual/andromeda-arte-cometa.webp).

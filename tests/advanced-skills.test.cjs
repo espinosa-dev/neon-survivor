@@ -115,8 +115,8 @@ test('Cruz sideral fires all directions, RelÃ© leaves own fused slot alone, ArpÃ
     assert.ok(f.run('harpoon', 4)); assert.equal(target.x, x);
     assert.equal(f.run('nova'), false, 'existing casts remain dispatched by game.js');
 });
-test('the five pilots have disjoint pools and all class offers rank to four',()=>{
-    const classes=['explorer','aurora','bastion','vector','harpoon'], ids=new Set();
+test('the six pilots have disjoint pools and all class offers rank to four',()=>{
+    const classes=['explorer','aurora','bastion','vector','harpoon','refractor'], ids=new Set();
     for(const pilot of classes){
         const pool=skills.poolFor(pilot), own=skills.innate(pilot);
         assert.ok(pool.length>=6);
@@ -139,8 +139,8 @@ test('the five pilots have disjoint pools and all class offers rank to four',()=
     }
     assert.equal(ids.size,Object.keys(skills.catalog).length);
 });
-test('all 24 exclusive effects produce useful local or remote-replicated combat output',()=>{
-    for(const role of ['aurora','bastion','vector','harpoon']) for(const id of skills.poolFor(role)){
+test('all 30 exclusive effects produce useful local or remote-replicated combat output',()=>{
+    for(const role of ['aurora','bastion','vector','harpoon','refractor']) for(const id of skills.poolFor(role)){
         const f=fixture(),t=foe(150,0), a={x:22,y:2,r:12,hp:30,max:100,corrosion:{left:2}};
         f.c.target=t; f.c.foes.push(t,foe(65,0));f.c.allies.push(a);
         f.p.corrosion={left:2};f.p.paralyzed=4;f.p.dirX=1;

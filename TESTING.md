@@ -153,3 +153,20 @@ La prueba del navegador comprueba barras, iconos, daño y regeneración en PV/s,
 Con `NEON_ENEMY_HEALTH_TEST=1`, Chrome comprueba que un dron de 3 PV sin daños no tiene barra, que aparece tras un golpe de 2,2 PV, que la XP azul queda separada del reloj en móvil y que la puntuación se lee como 1.123.456 PTS. `NEON_ENEMY_HEALTH_SHOT` guarda vistas de escritorio y móvil.
 
 Con `NEON_CELESTIAL_ART_TEST=1`, Chrome dibuja el agujero de gusano, el sol y el satélite en recogida. Las pruebas del mundo también comprueban que no se dibujan círculos de alcance, que no cambian los radios de interacción y que el satélite conserva su medidor lineal.
+
+Con `NEON_CARTOGRAPHER_TEST=1`, Chrome comprueba la activación del cartógrafo, la lectura del rumbo y la distancia, y que no concede botín. Los tests del mundo verifican un cartógrafo por semilla, la alternativa si el destino está despejado y la persistencia de la ruta para la tripulación al guardar y restaurar.
+
+Con `NEON_GALAXY_ATLAS_TEST=1`, Chrome verifica la navegación por galaxias, los cuatro sectores dibujados por el motor, el bloqueo de Andrómeda y el despegue real en Vía Láctea. `NEON_GALAXY_ATLAS_SHOT` guarda las capturas del selector y Mapas en escritorio y móvil.
+
+## Andrómeda
+
+```powershell
+$env:NEON_ANDROMEDA_TEST='1'
+npm.cmd run test:browser
+```
+
+Comprueba que el modo de prueba solo se habilita localmente, que arranca Mar de Cristal con su arma y enemigos, y que los cuatro biomas y el Prisma se renderizan en partida. La prueba acelera el reloj para verificar la llegada y la derrota de los jefes por el flujo real del motor, que Andrómeda se desbloquea al vencer a La Eternidad y que vencer en la previa no desbloquea a Refractor. No mide la dificultad de una partida completa a tiempo real. Usa `NEON_ANDROMEDA_SHOT` como prefijo opcional para guardar capturas reales.
+
+Para comprobar la frontera en vuelo, añade `NEON_ANDROMEDA_CROSS_SHOT` como prefijo de capturas a la prueba anterior. Para capturar los ataques de enemigos, minijefes y las tres fases del Prisma, ejecuta `npm run test:browser` con `NEON_ANDROMEDA_COMBAT_SHOT` apuntando al prefijo y sin `NEON_ANDROMEDA_TEST`. Los ajustes de escena se inyectan solo en la copia temporal de Chrome.
+
+Para comprobar los objetos desde el juego, ejecuta `npm run test:browser` con `NEON_ANDROMEDA_OBJECT_TEST=1`; `NEON_ANDROMEDA_OBJECT_SHOT` permite guardar capturas. Verifica los cinco objetos, el frenado y daño del gas y el salto enlazado.

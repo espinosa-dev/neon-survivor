@@ -33,6 +33,7 @@ Los cuatro fondos se mezclan suavemente al cruzar los ejes. El color identifica 
 | **Planeta anillado** | Variante mayor del asteroide, reconocible por su anillo. Su cuerpo es sólido. |
 | **Cinturón de asteroides** | Hilera de roca con colisión continua. No intentes pasar por los huecos del dibujo: busca un extremo. |
 | **Satélite de asistencia** | Mantente cerca del satélite **1,8 s seguidos** para obtener XP y curarte hasta **28 PV**. La barra pixel art bajo el satélite muestra la carga. Salir reinicia la carga. Hay uno cerca de la salida y puedes descubrir más al explorar. El equipo solo puede reclamar cada satélite una vez. |
+| **Satélite cartógrafo** | Uno por mapa, lejos del despegue: antena dorada y casco vertical. Mantente cerca 1,8 s para marcar **TON 618 o Sagitario A\*** con rumbo y distancia. No da XP ni cura. |
 | **Gas ralentizante** | Nube irregular verde azulada, sin círculo ni rótulo. Puedes atravesarla sin perder vida, pero el centro reduce la velocidad hasta un **45%**. La pérdida de velocidad aparece gradualmente al entrar. |
 | **Cristal de XP** | Punto turquesa que dejan los enemigos. El imán lo atrae cuando pasa a su alcance. |
 | **Botiquín** | Cruz verde flotante. Recupera hasta **25 PV** al tocarla. |

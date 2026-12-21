@@ -266,3 +266,13 @@
 @media (max-width:500px) and (min-height:540px) {
     .game-screen:not(.celestial-arena) .level-banner { top:46%; }
 }
+
+.game-screen .chart-route {
+    display:block; margin-top:5px; max-width:190px; padding:4px 5px;
+    background:#231c2de8; border-left:2px solid #ffc379; color:#ffe0a2;
+    font:800 clamp(9px,.9vw,12px)/1.28 ui-monospace,monospace;
+}
+.game-screen .chart-route[hidden] {display:none;}
+@media(max-width:500px){
+    .game-screen .chart-route {max-width:22vw;font-size:8px;padding:3px 4px;overflow-wrap:anywhere;}
+}

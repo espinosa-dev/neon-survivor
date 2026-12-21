@@ -8,7 +8,7 @@ test('the original pilot keeps the exact existing stats and opening slots',()=>{
     assert.equal(Pilots.stats(baseline,undefined),baseline);
     assert.deepEqual(Pilots.initialSkills(['dash','rail'],'explorer'),['dash','rail']);
     assert.equal(Pilots.normalize('__proto__'),'explorer');
-    assert.equal(Object.keys(Pilots.catalog).length,5);
+    assert.equal(Object.keys(Pilots.catalog).length,6);
 });
 test('four roles grant distinct mechanics, kits and tradeoffs',()=>{
     const base=Suits.startingStats({});
@@ -42,8 +42,8 @@ test('Aurora may heal a living nearby ally only; normal Nanocura is self-only',(
 
 test('each specialist has its own default firearm, field supply, and perk scaling',()=>{
     const weapons=Object.values(Pilots.kits);
-    assert.equal(new Set(weapons.map(w=>w.pickupType)).size,4);
-    assert.equal(new Set(weapons.map(w=>w.interval)).size,4);
+    assert.equal(new Set(weapons.map(w=>w.pickupType)).size,5);
+    assert.equal(new Set(weapons.map(w=>w.interval)).size,5);
     const base=Suits.startingStats({hp:5,dmg:5,mag:5,regen:5});
     assert.equal(Pilots.stats(base,'bastion',{hp:5}).max,185);
     assert.equal(Pilots.stats(base,'aurora',{mag:5}).mag,185);

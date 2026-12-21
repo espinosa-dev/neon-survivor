@@ -105,10 +105,10 @@ test('all seven embroidered patterns are recognizable on light and dark suits', 
     }
 });
 
-test('the four class wardrobes own distinct silhouettes, colors, shapes and patches', () => {
+test('the five class wardrobes own distinct silhouettes, colors, shapes and patches', () => {
     const { art, draws, ctx } = setup();
     const S = require('../public/game/suits.js');
-    const classes = ['aurora','bastion','vector','harpoon'];
+    const classes = ['aurora','bastion','vector','refractor','harpoon'];
     assert.deepEqual(Object.keys(S.pilotLooks), classes);
     const mask = s => [...s.colors.keys()].sort((a,b)=>a-b).join(',');
     const pixels = s => JSON.stringify([...s.colors.entries()].sort((a,b)=>a[0]-b[0]));
@@ -124,7 +124,7 @@ test('the four class wardrobes own distinct silhouettes, colors, shapes and patc
         assert.equal(bases.has(mask(base)),false,id+' must have a unique baseline');
         bases.add(mask(base));
         const dims = [Object.keys(colors).length,Object.keys(patterns).length,Object.keys(shapes).length];
-        assert.deepEqual(dims,[12,4,8]);
+        assert.deepEqual(dims,id==='refractor'?[6,3,6]:[12,4,8]);
         for(const [group, entries, signature] of [['color',colors,pixels],['pattern',patterns,pixels],['shape',shapes,mask]]) {
             const results=[];
             for(const val of Object.keys(entries)) {

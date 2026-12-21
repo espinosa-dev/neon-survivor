@@ -75,6 +75,10 @@
             [['base','Azul iónico','#7ba8ef','#ceedff'],['thermal','Calor de escape','#f08953','#fff1a7'],['neon','Rosa fotónico','#d77bd6','#ffc6ed'],['jade','Jade orbital','#55c4a4','#b9fff0'],['volt','Voltio amarillo','#c3cb39','#fcff9a',5],['ultramarine','Ultramar','#4b65d8','#aebeff',5],['emberjet','Chispa roja','#cf5663','#ffadb3',5],['iceblue','Azul criogénico','#55bed9','#c9faff',5],['magenta','Magenta láser','#c756a3','#ffb5ef',5],['silver','Plata pulida','#a4afc5','#f8fbff',5],['lime','Lima supersónica','#68c76e','#d1ffa5',5],['violet','Violeta pulsante','#8658cb','#d2afff',5]],
             [['base','Sin estampado'],['racer','Líneas de carrera'],['arrow','Flecha cinética'],['signal','Señal de ión']],
             [['base','Ala delta'],['fin','Timón de carrera'],['needles','Puntas de salto'],['dart','Dardo',null,null,4],['swept','Flecha',null,null,4],['stinger','Aguijón',null,null,4],['razor','Navaja',null,null,4],['afterburner','Poscombustión',null,null,4]]),
+        refractor: wardrobe(
+            [['base','Vidrio boreal','#5aa7a7','#a4fff2'],['opal','Ópalo iridiscente','#9586c8','#e3d5ff'],['brass','Prisma dorado','#b89560','#ffe29f'],['cobalt','Cristal cobalto','#426c9d','#a0eaff'],['cerise','Cristal cereza','#b85c93','#ffc1e9'],['smoke','Cuarzo ahumado','#525b75','#ccd5eb']],
+            [['base','Sin estampado'],['prism-veins','Vetas del prisma'],['diffraction','Bandas de difracción']],
+            [['base','Cuarzo facetado'],['crown','Corona cristalina'],['crescent','Prisma creciente'],['kite','Cometa de cuarzo'],['trident','Tridente prismático'],['halo-prism','Halo de difracción']]),
         harpoon: wardrobe(
             [['base','Lila de francotirador','#ab83e7','#f2d5ff'],['dusk','Bronce del ocaso','#c59473','#fed4ab'],['polar','Polar profundo','#69b7d6','#ccf8ff'],['phantom','Granate fantasma','#b66a8a','#ffbfd6'],['obsidian','Obsidiana de acecho','#54516d','#b5adc9',5],['copper','Cobre de riel','#b47a5f','#ffca9b',5],['seafoam','Espuma abisal','#6da698','#bbe5ce',5],['plum','Ciruela táctica','#89517d','#e3acd2',5],['bone','Hueso lunar','#c6bea1','#fff4d8',5],['smoke','Humo frío','#718495','#c7dcea',5],['scarlet','Escarlata de rastreo','#ad4d57','#fda6a0',5],['amethyst','Amatista de largo alcance','#775da9','#caaffe',5]],
             [['base','Sin estampado'],['reticle','Retícula de mira'],['runes','Runas de alcance'],['bandolier','Banda de cartuchos']],
@@ -137,8 +141,9 @@
         const second = slots >= 2 && starterIds.includes(value?.[1]) && value[1] !== first ? value[1] : null;
         return [first,second];
     }
-    function startingStats(loadout = {}) {
-        const lv = key => Math.min(5, Math.max(0, Math.floor(Number(loadout[key]) || 0)));
+    function startingStats(loadout = {}, maxRank = 5) {
+        const cap = maxRank === 10 ? 10 : 5;
+        const lv = key => Math.min(cap, Math.max(0, Math.floor(Number(loadout[key]) || 0)));
         return { max: 100 + 8 * lv('hp'), dmg: 1 + .07 * lv('dmg'), speed: 215 * (1 + .035 * lv('speed')),
             regen: .3 * lv('regen'), armor: .04 * lv('armor'), cooldownMod: 1 - .05 * lv('ability'),
             xpGain: 1 + .08 * lv('xp'), mag: 95 + 14 * lv('mag') };

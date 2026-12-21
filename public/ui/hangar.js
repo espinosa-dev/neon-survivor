@@ -45,8 +45,9 @@
   function read(key) { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
   function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true } catch { return false } }
   const Pilots = window.NeonPilots;
+  const campaign = () => window.NeonCampaign;
   function cleanOwned(raw) {
-    return ['explorer', ...Object.keys(Pilots?.catalog || {}).filter(id=>id!=='explorer' && Array.isArray(raw) && raw.includes(id))];
+    return ['explorer', ...Object.keys(Pilots?.catalog || {}).filter(id=>id!=='explorer' && !Pilots.catalog[id]?.campaignOnly && Array.isArray(raw) && raw.includes(id))];
   }
   function cleanSeats(raw,owned) {
     const ids=cleanOwned(owned); return Array.from({length:4},(_,i)=>ids.includes(raw?.[i])?raw[i]:'explorer');
@@ -581,7 +582,8 @@
       ['suits','Conjuntos'],['colours','Colores'],['shape','Formas'],['pattern','Estampados'],['recruit','Reclutamiento']
     ].map(([page,label])=>pilotTab(label,shopPage===page,()=>{shopPage=page;render(true)})));
     if(shopPage==='recruit'&&Pilots) {
-      const owned=ownedPilots(), ids=Object.keys(Pilots.catalog), available=ids.filter(id=>!owned.includes(id));
+      const ids=Pilots.recruitableIds || Object.keys(Pilots.catalog).filter(id=>!Pilots.catalog[id]?.campaignOnly);
+      const owned=ownedPilots().filter(id=>ids.includes(id)), available=ids.filter(id=>!owned.includes(id));
       const {price,refund,chance,batches}=Pilots.recruitment;
       const card=put(elem('section','recruit-card'),elem('p','pilot-overline','NUEVOS TRIPULANTES'),elem('h3','','RECLUTAMIENTO'));
       const receipt=recruitReceipt?.owner===resumeOwner() && owned.includes(recruitReceipt.winner)?recruitReceipt:null;
@@ -990,14 +992,17 @@
   function renderPilots() {
     if (lockerEditing) return renderLocker();
     const selected=pilotClass(rosterSeat), focus=rosterFocus || selected;
-    const owned=ownedPilots(), unlocked=owned.includes(focus), pool=Object.entries(Pilots.catalog);
+    const earned=Object.keys(Pilots.catalog).filter(id=>Pilots.catalog[id]?.campaignOnly && campaign()?.ownsPilot(id));
+    const owned=[...ownedPilots(), ...earned], unlocked=owned.includes(focus);
+    const pool=Object.entries(Pilots.catalog).filter(([id,p])=>!p.campaignOnly || campaign()?.isUnlocked('andromeda'));
+    const isCampaignPilot=id=>Pilots.catalog[id]?.campaignOnly === true;
     const list=elem('div','pilot-roster-list');
     list.setAttribute('role','group');list.setAttribute('aria-label','Colección de pilotos');
     for(const [id,p] of pool) {
-      const ownedHere=owned.includes(id), active=id===selected;
+      const ownedHere=owned.includes(id), active=isCampaignPilot(id) ? rosterSeat===0 && campaign()?.equippedPilot()===id : id===selected;
       const c=elem('canvas','pilot-class-avatar');c.width=c.height=72;c.setAttribute('aria-hidden','true');
       paintAvatar(c,id==='explorer'?profile().suit:Pilots.appearance(Cosmetics.fullSet('default'),id),60,id,pilotLook(id));
-      const state=active?'EQUIPADO':ownedHere?'DISPONIBLE':'BLOQUEADO';
+      const state=active?(isCampaignPilot(id)?'EQUIPADO · CAMPAÑA':'EQUIPADO'):ownedHere?'DISPONIBLE':'BLOQUEADO';
       const card=button('',()=>{rosterFocus=id;message('');render();focusRosterCard(id)},
         'tile-btn pilot-collection-card'+(ownedHere?'':' is-locked')+(active?' is-equipped':''));
       card.setAttribute('aria-label','Ver ficha de '+p.name);
@@ -1011,6 +1016,17 @@
     const action=elem('div','pilot-roster-actions');action.setAttribute('role','group');action.setAttribute('aria-label','Acciones de piloto');
     if(!rosterFocus) action.append(elem('span','roster-action-copy','Selecciona un piloto para ver sus opciones.'));
     else {
+      if (isCampaignPilot(focus)) {
+        const active=campaign()?.equippedPilot()===focus;
+        action.append(elem('span','roster-action-copy', unlocked ? 'Solo en la campaña local de Andrómeda.' : 'Derrota a El Prisma Viviente en Andrómeda para desbloquearlo.'));
+        if (unlocked && rosterSeat===0) {
+          const label=active?'Desequipar de campaña':'Equipar en campaña';
+          action.append(button(label,doAction(()=>{
+            if(!campaign()?.equipPilot(active ? null : focus)) throw Error('No se pudo guardar la selección de campaña.');
+            return active ? 'Volverás a usar tu piloto habitual en Andrómeda.' : 'Refractor equipado para Andrómeda.';
+          }),'tile-btn roster-equip'));
+        }
+      } else {
       action.append(elem('span','roster-action-copy',Pilots.get(focus).name+(unlocked?'':' · Disponible en Reclutamiento')));
       if(unlocked) {
         const equip=button(focus===selected?'Equipado':'Equipar',()=>choosePilot(rosterSeat,focus),'tile-btn roster-equip',focus===selected);
@@ -1018,6 +1034,7 @@
         const edit=button('Personalizar',()=>showLockerEditor(focus),'tile-btn roster-customize');
         action.append(equip,edit);
       } else action.append(button('Ir a reclutamiento',()=>{shopPage='recruit';open('shop')}));
+      }
     }
     function seat(id) {
       rosterSeat=id;rosterFocus=null;message('');render(true);
@@ -1293,6 +1310,39 @@
     }
     return group;
   }
+  let academyPilot = null;
+  function renderCampaignTraining(normalPilot) {
+    const api=campaign(), galaxy='andromeda';
+    if (!api) return elem('div');
+    const card=put(elem('section','training-card campaign-training'),elem('h4','','ENTRENAMIENTO · ANDRÓMEDA'));
+    card.setAttribute('aria-label','Entrenamiento de Andrómeda');
+    if (!api.isUnlocked(galaxy)) {
+      card.append(elem('p','module-caption','Derrota a La Eternidad en una partida local para abrir el entrenamiento adicional.'));
+      return card;
+    }
+    const refractor=api.ownsPilot('refractor'), id=academyPilot==='refractor' && refractor ? 'refractor' : normalPilot;
+    const cfg=id==='refractor' ? {} : pilotProfile(profile(),id);
+    card.append(elem('p','module-caption','Los rangos extra solo se aplican en Andrómeda. Los créditos de campaña no gastan neones ni cambian tu cuenta online.'));
+    card.append(elem('b','campaign-credits',num(api.getState().credits)+' créditos de campaña'));
+    if (refractor) {
+      card.append(put(elem('div','pilot-tabs'),
+        pilotTab(Pilots.get(normalPilot).name,id===normalPilot,()=>{academyPilot=normalPilot;render();}),
+        pilotTab('Refractor',id==='refractor',()=>{academyPilot='refractor';render();})));
+    }
+    for (const [stat, row] of Object.entries(STATS)) {
+      const level=api.training(galaxy,id,stat,cfg[stat]), name=STAT_TITLES[id]?.[stat] || row.name;
+      const title=elem('b','',name+' · '+level.rank+'/'+level.cap);
+      const note=level.cap===level.rank?'Rango máximo':level.cost===null?'Completa el rango base 5 primero':'Rango exclusivo de Andrómeda';
+      const buy=button(level.cost===null?(level.cap===level.rank?'Máximo':'Requiere rango 5'):num(level.cost)+' créditos',
+        doAction(async()=>{
+          if(!await api.buyTraining(galaxy,id,stat,cfg[stat])) throw Error('No se pudo comprar ese rango de campaña.');
+          return 'Rango de Andrómeda mejorado.';
+        }),'tile-btn',!level.canBuy);
+      buy.setAttribute('aria-label','Mejorar '+name+' en Andrómeda'+(level.cost===null?'':' por '+level.cost+' créditos'));
+      card.append(put(elem('article','shop-item'),put(elem('div'),title,elem('p','',note)),buy));
+    }
+    return card;
+  }
   function renderUpgrades() {
     const id=pilotClass(), p = pilotProfile();
     const stats = put(elem('section'), elem('h3', '', 'MEJORAS PERMANENTES · '+Pilots.get(id).name.toUpperCase()),
@@ -1329,7 +1379,7 @@
     stats.append(statPending);
     const notices = [];
     if (!isCloud() && !saveOK) notices.push(elem('p', 'module-caption', 'El navegador no permite guardar las mejoras al cerrar.'));
-    stats.append(renderStarterTraining(p), renderWeaponTraining(p), renderAutoSkillTraining(p), renderSkillExclusions(p));
+    stats.append(renderCampaignTraining(id), renderStarterTraining(p), renderWeaponTraining(p), renderAutoSkillTraining(p), renderSkillExclusions(p));
     stats.className = 'upgrade-purchases';
     stats.tabIndex = 0;
     stats.setAttribute('aria-label', 'Mejoras permanentes');
@@ -1492,7 +1542,7 @@
     return [put(elem('div', 'account-card'), f, elem('p', '', 'Tu usuario es el nombre que se muestra en el ranking.'), recovery)]
 
   }
-  const PANELS = { locker: ['TAQUILLA', renderLocker], pilots: ['ELEGIR PILOTO', renderPilots], upgrades: ['MEJORAS', renderUpgrades], shop: ['TIENDA DE NEONES', renderShop], missions: ['MISIONES', renderMissions], ranking: ['RANKINGS', renderRanking], partidas: ['PARTIDAS', renderHistory], settings: ['AJUSTES', renderSettings], account: ['CUENTA DE PILOTO', renderAccount] };
+  const PANELS = { maps: ['MAPAS', () => [window.NeonGalaxyAtlas.panel()]], locker: ['TAQUILLA', renderLocker], pilots: ['ELEGIR PILOTO', renderPilots], upgrades: ['MEJORAS', renderUpgrades], shop: ['TIENDA DE NEONES', renderShop], missions: ['MISIONES', renderMissions], ranking: ['RANKINGS', renderRanking], partidas: ['PARTIDAS', renderHistory], settings: ['AJUSTES', renderSettings], account: ['CUENTA DE PILOTO', renderAccount] };
   function render(resetScroll = false) {
     const p = PANELS[panel]; if (!p) return;
     const body = $('hangarBody');
@@ -1666,7 +1716,12 @@
     if (panel === 'partidas' || panel === 'ranking') render();
     output.textContent = '+' + num(delta) + ' NEONES' + (x.abandoned ? ' · RETIRADA (50 %)' : '') + (continuation ? ' · PARTIDA REANUDADA' : '');
   }
-  window.NeonHangar = { unlockTonSkin, loadout: (seat = 0) => { const id=pilotClass(seat), p = pilotProfile(profile(),id); return { pilotClass: id, pilotLook: pilotLook(id), skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], skillExclusions: [...p.skillExclusions], weapon: p.primaryWeapon, autoSkill: p.autoSkill, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
+  window.NeonHangar = { unlockTonSkin, campaignLoadout: (seat=0) => {
+    if (seat!==0 || campaign()?.equippedPilot()!=='refractor' || !campaign().ownsPilot('refractor') || !Pilots.catalog.refractor) return window.NeonHangar.loadout(seat);
+    return {pilotClass:'refractor', pilotLook:pilotLook('refractor'), skin:'default', suit:Cosmetics.fullSet('default'),
+      starter:[], skillExclusions:[], weapon:'standard', autoSkill:false, ...Object.fromEntries(Object.keys(STATS).map(id=>[id,0]))};
+  }, loadout: (seat = 0) => { const id=pilotClass(seat), p = pilotProfile(profile(),id); return { pilotClass: id, pilotLook: pilotLook(id), skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], skillExclusions: [...p.skillExclusions], weapon: p.primaryWeapon, autoSkill: p.autoSkill, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
+  campaign()?.subscribe(() => { if (!busy && ['upgrades','locker','pilots'].includes(panel)) render(); });
   connectStatus();
   if (cloud()?.ready) Promise.resolve(cloud().ready()).then(() => { connectStatus(); if (panel === 'account' && !busy) render(); return refresh() }).catch(() => { });
 })();

@@ -1,0 +1,51 @@
+/* Campaign atlas: same pixel hangar, small flight selector and actual map views. */
+.galaxy-selector {--galaxy-ink:#77f4de;display:grid;grid-template-columns:38px minmax(0,1fr) 38px;gap:6px;align-items:stretch;width:100%;margin:1px auto 0;}
+.galaxy-arrow,.galaxy-maps-toggle,.galaxy-region {border:1px solid #476484;background:#121e33;color:#d9f9ff;box-shadow:2px 3px #050a17;font:800 13px ui-monospace,monospace;}
+.galaxy-arrow {font-size:23px;padding:0;min-height:44px;}
+.galaxy-arrow:disabled,.dispatch > button:disabled,.mode-picks button:disabled{opacity:.42;cursor:not-allowed;}
+.galaxy-readout {display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;text-align:left;gap:7px;min-width:0;padding:4px 9px 5px 3px;border:1px solid var(--galaxy-ink);background:#0d192bed;box-shadow:inset 0 -3px #080f1f;}
+.galaxy-readout canvas,.galaxy-atlas-glyph,.sector-thumb {image-rendering:pixelated;}
+.galaxy-readout canvas{width:74px;height:40px;}
+.galaxy-nameplate {display:grid;gap:3px;min-width:0;}
+.galaxy-nameplate small {font:800 9px ui-monospace,monospace;letter-spacing:.13em;color:var(--galaxy-ink);}
+.galaxy-nameplate strong {font:900 clamp(14px,2.4vw,20px)/1 ui-monospace,monospace;color:#f2fbff;text-transform:uppercase;white-space:nowrap;}
+.galaxy-nameplate span {font:700 9px/1.2 ui-monospace,monospace;color:#b9c9df;}
+.galaxy-maps-toggle {width:100%;padding:8px 11px;text-align:left;display:flex;justify-content:space-between;align-items:center;}
+.galaxy-maps-toggle small {color:#b4ccde;font:700 9px ui-monospace,monospace;}
+.galaxy-atlas {padding:clamp(10px,2vw,24px);text-align:left;min-width:0;}
+.galaxy-atlas-top {display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #304464;margin-bottom:16px;padding-bottom:8px;}
+.galaxy-atlas-title small {color:var(--galaxy-ink);font:800 10px ui-monospace,monospace;letter-spacing:.12em;}
+.galaxy-atlas-title h2 {margin:3px 0;color:#f0f8ff;text-transform:uppercase;font:900 clamp(26px,4vw,48px)/1 ui-monospace,monospace;}
+.galaxy-atlas-title p {margin:3px 0;color:var(--galaxy-ink);font:800 13px ui-monospace,monospace;text-transform:uppercase;}
+.galaxy-atlas-glyph {width:clamp(82px,18vw,146px);height:auto;}
+.galaxy-region-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
+.galaxy-region {box-sizing:border-box;min-width:0;display:grid;gap:0;overflow:hidden;padding:0;text-align:left;}
+.galaxy-region[aria-pressed=true] {border-color:var(--biome-ink);box-shadow:0 0 0 1px var(--biome-ink),3px 4px #040716;}
+.sector-thumb {width:100%;height:auto;aspect-ratio:16/8;object-fit:cover;display:block;background:#0b1528;border-bottom:1px solid #4d6886;}
+.galaxy-region-copy {display:grid;gap:4px;padding:9px;color:#e5f1ff;}
+.galaxy-region-copy small {color:var(--biome-ink);font-size:9px;letter-spacing:.08em;}
+.galaxy-region-copy b {font-size:clamp(10px,1.4vw,15px);}
+.galaxy-region-detail,.galaxy-lock {margin-top:16px;padding:15px;background:#102238;border-left:3px solid var(--galaxy-ink);color:#e2ecff;}
+.galaxy-region-detail p,.galaxy-lock p {margin:5px 0;color:#c5d5ea;font-size:13px;}
+.galaxy-atlas-note,.galaxy-lock small {font-size:11px;color:#99b2ce;}
+.galaxy-lock h3 {margin:6px 0;font-size:23px;}
+.galaxy-lock-badge {font:800 10px ui-monospace,monospace;color:#ffd588;}
+.galaxy-arrow:not(:disabled):hover,.galaxy-maps-toggle:hover,.galaxy-map-choice:hover {background:#213351;}
+.galaxy-arrow:focus-visible,.galaxy-maps-toggle:focus-visible,.galaxy-map-choice:focus-visible {outline:2px solid #f3fcff;outline-offset:3px;}
+@media(max-width:680px){.galaxy-region-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.galaxy-atlas-top{margin-bottom:10px;}.galaxy-region-detail{margin-top:11px;}}
+@media(max-width:420px){.galaxy-selector{grid-template-columns:32px minmax(0,1fr) 32px;}.galaxy-readout{grid-template-columns:50px minmax(0,1fr);}.galaxy-readout canvas{width:48px;height:auto;}.galaxy-nameplate span{font-size:8px;}}
+.galaxy-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.galaxy-map-choice{display:grid;gap:4px;padding:13px;border:1px solid #536a85;background:#111d31;text-align:left;color:#eef6ff;font:800 clamp(12px,1.8vw,20px)/1.1 ui-monospace,monospace;text-transform:uppercase;box-shadow:2px 3px #040715;}
+.galaxy-map-choice[aria-pressed=true]{border-color:var(--choice-ink);box-shadow:inset 4px 0 var(--choice-ink),3px 4px #040715;background:#1a2c43;}
+.galaxy-map-choice small,.galaxy-map-choice span{color:var(--choice-ink);font-size:clamp(8px,1vw,10px);letter-spacing:.07em;}
+.galaxy-biomes-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:17px 0 9px;}
+.galaxy-biomes-heading h3{margin:0;color:#e5f1ff;font:900 clamp(12px,1.95vw,19px)/1.2 ui-monospace,monospace;}
+.galaxy-biomes-heading small{font-size:9px;color:var(--galaxy-ink);white-space:nowrap;}
+.galaxy-region-copy p{margin:1px 0 0;color:#aabed2;font:600 clamp(9px,1vw,11px)/1.3 ui-monospace,monospace;}
+.galaxy-map-content .galaxy-lock{margin:0 0 10px;}
+.galaxy-region.is-unmapped{padding:9px;min-height:44px;background:#11172d;border-style:dashed;color:#bcc8dc;}
+.galaxy-region.is-unmapped small{color:#ae95db;font-size:8px;}
+
+.galaxy-lock.is-preview{background:#20243b;border-color:#c7a8ff;}
+.galaxy-lock.is-preview .galaxy-lock-badge{color:#d9c4ff;}
+.galaxy-region.is-unmapped .galaxy-region-copy{padding:0;}

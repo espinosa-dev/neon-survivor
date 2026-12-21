@@ -102,6 +102,24 @@
       if (hazardType(gx + dx, gy + dy, seed)) return true;
     return false;
   }
+  const chartCache = new Map(), routeTypes = ['ton618','sagittarius'];
+  function cartographerSite(seed) {
+    if (chartCache.has(seed)) return chartCache.get(seed);
+    const picks = [];
+    for (let gy=-6;gy<=6;gy++) for(let gx=-6;gx<=6;gx++) {
+      const ring=Math.max(Math.abs(gx),Math.abs(gy));
+      if(ring===5 || ring===6) picks.push({gx,gy});
+    }
+    const first=hash(135,612,seed)%picks.length;
+    const site=Array.from({length:picks.length},(_,i)=>picks[(first+i)%picks.length]).find(({gx,gy})=>
+      !nextToWell(gx,gy,seed) && celestialDistance(gx,gy,celestialSites(seed))>3 &&
+      !areaCandidate(gx,gy,seed,0x71fd549a,82));
+    const target=routeTypes[hash(73,413,seed)%2];
+    const found=site ? {...site,target} : null;
+    chartCache.set(seed,found);
+    if(chartCache.size>40) chartCache.delete(chartCache.keys().next().value);
+    return found;
+  }
   function generateObject(gx, gy, seed, id) {
     if (launch(gx, gy)) return null;
     const nearStellar = celestialDistance(gx, gy, celestialSites(seed));
@@ -110,7 +128,9 @@
     const slot = ay <= 4 && ax <= 2 ? satelliteCell((gx < 0 ? 1 : 0) + (gy < 0 ? 2 : 0), seed) : null;
     const isSatellite = firstSat(gx,gy) || (nearStellar > 0 && slot?.gx === gx && slot?.gy === gy) ||
       ((ax >= 5 || ay >= 5) && nearStellar > 3 && areaCandidate(gx,gy,seed,0x71fd549a,82) && !nextToWell(gx,gy,seed));
-    let type = isSatellite ? 'satellite' : hazardType(gx, gy, seed);
+    const chart = Math.max(Math.abs(gx),Math.abs(gy)) >= 5 && Math.max(Math.abs(gx),Math.abs(gy)) <= 6 ? cartographerSite(seed) : null;
+    const chartHere=!isSatellite && chart?.gx===gx && chart?.gy===gy;
+    let type = isSatellite ? 'satellite' : chartHere ? 'cartographer' : hazardType(gx, gy, seed);
     if (!type && (ax > 1 || ay > 1)) {
       const wall = areaCandidate(gx,gy,seed,0x2def8f35,72,5), gas = areaCandidate(gx,gy,seed,0xb35c6a9c,88,4);
       if (nearStellar > 2 && (wall || gas) && !nextToWell(gx,gy,seed)) type = wall ? 'wall' : 'gas';
@@ -122,6 +142,7 @@
       if (firstSat(gx,gy)) { x = CELL + 86; y = 110; }
       return { id, type, x, y, r: 18, h, xp: 7 + (h >>> 15) % 5, heal: HEAL };
     }
+    if (type === 'cartographer') return {id,type,x,y,r:22,h,target:chart.target};
     if (Object.hasOwn(stellar, type)) {
       const { name, r, gravity, pull, color } = effectiveStellar(seed, type);
       return { id, type, x, y, r, gravity, pull, h, name, color, celestial: true };
@@ -358,7 +379,8 @@
       c.drawImage(sprite, o.x - px - halfX + sway, o.y - py - halfY + rise);
     });
   }
-  function drawWorld(c, cam, w, h, seed, t = 0) {
+  function drawWorld(c, cam, w, h, seed, t = 0, options = null) {
+    if (options?.galaxy === 'andromeda') return forGalaxy('andromeda').drawWorld(c, cam, w, h, seed, t);
     const px = Math.round(cam.x), py = Math.round(cam.y);
     for (let y = Math.floor(py / CELL); y <= Math.floor((py + h) / CELL); y++) {
       for (let x = Math.floor(px / CELL); x <= Math.floor((px + w) / CELL); x++) {
@@ -486,6 +508,43 @@ function drawWormhole(c, o, t, low) {
     c.fillStyle='#b8ffdf'; c.fillText(msg,Math.round(x),Math.round(by-45));
   }
 
+  function drawCartographer(c,o,t,charge) {
+    const {x,y,h}=o, by=y+Math.round(Math.sin(t*2.35+h%6)*3);
+    const part=(col,px,py,w,h)=>rect(c,col,x+px,by+py,w,h);
+    // Gold segmented reflector above a vertical, charcoal navigation chassis.
+    part('#070e21',-13,-15,26,38); part('#070e21',-9,-22,18,53);
+    part('#45345a',-12,-12,24,31); part('#7b4d65',-10,-9,20,25);
+    part('#261c38',-8,-10,16,24); part('#2c2844',-6,-6,12,17);
+    part('#f29a58',-10,-9,3,17); part('#b95754',7,-7,3,20);
+    part('#f4ba75',-4,-20,8,7); part('#814660',-3,14,6,9);
+    part('#ffe6a3',-3,-17,6,4); part('#d99b60',-5,21,10,3);part('#804764',-3,24,6,6);
+    for(const side of [-1,1]){
+      const lead=side<0?-28:12;
+      part('#0a1125',lead-2,-10,18,23);
+      part('#5f426e',lead,-9,14,20);part('#a66a69',lead,-8,14,5);
+      part('#e7a869',lead+2,-7,10,3);part('#181c36',lead+2,-2,10,10);
+      for(let i=0;i<3;i++)part(i===1?'#e79269':'#795385',lead+3,-1+i*3,8,2);
+      part('#f6cb83',lead+2,8,10,2);
+    }
+    part('#0b1227',-19,-29,38,10);part('#a8685d',-17,-30,34,8);
+    part('#ffd28f',-13,-32,26,5);part('#ffe6b4',-8,-34,16,3);
+    part('#925567',-11,-23,22,4);part('#f8b86c',-2,-38,4,10);
+    part('#d4fff7',-1,-40,2,4);part('#82f2d9',-3,-4,6,6);
+    part('#d0ffee',-1,-3,2,2);
+    for(let i=0;i<5;i++){
+      const p=((t*.75+i*.21)%1), xx=Math.round(Math.sin(t*3)*p*21), yy=-43-Math.round(p*19);
+      part(i%2?'#58b1aa8f':'#a0ffdfbd',xx,yy,2+(i%2),2);
+    }
+    const progress=clamp(charge,0,1);
+    if(progress>0){
+      part('#081323',-27,36,54,9);part('#553f58',-25,38,50,5);
+      part('#ffd082',-25,38,Math.round(progress*50),5);
+    }
+    const label=progress>0?'TRIANGULANDO '+Math.floor(progress*100)+'%':'SATÉLITE CARTÓGRAFO';
+    c.font='bold 13px monospace';c.textAlign='center';c.lineWidth=3;c.strokeStyle='#131325';
+    c.strokeText(label,Math.round(x),Math.round(by-67));c.fillStyle='#ffdc9b';
+    c.fillText(label,Math.round(x),Math.round(by-67));
+  }
   function drawTON(c, o, t, low) {
     const { x, y, r: entry } = o, r = entry * TERRAIN_ART_SCALE, spin = t * .55 + o.h % 11;
     const glow = c.createRadialGradient(x, y, r, x, y, r * 2.85);
@@ -565,10 +624,17 @@ function drawWormhole(c, o, t, low) {
     }
     drawCelestialLabel(c,o);
   }
-  function createRun() {
+  function createRun(options = null) {
+    if (options?.galaxy === 'andromeda') return forGalaxy('andromeda').createRun();
     // Depletions live for the whole run, even after their map tiles are evicted.
-    const claimed = new Set(), cleared = new Set(); let charges = new Map();
-    function tick(dt, seed, players, { claim = () => {}, hurt = () => {} } = {}) {
+    const claimed = new Set(), cleared = new Set(); let charges = new Map(), chartRoute = null;
+    function navigationTarget(seed, type = chartRoute) {
+      if (!routeTypes.includes(type)) return null;
+      const site=celestialSites(seed).find(s=>s.type===type);
+      const obj=site && objectAt(site.gx,site.gy,seed);
+      return obj?.celestial && !cleared.has(obj.id) ? obj : null;
+    }
+    function tick(dt, seed, players, { claim = () => {}, chart = () => {}, hurt = () => {} } = {}) {
       const next = new Map(), n = clamp(dt, 0, .1);
       const candidates = new Map();
       for (const p of players) {
@@ -579,7 +645,7 @@ function drawWormhole(c, o, t, low) {
           if (hazard(o) && d2 < o.reach ** 2) {
             const ratio = clamp((o.reach - Math.sqrt(d2)) / (o.reach - o.r), 0, 1);
             damage = Math.max(damage, 3 + Math.round(ratio * (o.type === 'sun' ? 11 : 14)));
-          } else if (o.type === 'satellite' && !claimed.has(o.id) && d2 <= REACH ** 2) {
+          } else if ((o.type === 'satellite' || o.type === 'cartographer') && !claimed.has(o.id) && d2 <= REACH ** 2) {
             if (!candidates.has(o.id)) candidates.set(o.id, { o, players: [] });
             candidates.get(o.id).players.push(p);
           }
@@ -593,7 +659,11 @@ function drawWormhole(c, o, t, low) {
           const time = (charges.get(id)?.get(p.id) || 0) + n;
           if (time + 1e-8 >= HOLD) {
             claimed.add(id);
-            claim(p, o);
+            if(o.type==='cartographer'){
+              const target=navigationTarget(seed,o.target)||navigationTarget(seed,routeTypes.find(type=>type!==o.target));
+              chartRoute=target?.type||null;
+              chart(p,o,target);
+            } else claim(p, o);
             break;
           }
           entries.set(p.id, time);
@@ -630,17 +700,22 @@ function drawWormhole(c, o, t, low) {
           else drawStellar(c, o, t, low);
         }
         else if (o.type === 'gas') drawGas(c,o,t);
-        else drawSatellite(c, o, t, Math.max(0, ...(charges.get(o.id)?.values() || [])) / HOLD);
+        else {
+          const progress=Math.max(0,...(charges.get(o.id)?.values()||[]))/HOLD;
+          if(o.type==='cartographer') drawCartographer(c,o,t,progress);
+          else drawSatellite(c,o,t,progress);
+        }
       }
       c.restore();
     }
     function snapshot() {
-      return { claimed: [...claimed], cleared: [...cleared], charges: [...charges].map(([id, entries]) => [id, [...entries]]) };
+      return { claimed: [...claimed], cleared: [...cleared], ...(chartRoute ? { chartRoute } : {}), charges: [...charges].map(([id, entries]) => [id, [...entries]]) };
     }
     function restore(serial) {
       const validId = id => typeof id === 'string' && /^-?\d+:-?\d+$/.test(id);
-      claimed.clear(); charges.clear(); cleared.clear();
+      claimed.clear(); charges.clear(); cleared.clear(); chartRoute=null;
       if (!serial || !Array.isArray(serial.claimed) || !Array.isArray(serial.charges)) return;
+      if(routeTypes.includes(serial.chartRoute)) chartRoute=serial.chartRoute;
       for (const id of Array.isArray(serial.cleared) ? serial.cleared.slice(0,3) : []) if (validId(id)) cleared.add(id);
       for (const id of serial.claimed) if (validId(id)) claimed.add(id);
       for (const entry of serial.charges) {
@@ -649,7 +724,7 @@ function drawWormhole(c, o, t, low) {
         if (pairs.length) charges.set(entry[0], new Map(pairs));
       }
     }
-    return { tick, draw, points, snapshot, restore,
+    return { tick, draw, points, snapshot, restore, navigationTarget,
       clearCelestial(o) { if (o?.celestial && typeof o.id === 'string') cleared.add(o.id); },
       celestialAt(x,y,seed) { return celestialAt(x,y,seed,cleared); },
       celestialSignal(x,y,seed) { return celestialSignal(x,y,seed,cleared); },
@@ -716,7 +791,15 @@ function drawWormhole(c, o, t, low) {
       rect(c, '#eefbff', px - 3, py - 47, 6, 10);
     }
   }
-  const api = { CELL, HOLD, REACH, STELLAR_TEST_SEED, celestialSites, celestialAt, celestialSignal, applyCelestialGravity, SKY_RADIUS, skyPillars, skySolid, resolveSky, drawSky, district, backgroundColor, satelliteCell, objectAt, solid, resolve, speedFactor, isHazard, applyGravity, applyTONGravity, tonAt, drawWorld, createRun };
+  let andromedaFacade;
+  function forGalaxy(id) {
+    if (id !== 'andromeda') return api;
+    if (andromedaFacade) return andromedaFacade;
+    const expedition = typeof window !== 'undefined' ? window.NeonAndromedaWorld : require('./andromeda-world.js');
+    if (!expedition) throw new Error('Andromeda world module has not loaded');
+    return andromedaFacade = Object.freeze({ ...api, ...expedition });
+  }
+  const api = { forGalaxy, biome: district, CELL, HOLD, REACH, STELLAR_TEST_SEED, celestialSites, cartographerSite, celestialAt, celestialSignal, applyCelestialGravity, SKY_RADIUS, skyPillars, skySolid, resolveSky, drawSky, district, backgroundColor, satelliteCell, objectAt, solid, resolve, speedFactor, isHazard, applyGravity, applyTONGravity, tonAt, drawWorld, createRun };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.NeonWorld = api;
 })();

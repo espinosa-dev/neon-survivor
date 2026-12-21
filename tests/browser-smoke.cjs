@@ -96,11 +96,88 @@ async function main() {
         const original = path.join(__dirname, '..'), fixture = path.join(profile, 'game-fixture');
         await fs.cp(path.join(original, 'public'), path.join(fixture, 'public'), { recursive: true });
         await fs.cp(path.join(original, 'server'), path.join(fixture, 'server'), { recursive: true });
+        const artBefore=process.env.NEON_ANDROMEDA_ART_BEFORE;
+        if(artBefore) for(const asset of ['andromeda-world.js','andromeda-objects.js','andromeda-combat.js'])
+            await fs.copyFile(path.join(artBefore,asset),path.join(fixture,'public','game',asset));
         const gameFile = path.join(fixture, 'public', 'game', 'game.js');
         const game = (await fs.readFile(gameFile,'utf8')).replace(/\}\)\(\);\s*$/, "window.__smokeWaveRift = action => {\n    const p=players[0], drawNow=()=>{paused=true;centerCam(true);draw();fr=0;hud()};\n    if(action==='warning'){ mainTime=600;tickWaveRift();drawNow(); }\n    if(action==='active'){ mainTime=605;tickWaveRift();drawNow(); }\n    if(action==='clear'){ for(let i=E.length-1;i>=0;i--)if(WaveRift.spec(E[i].t)){dmg(E[i],1e6,p);killE(i);} tickWaveRift(); }\n    return {phase:waveRift.phase, remaining:WaveRift.count(E), ordinary:E.filter(e=>!WaveRift.spec(e.t)&&e.hp>0).length,\n        choices:[...pendingChoices.values()].map(q=>q.options.length), crewLooks:players.map(a=>[a.pilotClass,a.pilotLook?.outfit]), damage:p.dmg, baseDamage:p.baseStats.dmg, pierce:p.pierce };\n};" + '})();');
-        const visualGame=game.replace(/\}\)\(\);\s*$/, "window.__smokeCelestialArt = (type, taking=false) => { start('solo',123); const o=type==='wormhole'?World.objectAt(2,1,seed):type==='sun'?World.objectAt(-3,-2,seed):world.points({x:-500,y:-500},1000,1000,seed).find(q=>q.type==='satellite'); if(o?.type!==type)return null; P.x=o.x-(taking?47:108);P.y=o.y+(taking?23:36);spawnT=Infinity;paused=true; T=8.42;mainTime=125; if(taking){for(let i=0;i<11;i++)world.tick(.1,seed,players);world.tick(.016,seed,players);} refreshLayers();centerCam(true);draw();fr=0;hud();return {type:o.type,reach:o.reach};};" + '})();').replace(/\}\)\(\);\s*$/, "window.__smokeEnemyHealth = () => { start('solo',23); const p=actor(); p.xp=6;p.hp=p.max-20; score=1123456; E=[];G=[]; B=[]; EB=[]; spawnT=Infinity; const drone={...Foes.stats('drone',1,0),x:p.x+86,y:p.y-45,t:'drone',ph:0}; E.push(drone); const original=cx.fillRect, seen=[]; let draws=0;cx.fillRect=function(...args){if(this.fillStyle==='#ff668b' && args[3]===5)draws++;return original.apply(this,args);}; try{paused=true;centerCam(true);draw(); seen.push(draws); dmg(drone,2.2,p);draw(); seen.push(draws); } finally{cx.fillRect=original;} refreshLayers();fr=0;hud();return {seen,hp:drone.hp,max:drone.max,xp:p.xp};};" + '})();').replace(/\}\)\(\);\s*$/, "\nwindow.__smokeVisual = (scene, outfit='default', direction=0) => {\n    start(scene==='crew'?'local':'solo', 23);\n    const p=players[0]; p.suit=window.NeonSuits.fullSet(outfit); p.skin=outfit; p.aim=direction;\n    T=2.1; E=[]; G=[]; PK=[]; B=[]; EB=[];\n    if (scene==='crew') {\n        players[1].suit=window.NeonSuits.fullSet('thor');\n        players[1].skin='thor'; players[1].x=p.x+100; players[1].aim=Math.PI;\n        G.push({x:p.x-30,y:p.y+64,v:2},{x:p.x+24,y:p.y+76,v:2});\n        PK.push({x:p.x+172,y:p.y+44});\n    } else if (['ton618','betelgeuse','sagittarius'].includes(scene)) {\n        const site = World.celestialSites(seed).find(site=>site.type===scene);\n        const object = World.objectAt(site.gx,site.gy,seed);\n        p.x=object.x-230; p.y=object.y+64;\n        G.push({x:p.x+34,y:p.y+46,v:2},{x:p.x-42,y:p.y-47,v:1});\n        PK.push({x:p.x-80,y:p.y+60});\n        if(vw<600) p.x=object.x-Math.max(150,Math.floor(vw*.42));\n        $('levelBanner').classList.remove('show');\n    } else if (scene==='darkness') {\n        const site = World.celestialSites(seed).find(site=>site.type==='ton618');\n        const object = World.objectAt(site.gx,site.gy,seed);\n        p.x=object.x; p.y=object.y; update(1/60);\n        if(boss) { boss.x=p.x+145;boss.y=p.y-95; }\n    } else if (scene==='eternity') {\n        mainTime=Foes.vulnerableAt; startFinal(); p.x=80;p.y=120;\n        boss.x=-125; boss.y=-44; boss.t=5; update(0); boss.special=null;\n    }\n    paused=true;centerCam(true);draw();fr=0;hud();\n    return {size:PILOT_DRAW_SIZE,radius:p.r,gear:players.map(visiblePilotGear),boss:boss?.nm||''};\n};" + '})();');
+        const visualGame=game.replace(/\}\)\(\);\s*$/, "window.__smokeCartographer = op => { const paint=()=>{paused=true;refreshLayers();centerCam(true);draw();fr=0;hud();}; if(op==='start'){start('solo',17);const site=World.cartographerSite(seed), o=World.objectAt(site.gx,site.gy,seed);P.x=o.x-50;P.y=o.y+22;spawnT=Infinity; mainTime=240; for(let i=0;i<7;i++)update(.1); } else {for(let i=0;i<13;i++)update(.1);} paint(); return {chart:world.navigationTarget(seed)?.name||null, xp:P.xp, hp:P.hp, score, hint:document.getElementById('chartRoute').textContent};};" + '})();').replace(/\}\)\(\);\s*$/, "window.__smokeCelestialArt = (type, taking=false) => { start('solo',123); const o=type==='wormhole'?World.objectAt(2,1,seed):type==='sun'?World.objectAt(-3,-2,seed):world.points({x:-500,y:-500},1000,1000,seed).find(q=>q.type==='satellite'); if(o?.type!==type)return null; P.x=o.x-(taking?47:108);P.y=o.y+(taking?23:36);spawnT=Infinity;paused=true; T=8.42;mainTime=125; if(taking){for(let i=0;i<11;i++)world.tick(.1,seed,players);world.tick(.016,seed,players);} refreshLayers();centerCam(true);draw();fr=0;hud();return {type:o.type,reach:o.reach};};" + '})();').replace(/\}\)\(\);\s*$/, "window.__smokeEnemyHealth = () => { start('solo',23); const p=actor(); p.xp=6;p.hp=p.max-20; score=1123456; E=[];G=[]; B=[]; EB=[]; spawnT=Infinity; const drone={...Foes.stats('drone',1,0),x:p.x+86,y:p.y-45,t:'drone',ph:0}; E.push(drone); const original=cx.fillRect, seen=[]; let draws=0;cx.fillRect=function(...args){if(this.fillStyle==='#ff668b' && args[3]===5)draws++;return original.apply(this,args);}; try{paused=true;centerCam(true);draw(); seen.push(draws); dmg(drone,2.2,p);draw(); seen.push(draws); } finally{cx.fillRect=original;} refreshLayers();fr=0;hud();return {seen,hp:drone.hp,max:drone.max,xp:p.xp};};" + '})();').replace(/\}\)\(\);\s*$/, "\nwindow.__smokeVisual = (scene, outfit='default', direction=0) => {\n    start(scene==='crew'?'local':'solo', 23);\n    const p=players[0]; p.suit=window.NeonSuits.fullSet(outfit); p.skin=outfit; p.aim=direction;\n    T=2.1; E=[]; G=[]; PK=[]; B=[]; EB=[];\n    if (scene==='crew') {\n        players[1].suit=window.NeonSuits.fullSet('thor');\n        players[1].skin='thor'; players[1].x=p.x+100; players[1].aim=Math.PI;\n        G.push({x:p.x-30,y:p.y+64,v:2},{x:p.x+24,y:p.y+76,v:2});\n        PK.push({x:p.x+172,y:p.y+44});\n    } else if (['ton618','betelgeuse','sagittarius'].includes(scene)) {\n        const site = World.celestialSites(seed).find(site=>site.type===scene);\n        const object = World.objectAt(site.gx,site.gy,seed);\n        p.x=object.x-230; p.y=object.y+64;\n        G.push({x:p.x+34,y:p.y+46,v:2},{x:p.x-42,y:p.y-47,v:1});\n        PK.push({x:p.x-80,y:p.y+60});\n        if(vw<600) p.x=object.x-Math.max(150,Math.floor(vw*.42));\n        $('levelBanner').classList.remove('show');\n    } else if (scene==='darkness') {\n        const site = World.celestialSites(seed).find(site=>site.type==='ton618');\n        const object = World.objectAt(site.gx,site.gy,seed);\n        p.x=object.x; p.y=object.y; update(1/60);\n        if(boss) { boss.x=p.x+145;boss.y=p.y-95; }\n    } else if (scene==='eternity') {\n        mainTime=Foes.vulnerableAt; startFinal(); p.x=80;p.y=120;\n        boss.x=-125; boss.y=-44; boss.t=5; update(0); boss.special=null;\n    }\n    paused=true;centerCam(true);draw();fr=0;hud();\n    return {size:PILOT_DRAW_SIZE,radius:p.r,gear:players.map(visiblePilotGear),boss:boss?.nm||''};\n};" + '})();');
         assert.match(game, /\}\)\(\);\s*$/);
-        await fs.writeFile(gameFile, visualGame.replace(/\}\)\(\);\s*$/, "window.__smokePilots = () => { players.forEach(p => {p.hp=35;}); const medic=players[0]; const pick=medic.slots.findIndex(q=>q?.ids.includes('mend')); const used=activate(medic,pick); return {used,values:players.map(p=>({id:p.pilotClass,hp:p.hp,max:p.max,slots:p.slots.map(q=>q?.ids||[])}))}; }; window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeFlight = op => { const p=actor()||P; if(op==='filter'){ return p.skillExclusions; } if(op==='injure'){mainTime=300;dmg({hp:80},100,p);p.inv=0;p.armor=0;hurt(p,14);return;} if(op==='ton'){const hole=Array.from({length:19*19},(_,i)=>World.objectAt(i%19-9,Math.floor(i/19)-9,seed)).find(o=>o?.type==='ton618');p.x=hole.x;p.y=hole.y;update(1/60);return { st, paused, dark: !!Dark, boss: boss?.nm, area: riftMode, coords:[p.x,p.y,hole.x,hole.y], hp:p.hp, pick:opts.map(o=>o.n) };} if(op==='win'){dmg(boss,boss.hp,p);update(1/60);return;} }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeKit = op => { const p = actor() || P; if (op === 'setup') { Skills.acquire(p.slots,'dash',0); Skills.acquire(p.slots,'nova',1); Skills.acquire(p.slots,'aegis',2); Skills.acquire(p.slots,'rail',3); openLvl(true,p); return; } if (op === 'second') { openLvl(true,p); return; } if (op === 'score') { mainTime = finalStart + 13; startFinal(); boss.x = -122; boss.y = -62; boss.t = 4; p.x = 75; p.y = 95; p.weapon = Object.values(Ships.variants)[0].weapon; dmg(boss,1842,p); boss.flash=0; bn('ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR'); makeEternityEcho('herald',boss); const wave = boss.special = beginFinalAttack(boss,p,{index:0},'wave'); wave.left=0; wave.r=235; paused=true; centerCam(true); draw(); fr=0; hud(); return; } if (op === 'expose') { mainTime = Foes.vulnerableAt; boss.recovery = 90; boss.summon = 90; boss.special = null; update(0); dmg(boss,22500,p); fr=0; hud(); return; } if (op === 'win') { dmg(boss,30000,p); return; } if (op === 'finish') { finish(false); return; } return p.slots.map(x => x?.ids ?? []); }; window.__smokeUpgradeArt = goingMax => { const p = actor() || P; Skills.acquire(p.slots,'vortex',0); const slot = p.slots.find(s => s?.ids.includes('vortex')); slot.ranks.vortex = goingMax ? 3 : 1; p.lvl = goingMax ? 12 : 4; mainTime = goingMax ? 142 : 49; paintClock(); st = 'levelup'; showUpgrade([skillRewards.vortex.rank, UPS[4], UPS[0]],false,() => {},p); }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
+        const andromedaControl = `window.__smokeAndromeda = (op,x,y) => {
+            if(op==='focus-enemy'){
+                const [id,wx,wy]=x;
+                const captureTime=2.4;
+                P.x=wx;P.y=wy;P.inv=4;P.shoot=3;clearFlight(P);centerCam(true);
+                E=[];B=[];EB=[];G=[];PK=[];spawnT=999;boss=null;
+                for(let i=0;i<2;i++){
+                    spawn(id,P);const foe=E.at(-1);
+                    foe.x=P.x-125+i*250;foe.y=P.y-58-i*15;foe.andromedaDelay=-1;resolveBattle(foe);
+                }
+                if(id==='quartz'){spawn(id,P);const foe=E.at(-1);foe.x=P.x+52;foe.y=P.y+77;foe.ph=1.6;dmg(foe,foe.hp,P);killE(E.length-1);}
+                for(let n=0;n<16;n++)update(1/60);
+                bn(andCombat().catalog[id].name.toUpperCase()); T=captureTime; paused=true;centerCam(true);draw();fr=0;hud();
+                return {enemy:id,enemies:E.length,shots:EB.length};
+            }
+            if(op==='focus-mini'){
+                const [id,wx,wy]=x;
+                P.x=wx;P.y=wy;P.inv=8;clearFlight(P);centerCam(true);
+                E=[];B=[];EB=[];G=[];PK=[];boss=null;spawnT=999;expeditionMinis.clear();
+                const mini=deployAndromedaMini(P,true);
+                if(!mini || mini.t!==id) return {wrong:mini?.t,expected:id};
+                mini.x=P.x-100;mini.y=P.y-96;mini.atk=0;
+                for(let n=0;n<36;n++)update(1/60);
+                paused=true;$('levelBanner').classList.remove('show');centerCam(true);draw();fr=0;hud();
+                return {enemy:mini.t,hp:mini.hp,warning:!!mini.warning,shots:EB.length};
+            }
+            if(op==='focus-prism'){
+                const phase=x; P.x=205;P.y=205;P.inv=10;clearFlight(P);
+                E=[];B=[];EB=[];G=[];PK=[];boss=null;spawnT=999;
+                mainTime=120;update(0);boss.x=P.x-70;boss.y=P.y-140;
+                boss.hp=boss.max*[1,1,.6,.28][phase];boss.atk=0;if(phase===3)boss.sequence=1;
+                update(1/60);if(phase!==1){update(phase===3?.67:.88);update(.11);}
+                paused=true;$('levelBanner').classList.remove('show');centerCam(true);draw();fr=0;hud();
+                return {phase:boss.phase,signal:!!(boss.beam||boss.warning),shots:EB.length};
+            }
+            if(op==='art-start'){
+                start('solo',46049); paused=true; return {seed,galaxy};
+            }
+            if(op==='focus-terrain'){
+                const [gx,gy]=x, site=World.objectAt(gx,gy,seed);
+                if(!site)return null;
+                P.x=site.x-120;P.y=site.y+58;clearFlight(P);resolveBattle(P);
+                P.hp=P.max;P.inv=8;E=[];B=[];EB=[];G=[];PK=[];spawnT=999;boss=null;
+                paused=true;T=2.4;$('levelBanner').classList.remove('show');centerCam(true);draw();fr=0;hud();
+                return {type:site.type,sector};
+            }
+            if(op==='focus-object'){
+                const sites=andromedaObjects?.nearby(140,140,6000)||[];
+                const site=sites.find(p=>p.type===x && p.id.startsWith('0:0:')) || sites.find(p=>p.type===x);
+                if(!site)return {known:sites.slice(0,20).map(p=>p.type)};
+                P.x=site.x-145;P.y=site.y+68;clearFlight(P);resolveBattle(P);
+                P.hp=100;P.inv=8;E=[];B=[];EB=[];G=[];PK=[];spawnT=999;boss=null;
+                paused=true;$('levelBanner').classList.remove('show');centerCam(true);draw();fr=0;hud();
+                return {name:site.name,x:site.x,y:site.y,r:site.r,slow:andromedaObjects.speedFactor?.(site.x,site.y,P.r)};
+            }
+            if(op==='object-effect'){
+                const sites=andromedaObjects.nearby(140,140,6000);
+                const site=sites.find(p=>p.type===x && p.id.startsWith('0:0:')) || sites.find(p=>p.type===x);
+                P.x=site.x;P.y=site.y;P.inv=0;P.armor=0;P.hp=P.max;clearFlight(P);
+                const before={hp:P.hp,x:P.x,y:P.y,xp:P.xp};
+                for(let n=0;n<150 && st==='playing';n++)update(1/60);
+                centerCam(true);draw();fr=0;hud();
+                return {before,after:{hp:P.hp,x:P.x,y:P.y,xp:P.xp,level:P.lvl},stage:st};
+            }
+            if (op==='sector') { P.x=x; P.y=y; clearFlight(P); centerCam(true); }
+            if(op==='cross-border'){
+                P.x=-470;P.y=1180;clearFlight(P); E=[];B=[];EB=[];spawnT=999; P.inv=10; P.dash=0;paused=false;
+                centerCam(true);return {x:P.x,sector};
+            }
+            if (op==='boss') { mainTime=practiceGalaxy?120:finalStart; update(0); }
+            if (op==='milky-victory') { mainTime=Foes.vulnerableAt; startFinal(); exposeEternity(boss); dmg(boss,boss.hp,actor()); }
+            if (op==='win') { boss.hp=0; update(0); }
+            return {galaxy,practiceGalaxy,sector,foes:E.map(e=>e.t),shots:P.combat.shotsFired,x:P.x,y:P.y,pilot:P.pilotClass,maxHp:P.max,slots:P.slots.map(s=>s?.ids),weapon:pilotGunName(P),boss:!!boss?.prism,st,time:mainTime};
+        };`;
+        await fs.writeFile(gameFile, visualGame.replace(/\}\)\(\);\s*$/, andromedaControl + '})();').replace(/\}\)\(\);\s*$/, "window.__smokePilots = () => { players.forEach(p => {p.hp=35;}); const medic=players[0]; const pick=medic.slots.findIndex(q=>q?.ids.includes('mend')); const used=activate(medic,pick); return {used,values:players.map(p=>({id:p.pilotClass,hp:p.hp,max:p.max,slots:p.slots.map(q=>q?.ids||[])}))}; }; window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeFlight = op => { const p=actor()||P; if(op==='filter'){ return p.skillExclusions; } if(op==='injure'){mainTime=300;dmg({hp:80},100,p);p.inv=0;p.armor=0;hurt(p,14);return;} if(op==='ton'){const hole=Array.from({length:19*19},(_,i)=>World.objectAt(i%19-9,Math.floor(i/19)-9,seed)).find(o=>o?.type==='ton618');p.x=hole.x;p.y=hole.y;update(1/60);return { st, paused, dark: !!Dark, boss: boss?.nm, area: riftMode, coords:[p.x,p.y,hole.x,hole.y], hp:p.hp, pick:opts.map(o=>o.n) };} if(op==='win'){dmg(boss,boss.hp,p);update(1/60);return;} }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeKit = op => { const p = actor() || P; if (op === 'setup') { Skills.acquire(p.slots,'dash',0); Skills.acquire(p.slots,'nova',1); Skills.acquire(p.slots,'aegis',2); Skills.acquire(p.slots,'rail',3); openLvl(true,p); return; } if (op === 'second') { openLvl(true,p); return; } if (op === 'score') { mainTime = finalStart + 13; startFinal(); boss.x = -122; boss.y = -62; boss.t = 4; p.x = 75; p.y = 95; p.weapon = Object.values(Ships.variants)[0].weapon; dmg(boss,1842,p); boss.flash=0; bn('ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR'); makeEternityEcho('herald',boss); const wave = boss.special = beginFinalAttack(boss,p,{index:0},'wave'); wave.left=0; wave.r=235; paused=true; centerCam(true); draw(); fr=0; hud(); return; } if (op === 'expose') { mainTime = Foes.vulnerableAt; boss.recovery = 90; boss.summon = 90; boss.special = null; update(0); dmg(boss,22500,p); fr=0; hud(); return; } if (op === 'win') { dmg(boss,30000,p); return; } if (op === 'finish') { finish(false); return; } return p.slots.map(x => x?.ids ?? []); }; window.__smokeUpgradeArt = goingMax => { const p = actor() || P; Skills.acquire(p.slots,'vortex',0); const slot = p.slots.find(s => s?.ids.includes('vortex')); slot.ranks.vortex = goingMax ? 3 : 1; p.lvl = goingMax ? 12 : 4; mainTime = goingMax ? 142 : 49; paintClock(); st = 'levelup'; showUpgrade([skillRewards.vortex.rank, UPS[4], UPS[0]],false,() => {},p); }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
         server = spawn(process.execPath, ['server/lan.cjs'], { cwd: fixture, env: { ...process.env, PORT: '0', HOST: '127.0.0.1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
         let captured = ''; server.stdout.on('data', d => captured += d.toString());
         const serverPort = await until(() => captured.match(/localhost:(\d+)/)?.[1], 'arranque del servidor');
@@ -174,6 +251,208 @@ async function main() {
 
 
         // Shop: previews never mutate balance, purchases are centralized, and hero sets persist.
+
+
+        if (process.env.NEON_ANDROMEDA_ART_SHOT) {
+            const prefix=process.env.NEON_ANDROMEDA_ART_SHOT;
+            await h.viewport(1200,820);
+            await h.visit('http://127.0.0.1:' + serverPort + '/?andromeda-test=1');
+            await h.click('galaxyNext');
+            const started=await h.js('window.__smokeAndromeda("art-start")');
+            assert.deepEqual(started,{seed:46049,galaxy:'andromeda'});
+            for(const type of ['asteroid','wormhole','star','relic','poison-gas']){
+                const result=await h.js('window.__smokeAndromeda("focus-object",'+JSON.stringify(type)+')');
+                assert.ok(result.name, JSON.stringify(result)); await h.shot(prefix+'-'+type+'.png');
+            }
+            for(const scene of [[1,0,'cuarzo'],[-2,1,'magnetico'],[1,-2,'ionizado'],[-2,-2,'prismatico']]){
+                const result=await h.js('window.__smokeAndromeda("focus-terrain",'+ JSON.stringify(scene)+')');
+                assert.ok(result?.type);await h.shot(prefix+'-terreno-'+scene[2]+'.png');
+            }
+            await h.viewport(880,700);
+            for(const scene of [['quartz',150,150],['lodestone',-1100,1100],['ionwasp',1100,-1100],['mirrorkite',-1100,-1100]]){
+                const result=await h.js('window.__smokeAndromeda("focus-enemy",'+ JSON.stringify(scene)+')');
+                assert.ok(result.enemies>=2);await h.shot(prefix+'-'+scene[0]+'.png');
+            }
+            for(const scene of [['magnetic-warden',-1100,1100],['ion-nest',1100,-1100]]){
+                const result=await h.js('window.__smokeAndromeda("focus-mini",'+JSON.stringify(scene)+')');
+                assert.equal(result.enemy,scene[0]);await h.shot(prefix+'-'+scene[0]+'.png');
+            }
+            await h.js('window.__smokeAndromeda("focus-prism",1)');
+            await h.shot(prefix+'-prisma.png');
+            assert.deepEqual(errors,[]);
+            console.log('OK: fixed-seed Andrómeda sprite comparison from the game renderer.');
+            return;
+        }
+
+        if (process.env.NEON_ANDROMEDA_OBJECT_TEST) {
+            const prefix=process.env.NEON_ANDROMEDA_OBJECT_SHOT;
+            await h.viewport(1200,820);
+            await h.visit('http://127.0.0.1:' + serverPort + '/?andromeda-test=1');
+            await h.click('galaxyNext');await h.click('startBtn');
+            for(const type of ['asteroid','wormhole','star','relic','poison-gas']){
+                const result=await h.js('window.__smokeAndromeda("focus-object",'+JSON.stringify(type)+')');
+                assert.ok(result.name, JSON.stringify(result));
+                if(type==='poison-gas')assert.ok(result.slow<1,'se reduce la velocidad');
+                if(prefix)await h.shot(prefix+'-'+type+'.png');
+            }
+            const gas=await h.js('window.__smokeAndromeda("object-effect","poison-gas")');
+            assert.ok(gas.after.hp<gas.before.hp,'el gas quita vida en el vuelo real');
+            if(prefix)await h.shot(prefix+'-veneno-activo.png');
+            const trip=await h.js('window.__smokeAndromeda("object-effect","wormhole")');
+            assert.ok(Math.hypot(trip.after.x-trip.before.x,trip.after.y-trip.before.y)>160,'el agujero enlaza otra región del mapa');
+            assert.deepEqual(errors,[]);
+            console.log('OK: cinco objetos de Andrómeda, frenado y daño del gas y tránsito enlazado.');
+            return;
+        }
+
+        if (process.env.NEON_ANDROMEDA_COMBAT_SHOT) {
+            const base=process.env.NEON_ANDROMEDA_COMBAT_SHOT;
+            await h.viewport(880,700);
+            await h.visit('http://127.0.0.1:' + serverPort + '/?andromeda-test=1');
+            await h.click('galaxyNext');await h.click('startBtn');
+            for(const scene of [['quartz',150,150],['lodestone',-1100,1100],['ionwasp',1100,-1100],['mirrorkite',-1100,-1100]]){
+                const result=await h.js('window.__smokeAndromeda("focus-enemy",'+ JSON.stringify(scene)+')');
+                assert.ok(result.enemies>=2);
+                if(scene[0]!=='quartz')assert.ok(result.shots>0);
+                await h.shot(base+'-'+scene[0]+'.png');
+            }
+            for(const scene of [['magnetic-warden',-1100,1100],['ion-nest',1100,-1100]]){
+                const result=await h.js('window.__smokeAndromeda("focus-mini",'+JSON.stringify(scene)+')');
+                assert.equal(result.enemy,scene[0]);assert.ok(result.hp>0);
+                await h.shot(base+'-'+scene[0]+'.png');
+            }
+            for(const phase of [1,2,3]){
+                const result=await h.js('window.__smokeAndromeda("focus-prism",'+phase+')');
+                assert.equal(result.phase,phase);
+                assert.ok(result.signal || result.shots>0);
+                await h.shot(base+'-prisma-'+phase+'.png');
+            }
+            assert.deepEqual(errors,[]);
+            console.log('OK: close-ups of four enemies plus shards, both minibosses and the three Prism phases, drawn by the game.');
+            return;
+        }
+
+        if (process.env.NEON_ANDROMEDA_TEST) {
+            const url='http://127.0.0.1:' + serverPort + '/', shot=process.env.NEON_ANDROMEDA_SHOT;
+            await h.viewport(1360,890);
+            await h.visit(url);
+            await h.click('galaxyNext');
+            assert.equal(await h.js("document.getElementById('startBtn').disabled"),true,'enlace normal sin acceso anticipado');
+            await h.visit(url+'?andromeda-test=1');
+            await h.click('galaxyNext');
+            assert.equal(await h.js("document.getElementById('startBtn').disabled"),false,'solo desde previa local');
+            for(const id of ['localBtn','networkBtn']) assert.equal(await h.js(`document.getElementById('${id}').disabled`),true);
+            await h.click('startBtn');
+            const inspect=op=>h.js('window.__smokeAndromeda('+JSON.stringify(op)+')');
+            await until(async()=>{const q=await inspect();return q.galaxy==='andromeda' && q.practiceGalaxy && q.foes.includes('quartz') && q.shots>0;},'vuelo real, depredadores de cuarzo y disparos');
+            assert.match((await inspect()).weapon,/Cuarzo/i);
+            assert.match(await text(h,'district'),/Mar de Cristal/i);
+            if(shot) await h.shot(shot+'-cristal.png');
+            if (process.env.NEON_ANDROMEDA_CROSS_SHOT) {
+                const border=await inspect('cross-border');
+                await h.key('KeyD',true);
+                try {
+                    await until(async()=> (await inspect()).x>=-65, 'vuelo real hasta la frontera',12000);
+                    await h.shot(process.env.NEON_ANDROMEDA_CROSS_SHOT+'-mezcla.png');
+                    await until(async()=> (await inspect()).x>=420,'cruce completo a Mar de Cristal',12000);
+                    await h.shot(process.env.NEON_ANDROMEDA_CROSS_SHOT+'-salida.png');
+                } finally {await h.key('KeyD',false);}
+                console.log('OK: frontera recorrida con controles de vuelo.');
+            }
+            const sectors=[[-1000,1000,'Magnético','magnetico'],[1000,-1000,'Ionizada','ionizada'],[-1000,-1000,'Prismática','prismatica']];
+            for(const [x,y,label,slug] of sectors){
+                await h.js(`window.__smokeAndromeda('sector',${x},${y})`);
+                assert.match(await text(h,'district'),new RegExp(label,'i'));
+                if(shot)await h.shot(shot+'-'+slug+'.png');
+            }
+            assert.equal((await inspect('boss')).boss,true);
+            assert.match(await text(h,'bossName'),/Prisma Viviente/i);
+            if(shot)await h.shot(shot+'-prisma.png');
+            assert.equal((await inspect('win')).st,'ended');
+            assert.match(await text(h,'endText'),/no modifica el historial/);
+            assert.equal(await h.js("window.NeonCampaign.ownsPilot('refractor')"),false,'la previa no concede pilotos');
+            assert.equal(await h.js("window.NeonCampaign.isUnlocked('andromeda')"),false,'la previa no abre campaña');
+            await h.visit(url);
+            await h.click('startBtn');
+            assert.equal((await inspect('milky-victory')).st,'ended');
+            assert.equal(await h.js("window.NeonCampaign.isUnlocked('andromeda')"),true,'victoria contra La Eternidad');
+            await h.click('menuBtn');
+            await h.click('galaxyNext');
+            assert.equal(await h.js('window.NeonGalaxyAtlas.canLaunchSolo()'),true,'la victoria desbloquea la campaña en el flujo normal');
+            await h.click('startBtn');
+            assert.equal((await inspect()).practiceGalaxy,false);
+            assert.equal((await inspect('boss')).boss,true);
+            assert.equal((await inspect('win')).st,'ended');
+            assert.equal(await h.js("window.NeonCampaign.ownsPilot('refractor')"),true,'victoria en campaña desbloquea el piloto');
+            await h.click('menuBtn');
+            assert.equal(await h.js("window.NeonCampaign.equipPilot('refractor')"),true);
+            const fit=await h.js("window.NeonCampaign.buyTraining('andromeda','refractor','hp',0)");
+            assert.equal(fit.rank,1);
+            await h.click('startBtn');
+            const upgraded=await inspect();
+            assert.equal(upgraded.pilot,'refractor');
+            assert.ok(upgraded.maxHp>0);
+            await h.visit(url+'?andromeda-test=1&pilot=refractor');
+            await h.click('galaxyNext'); await h.click('startBtn');
+            await until(async()=>{const q=await inspect();return q.pilot==='refractor' && q.shots>0;},'vuelo del piloto Refractor');
+            assert.ok((await inspect()).slots.flat().includes('refractor_pulse'));
+            if(shot) await h.shot(shot+'-refractor.png');
+            assert.deepEqual(errors,[]);
+            console.log('OK: Andrómeda abre solo en previa, combate jugable, cuatro biomas, jefe e aislamiento de recompensas.');
+            return;
+        }
+
+        if (process.env.NEON_GALAXY_ATLAS_TEST) {
+            await h.viewport(1360,890);
+            await h.visit('http://127.0.0.1:' + serverPort + '/');
+            const base=process.env.NEON_GALAXY_ATLAS_SHOT;
+            assert.equal(await text(h,'galaxyName'),'Vía Láctea');
+            assert.equal(await h.js("document.getElementById('startBtn').disabled"),false);
+            if(base) await h.shot(base+'-jugar.png');
+            await h.click('galaxyMapsBtn');
+            try { await until(()=>h.js("document.querySelectorAll('.galaxy-region canvas').length===4"),'cuatro sectores en el atlas'); } catch (e) { throw Error(e.message+' '+JSON.stringify(errors)+' '+await h.js("document.getElementById('hangarPanel').dataset.module+'|'+document.getElementById('hangarBody').textContent.slice(0,200)")); }
+            assert.ok(await h.js("Array.from(document.querySelectorAll('.sector-thumb')).every(c=>c.getContext('2d').getImageData(25,25,1,1).data[3]===255)"));
+            assert.equal(await h.js("document.querySelectorAll('.galaxy-region button, button.galaxy-region').length"),0);
+            assert.equal(await h.js("document.querySelectorAll('.galaxy-map-choice').length"),2);
+            if(base) await h.shot(base+'-mapas.png');
+            await h.js("document.querySelectorAll('.galaxy-map-choice')[1].click()");
+            assert.equal(await text(h,'galaxyName'),'Andrómeda');
+            assert.ok(await h.js("['startBtn','localBtn','networkBtn'].every(id=>document.getElementById(id).disabled)"));
+            assert.match(await h.js("document.querySelector('.galaxy-lock').textContent"),/Derrota a La Eternidad/);
+            assert.equal(await h.js("document.querySelectorAll('.galaxy-region canvas, .galaxy-region.is-unmapped').length"),4);
+            if(base) await h.shot(base+'-andromeda.png');
+            await h.click('playHomeBtn');
+            await h.click('galaxyPrevious');
+            await h.viewport(390,844);
+            await h.click('galaxyMapsBtn');
+            assert.ok(await h.js("[...document.querySelectorAll('.galaxy-region')].every(e=>e.getBoundingClientRect().right<=innerWidth)"));
+            if(base) await h.shot(base+'-movil.png');
+            await h.click('playHomeBtn');
+            await h.click('startBtn');
+            assert.ok(await h.js("!document.getElementById('game').classList.contains('hidden')"));
+            assert.deepEqual(errors,[]);
+            console.log('OK: selector, atlas, bloqueo de Andrómeda, móvil y despegue real en la Vía Láctea.');
+            return;
+        }
+
+        if (process.env.NEON_CARTOGRAPHER_TEST) {
+            await h.viewport(1260,790);
+            await h.visit('http://127.0.0.1:' + serverPort + '/');
+            const pre=await h.js("window.__smokeCartographer('start')");
+            assert.equal(pre.chart,null);
+            const base=process.env.NEON_CARTOGRAPHER_SHOT;
+            if(base) await h.shot(base+'-scan.png');
+            const post=await h.js("window.__smokeCartographer('complete')");
+            assert.match(post.chart,/TON 618|Sagitario A\*/);
+            assert.match(post.hint,/RUTA .+ · (TON 618|SAGITARIO A\*) · \d+ m/);
+            assert.deepEqual([post.xp,post.hp,post.score],[pre.xp,pre.hp,pre.score]);
+            if(base) await h.shot(base+'-route.png');
+            await h.viewport(390,720);
+            if(base) await h.shot(base+'-mobile.png');
+            assert.deepEqual(errors,[]);
+            console.log('OK: el cartógrafo revela un destino con rumbo y distancia sin entregar botín.');
+            return;
+        }
 
         if (process.env.NEON_CELESTIAL_ART_TEST) {
             await h.viewport(1260,790);

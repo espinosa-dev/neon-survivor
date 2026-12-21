@@ -345,3 +345,33 @@ test('wormhole, sun, stars and satellites render without range circles, with lin
         }
     }
 });
+
+test('one seeded cartographer reveals only TON or Sagittarius, and the route follows the crew checkpoint', () => {
+    const targets=new Set();
+    for(let seed=0;seed<32;seed++){
+        const site=world.cartographerSite(seed); assert.ok(site);
+        assert.equal(world.objectAt(1,0,seed).type,'satellite');
+        const found=[];
+        for(let y=-7;y<=7;y++)for(let x=-7;x<=7;x++){const o=world.objectAt(x,y,seed);if(o?.type==='cartographer')found.push(o);}
+        assert.equal(found.length,1);
+        assert.equal(found[0],world.objectAt(site.gx,site.gy,seed));
+        targets.add(found[0].target);
+    }
+    assert.deepEqual([...targets].sort(),['sagittarius','ton618']);
+    const seed=17, site=world.cartographerSite(seed), o=world.objectAt(site.gx,site.gy,seed);
+    const p={id:0,x:o.x,y:o.y,hp:100}, ally={...p,id:1};
+    const run=world.createRun(), seen=[];
+    const hooks={claim:()=>assert.fail('never gives satellite rewards'),chart:(pilot,sat,target)=>seen.push([pilot.id,sat.id,target.type])};
+    assert.equal(run.navigationTarget(seed),null);
+    for(let i=0;i<17;i++)run.tick(.1,seed,[p,ally],hooks);
+    assert.deepEqual(seen,[]);run.tick(.1,seed,[p,ally],hooks);run.tick(.1,seed,[p,ally],hooks);
+    assert.deepEqual(seen,[[0,o.id,o.target]]);
+    const resumed=world.createRun();resumed.restore(JSON.parse(JSON.stringify(run.snapshot())));
+    const route=resumed.navigationTarget(seed);assert.equal(route.type,o.target);
+    resumed.clearCelestial(route);assert.equal(resumed.navigationTarget(seed),null);
+    assert.equal(resumed.points({x:o.x-100,y:o.y-100},200,200,seed).some(q=>q.id===o.id),false);
+    const fallback=world.createRun();fallback.clearCelestial(route);
+    const alternative=[];
+    for(let i=0;i<18;i++)fallback.tick(.1,seed,[p],{chart:(_,__,target)=>alternative.push(target.type)});
+    assert.equal(alternative.length,1);assert.notEqual(alternative[0],o.target);
+});
