@@ -65,6 +65,7 @@ tbody tr:last-child td{border-bottom:0}
 tbody tr:hover{background:#16233a}
 td{overflow-wrap:anywhere}
 .pager{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:13px;font-size:.82rem;color:var(--muted)}
+.neons-detail{display:grid;grid-template-columns:minmax(90px,130px) minmax(0,1fr);column-gap:12px;row-gap:7px;max-width:62ch}.neons-detail dt{color:var(--muted)}.neons-detail dd{margin:0;overflow-wrap:anywhere;font-weight:800}
 @media(max-width:600px){.top-inner{align-items:flex-start;padding:12px 0}.nav{gap:9px}.grid{grid-template-columns:1fr}.filters{grid-template-columns:minmax(0,1fr) auto}th,td{padding:7px 8px}}
 `;
 function layout(title, content, authenticated = false) {
@@ -76,7 +77,7 @@ function login({error}={}) {
   return layout('Acceso administrativo','<section class="box"><p class="kicker">Acceso restringido</p><h1>Administración</h1><p class="intro">Introduce la clave para continuar.</p><p class="intro">El primer acceso requiere configurar una clave desde el equipo autorizado del propietario.</p>'+failure+'<form class="stack" method="post" action="/admin/login"><label for="password">Clave de acceso</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="16" maxlength="128" required><button class="action" type="submit">Entrar</button></form></section>');
 }
 function home() {
-  return layout('Administración','<p class="kicker">Centro de control</p><h1>Administración</h1><p class="intro">El laboratorio y las partidas reales están separados. Las pruebas no modifican cuentas ni puntuaciones públicas.</p><div class="grid"><section class="box"><p class="kicker">Entorno aislado</p><h2>Laboratorio</h2><p class="intro">Abre una partida de prueba con la consola de comandos.</p><a class="action" href="/admin/lab">Abrir laboratorio</a></section><section class="box"><p class="kicker">Solo lectura</p><h2>Datos reales</h2><p class="intro">Consulta perfiles públicos y partidas de producción. Desde aquí no se puede modificar ni eliminar nada.</p><a class="action" href="/admin/panel">Ver datos reales</a></section></div>',true);
+  return layout('Administración','<p class="kicker">Centro de control</p><h1>Administración</h1><p class="intro">El laboratorio y las partidas reales están separados. Las pruebas no modifican cuentas ni puntuaciones públicas.</p><div class="grid"><section class="box"><p class="kicker">Entorno aislado</p><h2>Laboratorio</h2><p class="intro">Abre una partida de prueba con la consola de comandos.</p><a class="action" href="/admin/lab">Abrir laboratorio</a></section><section class="box"><p class="kicker">Producción</p><h2>Datos reales</h2><p class="intro">Consulta perfiles públicos y partidas de producción. La clasificación y las partidas son de solo lectura.</p><a class="action" href="/admin/panel">Ver datos reales</a></section></div>',true);
 }
 function forbidden() {
   return layout('Acceso no disponible','<section class="box"><p class="kicker">Acceso restringido</p><h1>Acceso no disponible</h1><p class="intro">No puedes acceder a este recurso. Si ya tenías una sesión abierta, vuelve a iniciar sesión.</p><a class="action" href="/admin/login">Volver al acceso</a></section>');
@@ -102,7 +103,7 @@ const runColumns = [
   ['La Eternidad',r=>cell(duration(r.eternity_defeated_at))],
   ['Fecha',r=>cell(date(r.submitted_at))],
 ];
-function panel({pilots=[],runs=[],filter='',offset=0,limit=40,hasNext}={}) {
+function panel({pilots=[],runs=[],filter='',offset=0,limit=40,hasNext,canEditNeons=false}={}) {
   const q=typeof filter==='string'?filter.slice(0,120):'';
   const step=Math.max(1,Math.min(100,Math.trunc(safeNum(limit)??40)));
   const start=Math.max(0,Math.min(50000,Math.trunc(safeNum(offset)??0)));
@@ -111,6 +112,31 @@ function panel({pilots=[],runs=[],filter='',offset=0,limit=40,hasNext}={}) {
   const pages=next=>esc('/admin/panel?'+new URLSearchParams({q,offset:String(next)}).toString());
   const back=start>0?'<a class="secondary" rel="prev" href="'+pages(Math.max(0,start-step))+'">Anterior</a>':'';
   const forward=start+step<=50000 && (hasNext ?? (pilotRows.length===step || runRows.length===step))?'<a class="secondary" rel="next" href="'+pages(start+step)+'">Siguiente</a>':'';
-  return layout('Datos reales','<p class="kicker">Administración</p><h1>Datos reales</h1><p><span class="readonly">Solo lectura</span></p><p class="intro">Perfiles y partidas de producción. Las acciones de prueba solo están disponibles en el laboratorio.</p><form class="filters" method="get" action="/admin/panel"><label>Buscar piloto<input type="search" name="q" maxlength="120" value="'+esc(q)+'"></label><button class="action" type="submit">Buscar</button></form><section class="section"><h2>Perfiles de piloto</h2>'+table('Perfiles encontrados',pilotColumns,pilotRows,'No se encontraron perfiles para esta búsqueda.')+'</section><section class="section"><h2>Partidas registradas</h2>'+table('Partidas encontradas',runColumns,runRows,'No se encontraron partidas para esta búsqueda.')+'</section><nav class="pager" aria-label="Paginación">'+back+'<span>Página '+number(Math.floor(start/step)+1)+'</span>'+forward+'</nav>',true);
+  return layout('Datos reales','<p class="kicker">Administración</p><h1>Datos reales</h1><p><span class="readonly">'+(canEditNeons===true?'Ajustes de neones':'Solo lectura')+'</span></p><p class="intro">Perfiles y partidas de producción. Las partidas y la clasificación son de solo lectura.</p><form class="filters" method="get" action="/admin/panel"><label>Buscar piloto<input type="search" name="q" maxlength="120" value="'+esc(q)+'"></label><button class="action" type="submit">Buscar</button></form><section class="section"><h2>Perfiles de piloto</h2>'+table('Perfiles encontrados',canEditNeons===true?[...pilotColumns,['Neones',row=>neonsLink(row.pilot)]]:pilotColumns,pilotRows,'No se encontraron perfiles para esta búsqueda.')+'</section><section class="section"><h2>Partidas registradas</h2>'+table('Partidas encontradas',runColumns,runRows,'No se encontraron partidas para esta búsqueda.')+'</section><nav class="pager" aria-label="Paginación">'+back+'<span>Página '+number(Math.floor(start/step)+1)+'</span>'+forward+'</nav>',true);
 }
-module.exports = {login,home,panel,forbidden};
+const MAX_NEONS=1_000_000_000;
+const toBalance=value=>{
+  const n=safeNum(value);
+  return Number.isInteger(n) && n>=0 && n<=MAX_NEONS?n:null;
+};
+const neonsUrl=pilot=>esc('/admin/neons?'+new URLSearchParams({pilot:String(pilot??'')}).toString());
+function neonsLink(pilot) {
+  if(typeof pilot!=='string' || !pilot.trim())return '—';
+  return '<a href="'+neonsUrl(pilot)+'" aria-label="Editar neones de '+esc(pilot)+'">Editar neones</a>';
+}
+function editNeons({pilot,neons,error}={}) {
+  const balance=toBalance(neons);
+  const issue=error?(typeof error==='string'?error:'No se pudo preparar el cambio. Revisa los datos e inténtalo de nuevo.'):'';
+  const notice=issue?'<p class="notice" role="alert">'+esc(issue)+'</p>':'';
+  return layout('Editar neones','<p class="kicker">Datos reales</p><h1>Editar neones</h1><p class="intro">Piloto: <strong>'+cell(pilot)+'</strong>. Saldo actual: <strong>'+cell(number(balance))+'</strong>.</p><section class="box">'+notice+'<p class="intro">Introduce el saldo total que debe quedar. Todavía no se aplicará ningún cambio.</p><form class="stack" method="post" action="/admin/neons/preview"><input type="hidden" name="pilot" value="'+esc(pilot)+'"><input type="hidden" name="current" value="'+(balance??'')+'"><label for="new_balance">Nuevo saldo total</label><input id="new_balance" name="new_balance" type="number" inputmode="numeric" min="0" max="1000000000" step="1" value="'+(balance??'')+'" required><label for="reason">Motivo del ajuste</label><input id="reason" name="reason" type="text" maxlength="180" required><div class="pager"><button class="action" type="submit">Revisar cambio</button><a class="secondary" href="/admin/panel">Cancelar</a></div></form></section>',true);
+}
+function neonsDetails(pilot,before,after,reason) {
+  return '<dl class="neons-detail"><dt>Piloto</dt><dd>'+cell(pilot)+'</dd><dt>Saldo anterior</dt><dd>'+cell(number(toBalance(before)))+' neones</dd><dt>Nuevo saldo</dt><dd>'+cell(number(toBalance(after)))+' neones</dd>'+(reason!==undefined?'<dt>Motivo</dt><dd>'+cell(reason)+'</dd>':'')+'</dl>';
+}
+function confirmNeons({pilot,before,after,reason,token}={}) {
+  return layout('Confirmar ajuste de neones','<p class="kicker">Revisión antes de guardar</p><h1>Confirmar ajuste</h1><section class="box section"><p class="intro">Al confirmar se cambiará el saldo real de este piloto. La clasificación y las partidas no se modifican.</p>'+neonsDetails(pilot,before,after,reason)+'<form class="pager" method="post" action="/admin/neons/commit"><input type="hidden" name="ticket" value="'+esc(token)+'"><button class="action" type="submit">Confirmar cambio de saldo</button><a class="secondary" href="'+neonsUrl(pilot)+'">Cancelar</a></form></section>',true);
+}
+function neonsSaved({pilot,before,after}={}) {
+  return layout('Saldo actualizado','<p class="kicker">Cambio guardado</p><h1>Saldo actualizado</h1><section class="box section">'+neonsDetails(pilot,before,after)+'<a class="action" href="/admin/panel">Volver a datos reales</a></section>',true);
+}
+module.exports = {login,home,panel,forbidden,editNeons,confirmNeons,neonsSaved};

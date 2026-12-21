@@ -2231,20 +2231,132 @@
             const old=getPower(players?.[0]), s=Number.isInteger(worldSeed)?worldSeed:adminGalaxy==='andromeda'?46049:12345;
             start('solo',s);if(ready()&&old!==1)setPower(players?.[0],old);
         }
-        const biomeLabels=Object.freeze({
-            crystal:'Mar de Cristal',
-            magnetic:'Cinturón Magnético',
-            ionized:'Falla Ionizada',
-            prismatic:'Corona Prismática'
+        const zones=Object.freeze({
+            'zero orbit':{galaxy:'milky-way',name:'Órbita Cero',id:'orbita cero',aliases:['orbit zero','orbita cero']},
+            'violet nebula':{galaxy:'milky-way',name:'Nebulosa Violeta',id:'nebulosa violeta',aliases:['nebulosa violeta']},
+            'io rings':{galaxy:'milky-way',name:'Anillos de Ío',id:'anillos de io',aliases:['rings of io','anillos de io']},
+            'emerald belt':{galaxy:'milky-way',name:'Cinturón Esmeralda',id:'cinturon esmeralda',aliases:['cinturon esmeralda']},
+            'crystal sea':{galaxy:'andromeda',name:'Mar de Cristal',id:'crystal',aliases:['sea of crystal','mar de cristal','cristal','crystal']},
+            'magnetic belt':{galaxy:'andromeda',name:'Cinturón Magnético',id:'magnetic',aliases:['cinturon magnetico','magnetico','magnetic']},
+            'ionized fault':{galaxy:'andromeda',name:'Falla Ionizada',id:'ionized',aliases:['ionised fault','falla ionizada','ionizada','ionized']},
+            'prismatic corona':{galaxy:'andromeda',name:'Corona Prismática',id:'prismatic',aliases:['prismatic crown','corona prismatica','prisma','prismatic']}
         });
-        const adminAliases=Object.freeze({
-            cristal:'crystal','mar de cristal':'crystal',crystal:'crystal',
-            magnetico:'magnetic','cinturon magnetico':'magnetic',magnetic:'magnetic',
-            ionizada:'ionized','falla ionizada':'ionized',ionized:'ionized',
-            prisma:'prismatic','corona prismatica':'prismatic',prismatic:'prismatic'
+        const bossTargets=Object.freeze({
+            eternity:{type:'eternity',name:'La Eternidad',aliases:['the eternity','eternidad','la eternidad']},
+            'living prism':{type:'prism',name:'El Prisma Viviente',aliases:['the living prism','prism','prisma','el prisma viviente','prisma viviente']},
+            'ton 618':{type:'ton618',name:'La Oscuridad',aliases:['ton','ton618','darkness','the darkness','oscuridad','la oscuridad']},
+            'sagittarius a*':{type:'sagittarius',name:'Sagittarius A*',aliases:['sagittarius','sagittarius a','sagitario','sagitario a','sagitario a*']},
+            betelgeuse:{type:'betelgeuse',name:'Betelgeuse',aliases:[]}
         });
+        const objectTargets=Object.freeze({
+            asteroid:{type:'asteroid',aliases:['rock','roca','asteroide','asteroide facetado']},
+            wormhole:{type:'wormhole',aliases:['gusano','agujero de gusano','pliegue','pliegue bitonal']},
+            'pulse star':{type:'star',aliases:['star','estrella','estrella de pulso']},
+            'resonant probe':{type:'relic',aliases:['probe','relic','sonda','sonda resonante','reliquia']},
+            'toxic cloud':{type:'poison-gas',aliases:['poison gas','gas','nube toxica','nube de oxido vivo']},
+            'ton 618':{type:'ton618',aliases:['ton','ton618']},
+            'sagittarius a*':{type:'sagittarius',aliases:['sagittarius','sagittarius a','sagitario','sagitario a','sagitario a*']},
+            betelgeuse:{type:'betelgeuse',aliases:[]}
+        });
+        const findTarget=(catalog,input)=>Object.hasOwn(catalog,input)?catalog[input]:
+            Object.values(catalog).find(spec=>spec.aliases.includes(input));
+        const getGalaxy=input=>input==='andromeda'?'andromeda':
+            ['milky way','milkyway','via lactea','lactea'].includes(input)?'milky-way':null;
+        const galaxyName=id=>id==='andromeda'?'Andromeda':'Milky Way';
+        const fieldStat=(field,title,unit,min,max,aliases=[],flags={})=>({
+            title,unit,min,max,aliases,...flags,get:p=>p[field],set:(p,n)=>{p[field]=n;}
+        });
+        const pilotStats=Object.freeze({
+            health:{...fieldStat('hp','Health','HP',1,10000,['hp','vida']),max:p=>p?.max||10000},
+            'max-health':{...fieldStat('max','Maximum health','HP',1,10000,['max hp','maximum health','vida maxima','max vida'],{integer:true}),
+                set:(p,n)=>{p.max=n;p.hp=Math.min(p.hp,n);}},
+            damage:{title:'Damage before admin power',unit:'multiplier',min:.05,max:1000,ratio:true,multiply:true,
+                aliases:['base damage','dmg','dano'],get:p=>p.dmg/getPower(p),set:(p,n)=>{p.dmg=n*getPower(p);}},
+            'effective-damage':fieldStat('dmg','Effective damage','multiplier',.05,10000000,['damage effective','total damage','dano efectivo'],{ratio:true,multiply:true}),
+            speed:fieldStat('speed','Movement speed','units/s',5,2000,['move speed','movement speed','velocidad']),
+            regeneration:fieldStat('regen','Regeneration','HP/s',0,1000,['regen','regeneracion']),
+            armor:fieldStat('armor','Armor','ratio',0,.95,['armour','armadura','proteccion'],{ratio:true}),
+            cadence:{title:'Fire cadence setting',unit:'ratio',min:.1,max:10,ratio:true,aliases:['fire rate','firing rate','cadencia'],
+                get:p=>1/(p.rate||1),set:(p,n)=>{p.rate=1/n;}},
+            cooldown:{title:'Skill recharge rate for the next activation',unit:'ratio',min:.1,max:10,ratio:true,
+                aliases:['recharge','cooldown rate','recarga'],get:p=>(p.baseStats?.cooldownMod||1)/(p.cooldownMod||1),
+                set:(p,n)=>{p.cooldownMod=(p.baseStats?.cooldownMod||1)/n;}},
+            magnet:fieldStat('mag','Pickup magnet radius','units',0,2500,['magnet radius','mag','iman']),
+            'xp-gain':fieldStat('xpGain','XP gain','ratio',.05,100,['experience gain','xp multiplier','experiencia'],{ratio:true}),
+            multishot:fieldStat('multi','Projectiles per volley line','count',1,3,['multi shot','disparo multiple'],{integer:true}),
+            pierce:fieldStat('pierce','Extra enemies pierced','count',0,24,['piercing','penetracion','perforacion'],{integer:true}),
+            'projectile-speed':{title:'Projectile speed',unit:'ratio',min:.1,max:6,ratio:true,
+                aliases:['bullet speed','velocity','velocidad proyectil'],get:p=>1+.15*(p.runUpgrades?.velocity||0),
+                set:(p,n)=>{(p.runUpgrades||={}).velocity=(n-1)/.15;}},
+            shield:{...fieldStat('shield','Shield strength','HP',0,10000,['escudo']),
+                set:(p,n)=>{p.shield=n;if(n>0&&!(p.shieldTime>0))p.shieldTime=8;}},
+            'shield-duration':fieldStat('shieldTime','Shield duration','s',0,120,['shield time','duracion escudo']),
+            invulnerability:fieldStat('inv','Invulnerability remaining','s',0,120,['invulnerability time','invincible','invulnerabilidad']),
+            orbs:fieldStat('orbs','Orbiting orbs','count',0,12,['orb count','orbes'],{integer:true})
+        });
+        const lookupStat=name=>Object.keys(pilotStats).find(id=>cleanAdmin(id)===name||pilotStats[id].aliases.includes(name));
+        const shortNumber=n=>String(Math.round(n*10000)/10000);
+        const statFormat=(spec,n)=>spec.multiply?'×'+shortNumber(n):spec.ratio?shortNumber(n*100)+'%':shortNumber(n)+(spec.unit==='count'?'':' '+spec.unit);
+        const maxStat=(spec,p)=>typeof spec.max==='function'?spec.max(p):spec.max;
+        function statValue(id,spec,p) {
+            const value=Number(spec.get(p));
+            return {name:id,title:spec.title,unit:spec.unit,value:Number.isFinite(value)?value:null,min:spec.min,max:maxStat(spec,p)};
+        }
+        function listStats() {
+            const p=ready()?players?.[0]:null;
+            const stats=Object.entries(pilotStats).map(([id,spec])=>p?statValue(id,spec,p):{name:id,title:spec.title,unit:spec.unit});
+            const lines=stats.map(v=>'• '+v.name+(v.value!=null?': '+statFormat(pilotStats[v.name],v.value):' ('+v.title+')'));
+            return ok('Editable flight stats:\n'+lines.join('\n')+
+                '\nUsage: stat speed 240 · stat health +20 · stat armor 35% · stat cadence 125%. Changes are flight-only. Proportions accept decimals or %; signed % values are percentage-point adjustments.',
+                {stats,active:!!p});
+        }
+        function editStat(tail) {
+            if(!tail)return listStats();
+            const p=ready()?players?.[0]:null, all=cleanAdmin(tail);
+            let id=lookupStat(all), valueText='';
+            if(!id){
+                const parts=tail.match(/^(.+?)\s+(\S+)$/);
+                if(parts){id=lookupStat(cleanAdmin(parts[1]));valueText=parts[2];}
+            }
+            if(!id)return error('Unknown stat. Use stats or list stats to see editable names.');
+            const spec=pilotStats[id];
+            if(!valueText){
+                const example=id==='speed'?'240':spec.ratio?(id==='armor'?'35%':'125%'):'10';
+                return p?ok(spec.title+': '+statFormat(spec,spec.get(p))+'. Example: stat '+id+' '+example+'.',statValue(id,spec,p)):
+                    ok(spec.title+' ('+spec.unit+'). Start a flight to view or change it. Example: stat '+id+' '+example+'.',{name:id,unit:spec.unit});
+            }
+            if(!p)return error('Start a flight and close pending choices before changing stats.');
+            const match=valueText.match(/^([+-]?)(\d+(?:[.,]\d+)?|[.,]\d+)(%)?$/);
+            if(!match||match[3]&&!spec.ratio)return error('Use a numeric value or signed delta'+(spec.ratio?'; decimal and % forms are accepted.':'. Percentages are not accepted here.'));
+            let amount=Number(match[2].replace(',','.'));
+            if(match[3])amount/=100;
+            if(!Number.isFinite(amount)||spec.integer&&!Number.isInteger(amount))return error(spec.integer?'Use a whole number for this stat.':'The value is not a finite number.');
+            const before=Number(spec.get(p))||0, requested=match[1]?before+(match[1]==='-'?-amount:amount):amount;
+            const adjusted=cl(requested,spec.min,maxStat(spec,p));spec.set(p,adjusted);refreshAdmin();
+            const data=statValue(id,spec,p);
+            return ok(spec.title+': '+statFormat(spec,data.value)+'.'+(adjusted!==requested?' Limited to this stat’s allowed range.':''),data);
+        }
+        const descriptions=Object.freeze({
+            commands:['help','list [commands|zones|bosses|objects|stats]','status','start [milky way|andromeda]','restart',
+                'pause','resume','power [number|+number|-number]','time [mm:ss|seconds]','advance <seconds>',
+                'rewind <seconds>','goto <x> <y>','zone [name]','boss [name]','object [name]','heal [amount]','xp <amount>','stats','stat [name] [value|+delta|-delta]'],
+            zones:['zone milky way','zone andromeda',...Object.keys(zones).map(name=>'zone '+name)],
+            bosses:Object.keys(bossTargets).map(name=>'boss '+name),
+            objects:Object.keys(objectTargets).map(name=>'object '+name)
+        });
+        const categoryAliases=Object.freeze({command:'commands',comandos:'commands',comando:'commands',
+            zone:'zones',biome:'zones',biomes:'zones',zonas:'zones',zona:'zones',biomas:'zones',galaxies:'zones',
+            boss:'bosses',jefes:'bosses',jefe:'bosses',object:'objects',items:'objects',objetos:'objects',objeto:'objects',stat:'stats',statistics:'stats',estadisticas:'stats'});
+        function discover(input='commands') {
+            const topic=Object.hasOwn(categoryAliases,input)?categoryAliases[input]:input;
+            if(topic==='stats')return listStats();
+            if(!Object.hasOwn(descriptions,topic))return error('Usage: list [commands|zones|bosses|objects|stats].');
+            const choices=descriptions[topic];
+            return ok(topic[0].toUpperCase()+topic.slice(1)+':\n'+choices.map(line=>'• '+line).join('\n')+
+                (topic==='commands'?'\nTip: type zone, boss, or object on its own to see every target.':''),{topic,choices:[...choices]});
+        }
         function adjustTime(value) {
-            if(!Number.isFinite(value)||value<0||value>maxAdminTime)return error('Tiempo fuera del rango 00:00 a 720:00.');
+            if(!Number.isFinite(value)||value<0||value>maxAdminTime)return error('Time must be between 00:00 and 720:00.');
             let reset=false;
             if(value<mainTime&&(finalStarted||arena||boss?.prism)){
                 adminFresh(galaxy,seed);reset=true;
@@ -2255,7 +2367,7 @@
                 if(boss?.final&&!boss.exposed&&mainTime>=Foes.vulnerableAt)exposeEternity(boss);
             }
             refreshAdmin();
-            return ok('Tiempo: '+elapsedLabel(mainTime)+'.'+(reset?' Se reinició la arena al retroceder.':''),{time:mainTime,wave});
+            return ok('Time: '+elapsedLabel(mainTime)+'.'+(reset?' The arena was reset safely when rewinding.':''),{time:mainTime,wave});
         }
         function safeAdminMove(p,x,y) {
             if(![x,y].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(y))>maxAdminCoord)return null;
@@ -2273,58 +2385,50 @@
             return null;
         }
         function changeZone(input) {
-            if(Object.hasOwn(adminAliases,input)){
-                const key=adminAliases[input];
-                if(!andromeda()||arena||riftMode||finalStarted||boss?.prism)adminFresh('andromeda');
-                const p=players?.[0], coords=[-2400,-1600,-800,350,850,1600,2400];
-                const pairs=coords.flatMap(x=>coords.map(y=>[x,y])).sort((a,b)=>hyp(a[0],a[1])-hyp(b[0],b[1]));
-                for(const [x,y] of pairs){
-                    const d=World.district?.(x,y);
-                    if((d?.id??d?.key??d)!==key)continue;
-                    const landed=safeAdminMove(p,x,y);
-                    if(landed)return ok('Zona: '+biomeLabels[key]+'.',landed);
-                }
-                return error('No se encontró una posición segura en '+biomeLabels[key]+'.');
+            const target=getGalaxy(input);
+            if(target){
+                adminFresh(target);
+                return ok('Sandbox flight started in '+galaxyName(target)+'.');
             }
-            if(['andromeda','via lactea','lactea','milky way'].includes(input)){
-                adminFresh(input==='andromeda'?'andromeda':'milky-way');
-                return ok('Vuelo de prueba iniciado en '+(andromeda()?'Andrómeda':'la Vía Láctea')+'.');
+            const spec=findTarget(zones,input);
+            if(!spec)return error('Unknown zone. Use zone or list zones to find valid targets.');
+            if(!ready()||galaxy!==spec.galaxy||arena||riftMode||finalStarted||boss?.prism)adminFresh(spec.galaxy);
+            const p=players?.[0],coords=[-2400,-1600,-800,350,850,1600,2400];
+            if(!p)return error('No active pilot.');
+            const pairs=coords.flatMap(x=>coords.map(y=>[x,y])).sort((a,b)=>hyp(a[0],a[1])-hyp(b[0],b[1]));
+            for(const [x,y] of pairs){
+                const d=World.district?.(x,y);
+                if(cleanAdmin(d?.id??d?.key??d?.name??d)!==spec.id)continue;
+                const landed=safeAdminMove(p,x,y);
+                if(landed)return ok('Zone: '+spec.name+'.',landed);
             }
-            return error('Zona no reconocida. Escribe biomas para ver los nombres.');
+            return error('No safe position found in '+spec.name+'.');
         }
         function adminBoss(input) {
-            const bodies={ton:'ton618','ton 618':'ton618',ton618:'ton618',oscuridad:'ton618',
-                sagitario:'sagittarius','sagitario a':'sagittarius','sagitario a*':'sagittarius',
-                betelgeuse:'betelgeuse'};
-            if(['eternidad','la eternidad'].includes(input)){
-                adminFresh('milky-way');mainTime=finalStart;startFinal();refreshAdmin();
-                return ok('La Eternidad desplegada en su arena real. Usa tiempo 40:00 para exponerla.',{time:mainTime,wave});
+            const spec=findTarget(bossTargets,input);
+            if(!spec)return error('Unknown boss. Use boss or list bosses to find valid targets.');
+            if(spec.type==='eternity'){
+                adminFresh('milky-way');mainTime=finalStart;wave=Math.floor((finalStart-1)/33)+1;startFinal();refreshAdmin();
+                return ok('La Eternidad is active in its arena. Use time 40:00 to expose it.',{time:mainTime,wave});
             }
-            if(['prisma','el prisma viviente','prisma viviente'].includes(input)){
-                adminFresh('andromeda');mainTime=practiceGalaxy?120:finalStart;update(0);refreshAdmin();
-                return boss?.prism?ok('El Prisma Viviente desplegado.',{time:mainTime}):error('El Prisma no pudo desplegarse.');
+            if(spec.type==='prism'){
+                adminFresh('andromeda');mainTime=practiceGalaxy?120:finalStart;wave=Math.floor(mainTime/33)+1;update(0);refreshAdmin();
+                return boss?.prism?ok('El Prisma Viviente is active.',{time:mainTime}):error('Could not start El Prisma Viviente.');
             }
-            if(!Object.hasOwn(bodies,input))return error('Jefe desconocido. Opciones: eternidad, prisma, ton, sagitario, betelgeuse.');
             adminFresh('milky-way');
-            const site=World.celestialSites?.(seed).find(o=>o.type===bodies[input]);
+            const site=World.celestialSites?.(seed).find(o=>o.type===spec.type);
             const object=site&&World.objectAt?.(site.gx,site.gy,seed);
-            if(!object)return error('No se encontró el encuentro para esta semilla.');
+            if(!object)return error('This encounter was not found for the current seed.');
             const marker=world?.celestialAt?.(object.x,object.y,seed)??object;
             enterRift(null,marker);refreshAdmin();
-            return boss?ok('Encuentro: '+(bName()||object.name||input)+'.'):error('No se pudo abrir la arena.');
+            return boss?ok('Encounter: '+(bName()||object.name||spec.name)+'.'):error('Could not open the arena.');
         }
-
         function adminObject(input) {
-            const aliases={roca:'asteroid',asteroide:'asteroid',asteroid:'asteroid',gusano:'wormhole',
-                'agujero de gusano':'wormhole',pliegue:'wormhole',wormhole:'wormhole',estrella:'star',star:'star',
-                sonda:'relic',reliquia:'relic',relic:'relic',gas:'poison-gas','nube toxica':'poison-gas',
-                'poison gas':'poison-gas',ton:'ton618','ton 618':'ton618',ton618:'ton618',sagitario:'sagittarius',
-                'sagitario a':'sagittarius','sagitario a*':'sagittarius',betelgeuse:'betelgeuse'};
-            if(!Object.hasOwn(aliases,input))return error('Objetos: asteroide, gusano, estrella, sonda, gas, TON 618, Sagitario A* o Betelgeuse.');
-            const type=aliases[input], milky=['ton618','sagittarius','betelgeuse'].includes(type);
-            const target=milky?'milky-way':'andromeda';
+            const spec=findTarget(objectTargets,input);
+            if(!spec)return error('Unknown object. Use object or list objects to find valid targets.');
+            const type=spec.type,milky=['ton618','sagittarius','betelgeuse'].includes(type),target=milky?'milky-way':'andromeda';
             if(!ready()||galaxy!==target||arena||riftMode||finalStarted||boss?.prism)adminFresh(target);
-            const p=players?.[0];if(!p)return error('No hay un piloto activo.');
+            const p=players?.[0];if(!p)return error('No active pilot.');
             let site;
             if(milky){
                 const coords=World.celestialSites?.(seed).find(o=>o.type===type);
@@ -2334,76 +2438,90 @@
                 site=entries.filter(o=>o.type===type).sort((a,b)=>hyp(a.x-p.x,a.y-p.y)-hyp(b.x-p.x,b.y-p.y))[0]
                     ?? andromedaObjects?.nearby(140,140,1300).find(o=>o.type===type);
             }
-            if(!site)return error('No se encontró ese objeto para esta semilla.');
+            if(!site)return error('This object was not found for the current seed.');
             const offset=Math.max(site.heatRadius||0,site.gravity||0,site.r||0)+p.r+58;
             for(let i=0;i<16;i++){
                 const angle=i*2.39996323, range=offset+(i>=8?48:0);
                 const landed=safeAdminMove(p,site.x+Math.cos(angle)*range,site.y+Math.sin(angle)*range);
                 if(!landed || hyp(landed.x-site.x,landed.y-site.y)<offset-25)continue;
-                return ok('Objeto: '+(site.name||input)+'. Posición de inspección: '+landed.x+', '+landed.y+'.',landed);
+                return ok('Object: '+(site.name||input)+'. Inspection position: '+landed.x+', '+landed.y+'.',landed);
             }
-            return error('No se encontró una posición segura para inspeccionar el objeto.');
+            return error('No safe position found to inspect this object.');
         }
-
+        const commandAliases=Object.freeze({ayuda:'help',lista:'list',listar:'list',estado:'status',iniciar:'start',
+            reiniciar:'restart',pausa:'pause',reanudar:'resume',poder:'power',tiempo:'time',avanzar:'advance',
+            retrasar:'rewind',ir:'goto',zona:'zone',jefe:'boss',objeto:'object',curar:'heal',estadisticas:'stats',estadistica:'stat',atributo:'stat'});
         function executeAdmin(line) {
-            if(typeof line!=='string'||line.length>180)return error('Comando no válido.');
-            const trimmed=line.trim().replace(/^\//,''), pos=trimmed.indexOf(' ');
-            const cmd=cleanAdmin(pos<0?trimmed:trimmed.slice(0,pos)), tail=pos<0?'':trimmed.slice(pos+1).trim();
-            const keyword=cleanAdmin(tail), argv=tail?tail.split(/\s+/):[];
-            if(!cmd||['ayuda','help'].includes(cmd))return ok('Comandos: estado · iniciar [andromeda|via lactea] · reiniciar · poder [n|+n|-n] · tiempo [mm:ss|s] · avanzar s · retrasar s · ir x y · zona nombre · objeto nombre · biomas · boss nombre · xp n · curar [pv] · pausa · reanudar.');
-            if(cmd==='biomas')return ok('Andrómeda: '+Object.values(biomeLabels).join(', ')+'. También puedes usar zona via lactea.',Object.values(biomeLabels));
-            if(cmd==='estado'){
-                const p=players?.[0],data={pantalla:st,galaxia:galaxy,pausado:paused,tiempo:Math.floor(mainTime),oleada:wave,
+            if(typeof line!=='string'||line.length>180)return error('Invalid command.');
+            const trimmed=line.trim().replace(/^\//,''), pos=trimmed.search(/\s/);
+            const raw=cleanAdmin(pos<0?trimmed:trimmed.slice(0,pos)),tail=pos<0?'':trimmed.slice(pos+1).trim();
+            const keyword=cleanAdmin(tail), argv=tail?tail.split(/\s+/):[],cmd=Object.hasOwn(commandAliases,raw)?commandAliases[raw]:raw;
+            if(!cmd||cmd==='help'||cmd==='list')return discover(keyword||'commands');
+            if(['biomas','biomes'].includes(cmd))return discover('zones');
+            if(cmd==='stats')return listStats();
+            if(cmd==='stat')return editStat(tail);
+            if(cmd==='status'){
+                const p=players?.[0],data={pantalla:st,galaxia:galaxy,pausado:paused,tiempo:Math.floor(mainTime||0),oleada:wave||0,
                     lugar:p?[Math.round(p.x),Math.round(p.y)]:null,vida:p?Math.round(p.hp):null,poder:getPower(p),jefe:bName()};
-                return ok('Estado: '+st+' · '+(andromeda()?'Andrómeda':'Vía Láctea')+' · '+elapsedLabel(mainTime||0)+' · oleada '+(wave||0)+
-                    (p?' · '+data.lugar.join(', ')+' · '+Math.round(p.hp)+' PV · poder ×'+getPower(p):'')+
-                    (data.jefe?' · '+data.jefe:'')+(paused?' · pausado':''),data);
+                return ok('Status: '+st+' · '+galaxyName(galaxy)+' · '+elapsedLabel(data.tiempo)+' · wave '+data.oleada+
+                    (p?' · '+data.lugar.join(', ')+' · '+data.vida+' HP · power ×'+data.poder:'')+
+                    (data.jefe?' · '+data.jefe:'')+(paused?' · paused':''),data);
             }
-            if(cmd==='iniciar'||cmd==='reiniciar'||cmd==='restart'){
-                if(tail&&!['andromeda','via lactea','lactea','milky way'].includes(keyword))return error('Galaxias: andromeda o via lactea.');
-                adminFresh(tail?(keyword==='andromeda'?'andromeda':'milky-way'):(adminGalaxy||galaxy));
-                return ok('Vuelo local '+(cmd==='iniciar'?'iniciado':'reiniciado')+'; no se guarda progreso.');
+            if(cmd==='start'||cmd==='restart'){
+                const target=getGalaxy(keyword);
+                if(tail&&!target)return error('Usage: '+cmd+' [milky way|andromeda].');
+                adminFresh(target||adminGalaxy||galaxy);
+                return ok('Sandbox flight '+(cmd==='start'?'started':'restarted')+' in '+galaxyName(galaxy)+'. No progress is saved.');
             }
-            if(cmd==='boss'||cmd==='jefe')return adminBoss(keyword);
-            if(cmd==='zona')return changeZone(keyword);
-            if(cmd==='objeto')return adminObject(keyword);
-            if(!ready())return error('Inicia un vuelo y cierra cualquier elección pendiente antes de usar este comando.');
+            if(cmd==='boss')return tail?adminBoss(keyword):discover('bosses');
+            if(cmd==='zone')return tail?changeZone(keyword):discover('zones');
+            if(cmd==='object')return tail?adminObject(keyword):discover('objects');
+            if(cmd==='power'&&!tail){
+                const power=getPower(players?.[0]);
+                return ok('Power: ×'+power+'. Examples: power 5, power +2, power -1.',{poder:power});
+            }
+            if(cmd==='time'&&!tail){
+                const t=Math.floor(mainTime||0);
+                return ok('Time: '+elapsedLabel(t)+'. Examples: time 40:00, time 2400.',{time:t});
+            }
+            if(['advance','rewind','goto','xp'].includes(cmd)&&!tail){
+                const example={advance:'advance 60',rewind:'rewind 60',goto:'goto 120 -250',xp:'xp 500'};
+                return ok('Example: '+example[cmd]+'.');
+            }
+            if(!['pause','resume','power','time','advance','rewind','goto','xp','heal'].includes(cmd))
+                return error('Unknown command. Type list to see available commands.');
+            if(!ready())return error('Start a flight and close any pending choices before using this command.');
             const p=players?.[0];
-            if(cmd==='pausa'||cmd==='pause'||cmd==='reanudar'){
-                paused=cmd==='reanudar'?false:!paused;refreshAdmin();return ok(paused?'Simulación en pausa.':'Simulación reanudada.');
+            if(cmd==='pause'||cmd==='resume'){
+                paused=cmd==='pause';refreshAdmin();return ok(paused?'Simulation paused.':'Simulation resumed.');
             }
-            if(cmd==='poder'){
-                if(!tail)return ok('Poder ×'+getPower(p)+'.',{poder:getPower(p)});
+            if(cmd==='power'){
                 const n=parseNum(tail),vol=tail[0]==='+'||tail[0]==='-'?getPower(p)+n:n;
-                if(!Number.isFinite(vol)||vol<1||vol>10000)return error('Poder permitido: multiplicador entre 1 y 10000.');
-                return ok('Poder ×'+setPower(p,vol)+'.',{poder:vol});
+                if(!Number.isFinite(vol)||vol<1||vol>10000)return error('Power multiplier must be between 1 and 10000.');
+                return ok('Power: ×'+setPower(p,vol)+'.',{poder:vol});
             }
-            if(['tiempo','avanzar','retrasar'].includes(cmd)){
-                if(cmd==='tiempo'&&!tail)return ok('Tiempo: '+elapsedLabel(mainTime)+'.',{time:mainTime});
+            if(['time','advance','rewind'].includes(cmd)){
                 const n=parseTime(tail);
-                if(!Number.isFinite(n))return error('Indica segundos o minutos:segundos; ejemplo: tiempo 20:00.');
-                return adjustTime(cmd==='avanzar'?Math.floor(mainTime)+n:cmd==='retrasar'?Math.floor(mainTime)-n:n);
+                if(!Number.isFinite(n))return error('Provide seconds or minutes:seconds. Example: time 20:00.');
+                return adjustTime(cmd==='advance'?Math.floor(mainTime)+n:cmd==='rewind'?Math.floor(mainTime)-n:n);
             }
-            if(cmd==='ir'){
-                if(argv.length!==2)return error('Uso: ir x y. Coordenadas de −100000 a 100000.');
+            if(cmd==='goto'){
+                if(argv.length!==2)return error('Usage: goto x y. Coordinates range from -100000 to 100000.');
                 const landed=safeAdminMove(p,parseNum(argv[0]),parseNum(argv[1]));
-                return landed?ok('Posición: '+landed.x+', '+landed.y+'.',landed):error('No hay un destino seguro en esas coordenadas.');
+                return landed?ok('Position: '+landed.x+', '+landed.y+'.',landed):error('No safe destination at those coordinates.');
             }
             if(cmd==='xp'){
                 const n=parseNum(tail);
-                if(!Number.isInteger(n)||n<1||n>50000)return error('XP permitido: entero de 1 a 50000.');
-                const amount=grantXp(p,n);choicesAfter();refreshAdmin();return ok('XP concedida: '+amount+'.',{xp:amount});
+                if(!Number.isInteger(n)||n<1||n>50000)return error('XP must be a whole number between 1 and 50000.');
+                const amount=grantXp(p,n);choicesAfter();refreshAdmin();return ok('XP granted: '+amount+'.',{xp:amount});
             }
-            if(['curar','heal'].includes(cmd)){
-                const n=tail?parseNum(tail):p.max;
-                if(!Number.isFinite(n)||n<0||n>50000)return error('Curación permitida: 0 a 50000 PV.');
-                const old=p.hp;p.hp=Math.min(p.max,p.hp+n);refreshAdmin();
-                return ok('Vida recuperada: '+Math.round(p.hp-old)+' PV.',{hp:p.hp,max:p.max});
-            }
-            return error('Comando no reconocido. Escribe ayuda.');
+            const n=tail?parseNum(tail):p.max;
+            if(!Number.isFinite(n)||n<0||n>50000)return error('Healing must be between 0 and 50000 HP.');
+            const old=p.hp;p.hp=Math.min(p.max,p.hp+n);refreshAdmin();
+            return ok('Health restored: '+Math.round(p.hp-old)+' HP.',{hp:p.hp,max:p.max});
         }
         Object.defineProperty(window,'NeonAdminRun',{value:Object.freeze({execute:line=>{
-            try{return executeAdmin(line);}catch(e){console.error('[NeonAdmin local]',e);return error('No se pudo aplicar el comando en el estado actual.');}
+            try{return executeAdmin(line);}catch(e){console.error('[NeonAdmin local]',e);return error('The command could not be applied in the current state.');}
         }}),configurable:false,writable:false});
     }
 })();

@@ -33,7 +33,7 @@
         input.autocapitalize = 'none';
         input.spellcheck = false;
         input.maxLength = 180;
-        input.placeholder = 'ayuda';
+        input.placeholder = 'list';
         input.setAttribute('aria-label', 'Comando de pruebas');
         const submit = make('button', '', 'EJECUTAR');
         submit.type = 'submit';
@@ -47,7 +47,7 @@
         closeManager.type = 'button';
         managerHead.append(managerTitle, closeManager);
         const privacyNote = make('p', 'admin-local-panel__note', 'Este panel solo muestra la partida y los perfiles de este entorno privado.');
-        const realData = make('a', 'admin-local-panel__real', 'DATOS REALES · SOLO LECTURA ↗');
+        const realData = make('a', 'admin-local-panel__real', 'DATOS REALES ↗');
         realData.href = '/admin/panel';
         realData.target = '_blank';
         realData.rel = 'noopener noreferrer';
@@ -106,7 +106,7 @@
             let info, response;
             try {
                 info = await bridge?.panelState?.();
-                response = await bridge?.execute?.('estado');
+                response = await bridge?.execute?.('status');
             } catch { response = 'Estado no disponible.'; }
             if (generation !== managerGeneration || !manager.open) return;
             state.textContent = [extra, describe(response)].filter(Boolean).join('\n\n');
@@ -129,9 +129,9 @@
         }
         closeManager.addEventListener('click', () => manager.close());
         refresh.addEventListener('click', () => void renderManager());
-        pause.addEventListener('click', () => void managerAction('pausa'));
+        pause.addEventListener('click', () => void managerAction('pause'));
         restart.addEventListener('click', () => {
-            if (armedRestart) { armedRestart = false; restart.textContent = 'REINICIAR'; void managerAction('reiniciar'); return; }
+            if (armedRestart) { armedRestart = false; restart.textContent = 'REINICIAR'; void managerAction('restart'); return; }
             armedRestart = true;
             restart.textContent = 'CONFIRMAR REINICIO';
         });
@@ -141,8 +141,9 @@
             ++managerGeneration;
             if (!shell.hidden && !panel.hidden) input.focus({preventScroll:true});
         });
-        add('note', 'Solo para pruebas. Escribe ayuda o panel.');
-        add('note', 'poder 2 · poder -0.5 · avanzar 60 · retrasar 30 · tiempo 39:55 · ir 100 200 · zona mar-de-cristal · boss eternidad');
+        add('note', 'Solo para pruebas. Escribe list para ver comandos o panel para gestionar el vuelo.');
+        add('note', 'list · zone · boss · object · start andromeda · power 2 · time 40:00 · goto 100 200');
+        add('note', 'stats · list stats · stat speed 240');
         toggle.addEventListener('click', () => show(panel.hidden));
         let busy = false;
         form.addEventListener('submit', async event => {
@@ -166,7 +167,7 @@
                 const result = await execute.call(window.NeonAdminRun, line);
                 add(result?.ok === false ? 'error' : 'result', typeof result === 'string' ? result : result?.message || 'Comando procesado.');
             } catch {
-                add('error', 'No se pudo ejecutar el comando. Escribe ayuda para ver ejemplos.');
+                add('error', 'No se pudo ejecutar el comando. Escribe list para ver ejemplos.');
             } finally { busy = false; }
         });
         // Target/bubble phase: preserve native input activation, but never let game listeners consume text or keys.

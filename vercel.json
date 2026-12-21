@@ -48,6 +48,18 @@
     {
       "source": "/admin/lab/:file",
       "destination": "/api/admin?view=asset&file=:file"
+    },
+    {
+      "source": "/admin/neons",
+      "destination": "/api/admin?view=neons"
+    },
+    {
+      "source": "/admin/neons/preview",
+      "destination": "/api/admin?view=neons-preview"
+    },
+    {
+      "source": "/admin/neons/commit",
+      "destination": "/api/admin?view=neons-commit"
     }
   ]
 }
