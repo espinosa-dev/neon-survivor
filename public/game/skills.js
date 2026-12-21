@@ -546,6 +546,13 @@
             h.ring(o,79+n*8);c.fx(o.x,o.y,h.color,21,128);
         }
     });
+    const healingSkills = new Set(['mend', 'rescue', 'aurora_lattice', 'aurora_tonic', 'aurora_sanctum', 'aurora_suture']);
+    function pickCombatSkill(ids, pilotClass, random) {
+        const first = ids[Math.floor(random() * ids.length)];
+        if (!healingSkills.has(first) || random() < (pilotClass === 'aurora' ? .55 : .35)) return first;
+        const alternatives = ids.filter(id => !healingSkills.has(id));
+        return alternatives.length ? alternatives[Math.floor(random() * alternatives.length)] : null;
+    }
     // Front-load the four slots, then reserve at least every other level for passive-only cards.
     function battleOffer(slots, level, random = Math.random, exclusions = null, pilotClass = 'explorer') {
         if (level < 2 || (level > 5 && level % 2 !== 0)) return null;
@@ -554,19 +561,31 @@
         const fresh = slots.includes(null) ? pool.filter(id => !blocked.includes(id) && !owned.includes(id)) : [];
         const upgrades = owned.map(id => ({ id, rank: rank(slots.find(s => s?.ids.includes(id)), id) }))
             .filter(x => x.rank < MAX);
-        if (fresh.length) return { id: fresh[Math.floor(random() * fresh.length)], type: 'new' };
+        if (fresh.length) {
+            const id = pickCombatSkill(fresh, pilotClass, random);
+            return id ? { id, type: 'new' } : null;
+        }
         if (!upgrades.length) return null;
         const minRank = Math.min(...upgrades.map(x => x.rank));
-        const rankPool = upgrades.filter(x => x.rank === minRank);
-        return { id: rankPool[Math.floor(random() * rankPool.length)].id, type: 'rank' };
+        const rankPool = upgrades.filter(x => x.rank === minRank).map(x => x.id);
+        const id = pickCombatSkill(rankPool, pilotClass, random);
+        if (id) return { id, type: 'rank' };
+        // A rare heal cannot block later ranks of a pilot's non-healing skills.
+        const alternative = upgrades.filter(x => !healingSkills.has(x.id));
+        if (!alternative.length) return null;
+        const nextRank = Math.min(...alternative.map(x => x.rank));
+        const poolAtRank = alternative.filter(x => x.rank === nextRank);
+        return { id: poolAtRank[Math.floor(random() * poolAtRank.length)].id, type: 'rank' };
     }
-    const xpCosts = [10];
+    const xpCosts = [25];
+    const xpDivisors = Object.freeze([2, 4, 10, 20, 40, 60, 120, 240, 420, 640, 1280]);
     function xpForLevel(level) {
         const n = Number.isFinite(level) ? Math.max(0, Math.floor(level) - 1) : 0;
-        // Index zero is level 1; the outgoing cost at level 50 is the first raised by 1/125.
+        // Each entry is XP from that level to the next; the outgoing multiplier changes each decade until level 100.
         while (xpCosts.length <= n && xpCosts.at(-1) < Number.MAX_SAFE_INTEGER) {
             const previous = xpCosts.at(-1);
-            const divisor = xpCosts.length + 1 >= 50 ? 125 : 10;
+            const level = xpCosts.length + 1;
+            const divisor = xpDivisors[Math.min(xpDivisors.length - 1, Math.floor(level / 10))];
             xpCosts.push(Math.min(Number.MAX_SAFE_INTEGER, previous + Math.ceil(previous / divisor)));
         }
         return xpCosts[Math.min(n, xpCosts.length - 1)];

@@ -20,11 +20,12 @@ function fixture() {
     return { p, c, seen, run: (id, rank = 1) => skills.castExtra(p, id, rank, c) };
 }
 
+const firstThenRoll = first => { let calls=0; return () => calls++ === 0 ? first : 0; };
 test('new skills enter the battle offer pool and have four distinct recharge/power ranks', () => {
     for (const id of extra) {
         const slots = skills.create();
         const ids = skills.poolFor("explorer"), i = ids.indexOf(id);
-        assert.equal(skills.battleOffer(slots, 2, () => (i + .5) / ids.length).id, id);
+        assert.equal(skills.battleOffer(slots, 2, firstThenRoll((i + .5) / ids.length)).id, id);
         assert.equal(skills.acquire(slots, id), true);
         let last = Infinity, power = 0;
         for (let rank = 1; rank <= 4; rank++) {
@@ -49,7 +50,7 @@ test('filters exclusions before choosing new offers and ignores rank-ups of bloc
     const slots = skills.create();
     const ids = skills.poolFor("explorer"), allowed = ids.slice(2);
     for (const [i,id] of allowed.entries())
-        assert.equal(skills.battleOffer(slots, 2, () => (i + .5) / allowed.length, ids.slice(0,2)).id, id);
+        assert.equal(skills.battleOffer(slots, 2, firstThenRoll((i + .5) / allowed.length), ids.slice(0,2)).id, id);
     for (const id of ['dash','nova','cryo','aegis']) assert.ok(skills.acquire(slots, id));
     assert.equal(skills.battleOffer(slots, 4, () => 0, ['dash','nova']).id, 'cryo');
     assert.equal(skills.battleOffer(slots, 4, () => .999, ['dash','nova']).id, 'aegis');
@@ -123,7 +124,7 @@ test('the six pilots have disjoint pools and all class offers rank to four',()=>
         for(const [i,id] of pool.entries()){
             assert.equal(ids.has(id),false);ids.add(id);
             const slots=skills.create();
-            assert.equal(skills.battleOffer(slots,2,()=> (i+.5)/pool.length,null,pilot).id,id);
+            assert.equal(skills.battleOffer(slots,2,firstThenRoll((i+.5)/pool.length),null,pilot).id,id);
             assert.ok(skills.acquire(slots,id));
             for(let rank=1;rank<=4;rank++){
                 assert.equal(skills.rank(slots[0],id),rank);
@@ -133,7 +134,7 @@ test('the six pilots have disjoint pools and all class offers rank to four',()=>
         if(own){
             assert.equal(skills.normalizeExclusions([own,pool[1]],pilot)[0],null);
             assert.equal(skills.normalizeExclusions([own,pool[1]],pilot)[1],pool[1]);
-            const picks=Array.from({length:16},(_,i)=>skills.battleOffer(skills.create(),2,()=>i/16,[own,pool[1]],pilot).id);
+            const picks=Array.from({length:16},(_,i)=>skills.battleOffer(skills.create(),2,firstThenRoll(i/16),[own,pool[1]],pilot).id);
             assert.ok(picks.includes(own));assert.ok(!picks.includes(pool[1]));
         }
     }
@@ -166,14 +167,33 @@ test('class signatures act like their roles rather than renaming the starter ski
     h.c.boss=hunted;const x=hunted.x;h.run('harpoon_tether',4);assert.equal(hunted.x,x);
 });
 
-test('XP growth switches from 1/10 to 1/125 at level 50, rounding up',()=>{
-    assert.deepEqual(Array.from({length:10},(_,i)=>skills.xpForLevel(i+1)),[10,11,13,15,17,19,21,24,27,30]);
-    for(let level=2;level<=100;level++) {
-        const previous=skills.xpForLevel(level-1);
-        assert.equal(skills.xpForLevel(level), previous+Math.ceil(previous/(level>=50?125:10)));
+test('XP starts at 25 and growth decreases each decade through level 100',()=>{
+    const divisors=[2,4,10,20,40,60,120,240,420,640,1280];
+    assert.deepEqual(Array.from({length:10},(_,i)=>skills.xpForLevel(i+1)),[25,38,57,86,129,194,291,437,656,820]);
+    for(let n=2;n<=135;n++) {
+        const prev=skills.xpForLevel(n-1);
+        assert.equal(skills.xpForLevel(n),prev+Math.ceil(prev/divisors[Math.min(10, Math.floor(n/10))]));
     }
-    assert.deepEqual([49,50,51,75,99,100].map(skills.xpForLevel),[1412,1424,1436,1750,2131,2149]);
-    assert.equal(Array.from({length:99},(_,i)=>skills.xpForLevel(i+1)).reduce((sum,cost)=>sum+cost,0),102967);
+    assert.deepEqual([9,10,20,30,40,50,60,70,80,90,99,100,101].map(skills.xpForLevel),[656,820,6730,16669,26511,33664,39394,42631,44367,45402,46049,46085,46122]);
+    assert.equal(Array.from({length:99},(_,i)=>skills.xpForLevel(i+1)).reduce((sum,cost)=>sum+cost,0),2755492);
     assert.equal(skills.xpForLevel(1e10),Number.MAX_SAFE_INTEGER);
-    assert.equal(skills.xpForLevel(NaN),10);
+    assert.equal(skills.xpForLevel(NaN),25);
+});
+
+test('heals are rerolled more often than other skills, with an advantage for Aurora', () => {
+    const pick = (pilot, id, gate) => {
+        const pool=skills.poolFor(pilot), vals=[(pool.indexOf(id)+.5)/pool.length,gate,0];
+        return skills.battleOffer(skills.create(),2,()=>vals.shift(),null,pilot)?.id;
+    };
+    assert.equal(pick('explorer','mend',.34),'mend');
+    assert.notEqual(pick('explorer','mend',.35),'mend');
+    assert.equal(pick('explorer','rescue',.34),'rescue');
+    assert.equal(pick('aurora','aurora_tonic',.54),'aurora_tonic');
+    assert.notEqual(pick('aurora','aurora_tonic',.55),'aurora_tonic');
+    assert.equal(pick('aurora','aurora_prism',.99),'aurora_prism');
+    const slots=skills.create();
+    for(const id of ['mend','dash','nova','cryo']) skills.acquire(slots,id);
+    for(const id of ['dash','nova','cryo']) skills.upgrade(slots,id);
+    const rolls=[0,.9,0];
+    assert.equal(skills.battleOffer(slots,8,()=>rolls.shift()).id,'dash');
 });

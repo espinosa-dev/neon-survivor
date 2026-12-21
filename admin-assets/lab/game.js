@@ -127,7 +127,7 @@
             return power + (after < before ? ' · Recarga ' + before.toFixed(1) + ' → ' + after.toFixed(1) + ' s' : ' · Recarga ' + after.toFixed(1) + ' s');
         }, f: () => Skills.upgrade(P.slots, id) }
     }]));
-    UPS.push({ n: 'BOTIQUÍN ESTELAR', iconId: 'medkit', d: 'Recupera 40 HP al instante.', f: () => P.hp = Math.min(P.max, P.hp + 40) });
+    UPS.push({ n: 'BOTIQUÍN ESTELAR', iconId: 'medkit', d: 'Recupera 45 PV al instante.', f: () => P.hp = Math.min(P.max, P.hp + 45) });
     const iconUrl = id => window.NeonAbilityArt?.uri(id) || '';
     // Share the exact upgrade sprite and its cache with the live flight instruments.
     for (const img of document.querySelectorAll?.('[data-telemetry-icon]') || []) {
@@ -996,21 +996,34 @@
         pilot.xp += earned;
         return earned;
     }
+    const damageCards = new Set(['cannon', 'trigger', 'multishot', 'piercing', 'accelerator']);
+    function pickPassiveCards(pool, count) {
+        const picked = [];
+        const weight = o => o.iconId === 'xp' || o.iconId === 'medkit' ? 3 : damageCards.has(o.iconId) ? .35 : 1;
+        while (picked.length < count && pool.length) {
+            let roll = R() * pool.reduce((sum, o) => sum + weight(o), 0);
+            let index = 0;
+            while (index < pool.length - 1 && (roll -= weight(pool[index])) >= 0) index++;
+            picked.push(pool.splice(index, 1)[0]);
+        }
+        return picked;
+    }
     function makeChoiceOptions(fromRift, recipient, combining = false) {
         if (fromRift) {
             const fusions = fusionChoices(recipient, true);
-            const runRewards = [RIFT_UPS[1], ...RIFT_UPS.filter((_, n) => n !== 1)];
+            // Stable per rift and seat so opening the fusion picker cannot reroll this reward.
+            const rareCore = Art.hash(Math.floor((arena?.at ?? T) * 1000), recipient.id, seed) / 4294967296 < .35;
+            const runRewards = [RIFT_UPS[1], RIFT_UPS[0], rareCore ? RIFT_UPS[2] : UPS.find(o => o.iconId === 'recharge')];
             return rewardOptions(combining !== false ? fusionChoices(recipient, combining) : [...(fusions.some(isFusionCard) ? [fuseMenu] : []), ...runRewards].slice(0, 3));
         } else {
-            const passives = UPS.filter(o => o.n !== 'BOTIQUÍN ESTELAR' || recipient.hp < recipient.max * .8);
+            const rareRegen = R() < .35;
+            const passives = UPS.filter(o => (o.iconId !== 'regen' || rareRegen) && (o.iconId !== 'medkit' || recipient.hp < recipient.max));
             const arsenal = WEAPON_UPS.filter(o => o.allowed(recipient));
-            const extra = recipient.lvl === 3 ? (arsenal.find(o => o.iconId === 'multishot') || arsenal[0])
-                : recipient.lvl > 3 && recipient.lvl % 3 === 0 && arsenal.length ? arsenal[(R() * arsenal.length) | 0] : null;
+            const extra = recipient.lvl === 3 ? (arsenal.find(o => o.iconId === 'multishot') || arsenal[0]) : null;
             const pool = [...passives, ...arsenal].filter(o => o !== extra);
-            for (let i = pool.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]] }
             const skill = Skills.battleOffer(recipient.slots, recipient.lvl, R, recipient.skillExclusions, recipient.pilotClass);
             const fixed = [...(skill ? [skillRewards[skill.id][skill.type]] : []), ...(extra ? [extra] : [])];
-            return rewardOptions([...fixed, ...pool.slice(0, 3 - fixed.length)]);
+            return rewardOptions([...fixed, ...pickPassiveCards(pool, 3 - fixed.length)]);
         }
     }
     function beginParallelChoices(fromRift, recipients) {

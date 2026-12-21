@@ -144,6 +144,8 @@ El fondo del hangar simula una oleada con Explorador y Bastión. Usa el mapa, lo
 | Partidas | Registro privado de las 10 últimas partidas con daño, tiempo, neones y resultado. |
 | Ajustes | Controles, sonido, calidad gráfica, vibración de cámara y pantalla completa. |
 
+Durante la partida, Nano-Regen y el Núcleo del Vacío son más raros. Las habilidades que curan y sus mejoras también tienen menos probabilidad de salir; Aurora mantiene su habilidad inicial y mayor acceso a curaciones que el resto.
+
 ### Atlas de galaxias (previa)
 
 En **Jugar** puedes recorrer Vía Láctea y Andrómeda con flechas o deslizamiento; **Mapas** también permite elegir la galaxia. Los cuatro biomas de cada galaxia se muestran como fichas informativas, no son destinos seleccionables. Las vistas de la Vía Láctea salen del propio motor. Es un mapa continuo y el vuelo inicial sigue despegando en Órbita Cero. Andrómeda todavía no es jugable en esta fase. [Selector](docs/media/actual/selector-de-galaxias.webp) · [Atlas](docs/media/actual/mapas-via-lactea.webp) · [Andrómeda bloqueada](docs/media/actual/andromeda-bloqueada.webp) · [Vista móvil](docs/media/actual/atlas-movil.webp).
@@ -162,7 +164,9 @@ Las oleadas normales duran 33 segundos. La frecuencia prevista sigue en **×1,75
 
 [Tope de enemigos en las 37 oleadas, por tamaño de tripulación (CSV)](docs/TOPES_OLEADAS.csv).
 
-Pasar del nivel 1 al 2 cuesta **10 XP**. Hasta el nivel 49, cada salto cuesta **1/10 más que el anterior**; desde el nivel 50, **1/125 más**. El incremento siempre se redondea hacia arriba. El salto 49 → 50 cuesta 1.412 XP; el 50 → 51, 1.424 XP. Llegar al nivel 100 suma 102.967 XP de umbrales. Cada piloto tiene su propia barra y conserva la XP sobrante al subir. Los refuerzos siguen dando menos XP desde el nivel 4 en oleadas normales, y las recompensas especiales de arena no cambian.
+Pasar del nivel 1 al 2 cuesta **25 XP**. El coste crece un **50 %** al principio y se suaviza cada diez niveles, hasta sumar **1/1.280** desde el nivel 100. El incremento se redondea hacia arriba. [Tabla de experiencia por nivel](docs/EXPERIENCIA.md). Cada piloto tiene su propia barra y conserva la XP sobrante. Los refuerzos siguen dando menos XP desde el nivel 4 en oleadas normales. Aprendizaje táctico (+10% de XP inicial) y Botiquín estelar (cura 45 PV si no estás a tope) son las cartas pasivas más frecuentes; las de daño, cadencia y refuerzo del arma son más raras.
+
+[![Botiquín de 45 PV y Aprendizaje táctico en una subida de nivel](docs/media/actual/recompensas-xp.webp)](docs/media/actual/recompensas-xp.webp)
 
 La vida y la XP usan indicadores pixel art con iconos y pistas segmentadas independientes: corazón coral para vida, cristal azul para XP. La vida crítica gana contraste. La puntuación de vuelo usa puntos de miles (por ejemplo, 1.123.456 PTS). Un enemigo que sobrevive a un golpe muestra su vida restante encima del sprite, incluso si empezó con 3 PV. La telemetría reutiliza los iconos pixel art de las mejoras y habilidades: daño sostenido del arma principal si impactan todos los proyectiles y regeneración pasiva, ambos en PV/s. El resto son porcentajes; el escudo se mide sobre la vida máxima y la perforación sobre un impacto potencial por proyectil.
 

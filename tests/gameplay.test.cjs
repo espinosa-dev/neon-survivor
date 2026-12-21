@@ -232,11 +232,10 @@ test('skill cards never crowd out passives; four slots can reach max rank by lev
         if (level>5 && level%2!==0) assert.equal(pick,-1);
         if (level===3) assert.ok(cards.some(o=>o.iconId==='multishot'));
         g.pickLv(pick<0 ? 0 : pick);
-        if (level===28) assert.ok(p.slots.every(skills.maxed));
-        if (level===30) assert.equal(pick,-1);
+        if (level>=28) assert.ok(p.slots.every(slot=>slot && (skills.maxed(slot) || slot.ids.every(id=>['mend','rescue'].includes(id)))));
     }
 });
-test('a modeled minute-20 route with partial pickup reaches level 21 and advances the build', () => {
+test('a modeled minute-20 route with partial pickup reaches level 7 on the steeper opener', () => {
     const {g, skills, foes} = setup(); g.start('solo',17);
     g.set({spawnT:Infinity});
     const p=g.get().P;
@@ -259,8 +258,8 @@ test('a modeled minute-20 route with partial pickup reaches level 21 and advance
         finishChoices();
     }
     const buildRanks=p.slots.map(slot=>slot?skills.rank(slot,slot.ids[0]):0);
-    assert.equal(p.lvl,21);
-    assert.deepEqual(Array.from(buildRanks).sort((a,b)=>a-b),[2,3,3,3]);
+    assert.equal(p.lvl,7);
+    assert.deepEqual(Array.from(buildRanks).sort((a,b)=>a-b),[1,1,1,1]);
     assert.ok(p.multi>=2);
     g.set({mainTime:1200}); g.update(1/60);
     assert.equal(g.get().finalStarted,true);
@@ -844,17 +843,17 @@ test('all weapon zones telegraph bounded boarding guards, rotate leaders and pre
     }
 });
 
-test('XP carries over and the tenth-more curve applies independently to each pilot', () => {
+test('XP carries over and the new curve applies independently to each pilot', () => {
     const {g} = setup(); g.start('local', 41); g.set({spawnT: Infinity});
     const [a,b] = g.get().players;
-    assert.deepEqual([a.next,b.next],[10,10]);
-    a.xp=11; b.xp=2; g.choicesAfter();
-    assert.deepEqual([a.lvl,a.xp,a.next],[2,1,11]);
-    assert.deepEqual([b.lvl,b.xp,b.next],[1,2,10]);
+    assert.deepEqual([a.next,b.next],[25,25]);
+    a.xp=26; b.xp=2; g.choicesAfter();
+    assert.deepEqual([a.lvl,a.xp,a.next],[2,1,38]);
+    assert.deepEqual([b.lvl,b.xp,b.next],[1,2,25]);
     g.pickLv(0,a.id);
-    a.xp=15; b.xp=10; g.choicesAfter();
-    assert.deepEqual([a.lvl,a.xp,a.next],[3,4,13]);
-    assert.deepEqual([b.lvl,b.xp,b.next],[2,0,11]);
+    a.xp=42; b.xp=25; g.choicesAfter();
+    assert.deepEqual([a.lvl,a.xp,a.next],[3,4,57]);
+    assert.deepEqual([b.lvl,b.xp,b.next],[2,0,38]);
 });
 
 test('a first non-lethal hit displays a pixel health bar even on a 3 HP drone', () => {
@@ -940,4 +939,21 @@ test('a fusion preserves each active cooldown and recasts only members that are 
     skills.tick(copy,1);
     assert.equal(skills.timer(copy[0],'cryo').left,2);
     assert.equal(skills.timer(copy[0],'aegis').left,2);
+});
+
+test('XP and the instant medkit are the most frequently offered passive cards', () => {
+    const {g}=setup(); g.start('solo',17); const p=g.get().P;
+    p.lvl=7;p.max=120;p.hp=55;
+    const counts={};
+    for(let i=0;i<1800;i++){
+        g.openLvl(false,p);
+        for(const {iconId:id} of g.get().opts) counts[id]=(counts[id]||0)+1;
+    }
+    for(const [id,count] of Object.entries(counts)) if(id!=='xp'&&id!=='medkit') {
+        assert.ok(counts.xp>count && counts.medkit>count,id);
+    }
+    const seekMedkit=()=>{for(let i=0;i<80;i++){g.openLvl(false,p);const j=g.get().opts.findIndex(o=>o.iconId==='medkit');if(j>=0)return j;}assert.fail('medkit never offered');};
+    g.pickLv(seekMedkit()); assert.equal(p.hp,100);
+    g.pickLv(seekMedkit()); assert.equal(p.hp,120);
+    for(let i=0;i<40;i++){g.openLvl(false,p);assert.ok(g.get().opts.every(o=>o.iconId!=='medkit'));}
 });
