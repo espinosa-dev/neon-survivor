@@ -98,5 +98,19 @@ Para el favicon, abre la página desde `public/index.html` y desde el servidor L
 ## Reclutamiento y pilotos especialistas
 
 - `npm test`: identidad visual, siluetas y variantes sin alterar el traje clásico; reclutamiento sin repetidos, saldo exacto y bloqueo de pilotos no reclutados; progreso, equipo y segunda plaza independientes; 24 técnicas, recargas y recompensa por piloto en cooperativo. Incluye la geometría del área segura del HUD.
-- `NEON_PILOTS_TEST=1` con `npm run test:browser`: ruleta, probabilidades, precio y revelación en el juego real; ficha bloqueada, apariencia a 380 px, guardado y equipamiento independiente tras recargar.
+- `NEON_PILOTS_TEST=1` con `npm run test:browser`: cinta de retratos, avance de izquierda a derecha, piloto premiado alineado bajo la marca central en escritorio y móvil; precio, probabilidades, pilotos bloqueados y progreso independiente tras recargar.
 - [`tests/supabase-pilot-roster.sql`](tests/supabase-pilot-roster.sql): aplica primero la migración de pilotos en una base desechable. Comprueba compras atómicas con neones, aislamiento de cuentas, progreso y selección por piloto, ausencia de duplicados y compatibilidad con Explorador.
+
+## Flota y contratos ampliados
+
+- `NEON_PILOTS_TEST=1`: retratos que entran de izquierda a derecha, marca central exacta, selección de colección, acceso separado a Personalizar y persistencia de ambos pilotos.
+- `NEON_MISSIONS_TEST=1`: cuatro contratos diarios y cuatro semanales, un solo cobro por objetivo, persistencia y diseño móvil del panel.
+- [`tests/supabase-more-contracts.sql`](tests/supabase-more-contracts.sql): con identidades sintéticas en una base desechable, comprueba los nuevos objetivos, los límites de telemetría y que ni retiradas ni reintentos acreditan progreso o premios extra.
+
+## Capturas del README
+
+En cada publicación, comprueba la galería contra la versión que se va a publicar. Vuelve a capturar en Chrome todas las vistas afectadas (y la galería general al actualizar el aspecto o el HUD), incluye móvil donde influya el diseño y sustituye los WebP de `docs/media/actual/` en el mismo commit. No uses cuentas ni partidas reales en las capturas de documentación.
+
+- `NEON_DOCS_DIR` apuntando a una carpeta y `npm run test:browser` captura portada, móvil, ranking, mejoras, exclusiones, misiones, ajustes, cuenta y el editor de Explorador.
+- `NEON_PILOTS_TEST=1` y `NEON_PILOTS_PREVIEW` como prefijo generan capturas de cinta, resultados de lote y colección/editor en escritorio y móvil. La prueba comprueba nuevos pilotos, repetidos, devoluciones, saldo y movimientos de la cinta.
+- Usa las variantes `NEON_FLIGHT_TEST`, `NEON_STELLAR_TEST` y `NEON_ETERNITY_TEST` para validar escenas de juego, y vuelve a tomar las capturas de encuentros en partidas de prueba controladas si cambia su arte o la telemetría.

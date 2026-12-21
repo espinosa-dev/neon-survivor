@@ -43,7 +43,6 @@
   const LOCAL_KEY = 'neon-survivor.hangar.local.v1', SETTINGS_KEY = 'neon-survivor.settings.v1';
   function read(key) { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
   function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true } catch { return false } }
-  const PILOT_DRAW_PRICE = 1500;
   const Pilots = window.NeonPilots;
   function cleanOwned(raw) {
     return ['explorer', ...Object.keys(Pilots?.catalog || {}).filter(id=>id!=='explorer' && Array.isArray(raw) && raw.includes(id))];
@@ -85,7 +84,7 @@
       skillExclusionUnlocked, skillExclusions, hasSkillExclusions: Number.isInteger(x.skillExclusionUnlocked),
       primaryUnlocked: x.primaryUnlocked === true, primaryWeapon: x.primaryUnlocked === true ? Ships.normalizeWeapon(x.primaryWeapon) : 'standard',
       autoSkillUnlocked: x.autoSkillUnlocked === true, autoSkill: x.autoSkillUnlocked === true && x.autoSkill === true,
-      hasAutoSkill: typeof x.autoSkillUnlocked === 'boolean', hasPrimaryWeapon: typeof x.primaryUnlocked === 'boolean', hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 3), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 4) : null, hasPilotRoster:typeof x.hasPilotRoster === 'boolean' ? x.hasPilotRoster : Array.isArray(x.pilotsUnlocked),
+      hasAutoSkill: typeof x.autoSkillUnlocked === 'boolean', hasPrimaryWeapon: typeof x.primaryUnlocked === 'boolean', hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 3), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 8) : null, hasPilotRoster:typeof x.hasPilotRoster === 'boolean' ? x.hasPilotRoster : Array.isArray(x.pilotsUnlocked),
       pilotsUnlocked: cleanOwned(x.pilotsUnlocked), pilotSeats: Array.isArray(x.pilotSeats) ? cleanSeats(x.pilotSeats,x.pilotsUnlocked) : null,
       pilotConfigs: cleanPilotConfigs(x.pilotConfigs,x.pilotsUnlocked) }
   }
@@ -118,7 +117,7 @@
   const isCloud = () => cloudStatus().signedIn;
   const flightOwner = () => cloud()?.flightOwner?.() ?? cloudStatus().name;
   const profile = () => isCloud() ? account || cleanProfile() : local;
-  let lastRecruit = null;
+  let recruitReceipt = null;
   function ownedPilots() { return profile().pilotsUnlocked; }
   function pilotClass(seat=0) { return profile().pilotSeats?.[seat] || 'explorer'; }
   function pilotLook(id=pilotClass()) { return profile().pilotConfigs[id]?.pilotLook || Cosmetics.normalizePilotLook?.(id); }
@@ -129,7 +128,7 @@
       hasPrimaryWeapon:!!cfg, hasAutoSkill:!!cfg, hasTraining:!!cfg, hasSkillExclusions:!!cfg, hasExtendedStats:!!cfg };
   }
   function equippedPilotSuit(p,seat=0) { return pilotClass(seat)==='explorer' ? p.suit : Cosmetics.fullSet('default'); }
-  function canRecruit() { return (!isCloud() || (!!account?.hasPilotRoster && typeof cloud()?.drawPilot==='function')) && ownedPilots().length<Object.keys(Pilots.catalog).length; }
+  function canRecruit() { return !isCloud() || (!!account?.hasPilotRoster && typeof cloud()?.drawPilots==='function'); }
   function commitPilotGuest(next) {
     const current=read(LOCAL_KEY);
     if(!save(LOCAL_KEY,{ profile:next, rows:current?.rows??localRows, history:current?.history??localHistory })) {
@@ -149,24 +148,28 @@
     if(!receipt || !Number.isFinite(receipt.neons)) throw Error('El servidor no pudo confirmar el cambio.');
     account=cleanProfile(receipt); ++revision; return receipt;
   }
-  function pilotRoll() {
+  function pilotRoll(count) {
     return doAction(async()=>{
       if(!canRecruit()) throw Error('El reclutamiento no está disponible.');
-      let drawn;
-      if(isCloud()) {
-        const receipt=await applyReceipt(()=>cloud().drawPilot()); drawn=receipt.drawnPilot;
-      } else {
-        drawn=await guestPilotAction(base=>{
-          const missing=Object.keys(Pilots.catalog).filter(id=>!base.pilotsUnlocked.includes(id));
-          if(!missing.length || base.neons<PILOT_DRAW_PRICE) throw Error('No quedan pilotos o faltan neones.');
-          const index=Math.min(missing.length-1,Math.floor(Math.random()*missing.length)), id=missing[index];
-          const unlocked=[...base.pilotsUnlocked,id];
-          commitPilotGuest(cleanProfile({...base,neons:base.neons-PILOT_DRAW_PRICE,pilotsUnlocked:unlocked}));
-          return id;
-        });
-      }
-      if(!drawn || !ownedPilots().includes(drawn)) throw Error('No se pudo confirmar el piloto reclutado.');
-      lastRecruit=drawn; return Pilots.get(drawn).name+' se incorpora a tu Hangar.';
+      const owner=resumeOwner(), {price,refund,batches}=Pilots.recruitment;
+      if(!batches.includes(count)) throw Error('Elige una cantidad válida de tiradas.');
+      if(profile().neons<count*price) throw Error('No tienes saldo para todas las tiradas.');
+      let received;
+      if(isCloud()) received=await applyReceipt(()=>cloud().drawPilots(count));
+      else received=await guestPilotAction(base=>{
+        const result=Pilots.recruitBatch(base.pilotsUnlocked,base.neons,count);
+        commitPilotGuest(cleanProfile({...base,neons:result.neons,pilotsUnlocked:result.pilotsUnlocked}));
+        return result;
+      });
+      const draws=received?.draws;
+      if(!Array.isArray(draws)||draws.length!==count||received.spent!==count*price||
+        !draws.every(row=>row && typeof row.duplicate==='boolean' && row.refund===(row.duplicate?refund:0) && ownedPilots().includes(row.pilot))||
+        received.refunded!==draws.reduce((sum,row)=>sum+row.refund,0)) throw Error('No se pudo confirmar el resultado de las tiradas.');
+      recruitReceipt={ owner, winner:draws.at(-1).pilot,draws,spent:received.spent,refunded:received.refunded };
+      if(count===1) return draws[0].duplicate
+        ? Pilots.get(draws[0].pilot).name+' repetido: recuperas '+num(received.refunded)+' neones.'
+        : Pilots.get(draws[0].pilot).name+' se incorpora a tu Hangar.';
+      return count+' tiradas registradas. Consulta los resultados en orden.';
     })();
   }
   function choosePilot(seat,id) {
@@ -511,28 +514,34 @@
     if (skin.trophy) copy.append(elem('span','seasonal-tag','TROFEO · TON 618'));
     return put(elem('article', skin.festive ? 'shop-item seasonal-suit' : 'shop-item'), copy, action);
   }
-  let shopPage = 'recruit', wheelPool = null, wheelSeen = null;
-  function recruitWheel(available) {
-    const winner = wheelPool?.includes(lastRecruit) ? lastRecruit : null;
-    const pool = winner ? wheelPool : available;
-    if (!pool.length) return null;
-    const step = 360 / pool.length, winningIndex = pool.indexOf(winner);
-    const wheel = elem('div','recruit-wheel'), ring=elem('div','recruit-disc');
+  let shopPage = 'recruit', lastPlayedReceipt = null;
+  function recruitWheel(available, receipt) {
+    const pool=available;
+    if(!pool.length) return null;
+    const winner=receipt?.winner, stop=5, start=22;
+    const winnerIndex=Math.max(0,pool.indexOf(winner));
+    const spin=!!receipt && receipt!==lastPlayedReceipt;
+    const wheel=elem('div','recruit-reel'+(spin?' is-spinning':''));
+    const track=elem('div','recruit-track');
     wheel.setAttribute('role','img');
-    wheel.setAttribute('aria-label', winner ? 'Ruleta detenida en '+Pilots.get(winner).name : 'Ruleta de '+pool.length+' sectores iguales');
-    const stops = pool.flatMap((id,index)=>[Pilots.get(id).tone+' '+(index*step+.8)+'deg '+((index+1)*step-.8)+'deg',
-      '#101928 '+((index+1)*step-.8)+'deg '+((index+1)*step)+'deg']);
-    ring.style?.setProperty('background','conic-gradient('+stops.join(',')+')');
-    ring.style?.setProperty('--wheel-turn',(winningIndex<0?0:-(winningIndex+.5)*step)+'deg');
-    for (const [i,id] of pool.entries()) {
-      const item=elem('span','recruit-wheel-letter',Pilots.get(id).name.slice(0,2).toUpperCase());
-      const angle=((i+.5)*step-90)*Math.PI/180;
-      item.style?.setProperty('left',(50+33*Math.cos(angle))+'%');
-      item.style?.setProperty('top',(50+33*Math.sin(angle))+'%');
-      ring.append(item);
+    wheel.setAttribute('aria-label',winner?'Ruleta detenida en '+Pilots.get(winner).name:
+      'Cinta de reclutamiento con '+pool.length+' pilotos: '+pool.map(id=>Pilots.get(id).name).join(', ')+'. Marca de selección en el centro.');
+    track.setAttribute('aria-hidden','true');
+    track.style?.setProperty('--reel-from',String(start));
+    track.style?.setProperty('--reel-stop',String(stop));
+    for(let i=0;i<28;i++) {
+      const id=pool[(winnerIndex + i - stop + pool.length*6)%pool.length], pilot=Pilots.get(id);
+      // The repeated portraits animate the arrival; they never change the purchased result.
+      const selected=i===stop && id===winner, canvas=elem('canvas','recruit-reel-pilot');
+      canvas.width=canvas.height=68;
+      paintAvatar(canvas,Cosmetics.fullSet('default'),id==='explorer'?57:63,id,pilotLook(id));
+      const tile=put(elem('div','recruit-reel-tile'+(selected?' is-selected':'')),canvas,elem('b','',pilot.name));
+      tile.dataset.pilot=id; tile.style?.setProperty('--class-tone',pilot.tone);
+      track.append(tile);
     }
-    if(winner&&winner!==wheelSeen){ring.classList?.add('is-spinning');wheelSeen=winner;}
-    return put(wheel,ring,elem('i','recruit-needle'),elem('i','recruit-hub'));
+    const marker=elem('i','recruit-reel-marker'); marker.setAttribute('aria-hidden','true');
+    if(spin) lastPlayedReceipt=receipt;
+    return put(wheel,track,marker);
   }
   function renderShop() {
     const p = profile();
@@ -540,31 +549,52 @@
       pilotTab('Reclutamiento',shopPage==='recruit',()=>{shopPage='recruit';render(true)}),
       pilotTab('Aspectos',shopPage==='suits',()=>{shopPage='suits';render(true)}));
     if(shopPage==='recruit'&&Pilots) {
-      const owned=ownedPilots(), available=Object.keys(Pilots.catalog).filter(id=>!owned.includes(id));
+      const owned=ownedPilots(), ids=Object.keys(Pilots.catalog), available=ids.filter(id=>!owned.includes(id));
+      const {price,refund,chance,batches}=Pilots.recruitment;
       const card=put(elem('section','recruit-card'),elem('p','pilot-overline','NUEVOS TRIPULANTES'),elem('h3','','RECLUTAMIENTO'));
-      const wheel=recruitWheel(available); if(wheel)card.append(wheel);
-      if(lastRecruit && owned.includes(lastRecruit)) {
-        const revealed=pilotFigure(lastRecruit,'recruit-reveal','¡PILOTO RECLUTADO!');
-        revealed.setAttribute('role','status');
-        card.append(revealed,button('Ver piloto',()=>{rosterFocus=lastRecruit;open('pilots')}));
-      }
-      if(available.length) {
-        const chance=new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(100/available.length);
-        card.append(elem('p','', 'Sale uno de los pilotos que te faltan, con la misma probabilidad para todos. No hay duplicados.'),
-          put(elem('ul','recruit-odds'),...available.map(id=>put(elem('li'),elem('span','',Pilots.get(id).name),elem('b','','1 de '+available.length+' · '+chance+' %')))),
-          elem('small','recruit-note','Solo se usan neones ganados jugando. No se pueden comprar con dinero real.'));
-        const roll=button('Reclutar · '+num(PILOT_DRAW_PRICE),()=>{wheelPool=[...available];return pilotRoll()},'tile-btn recruit-pay',p.neons<PILOT_DRAW_PRICE || !canRecruit());
+      const receipt=recruitReceipt?.owner===resumeOwner() && owned.includes(recruitReceipt.winner)?recruitReceipt:null;
+      const spin=!!receipt && receipt!==lastPlayedReceipt;
+      card.append(recruitWheel(ids,receipt));
+      const actions=elem('div','recruit-actions'); actions.setAttribute('role','group'); actions.setAttribute('aria-label','Cantidad de tiradas');
+      for(const count of batches) {
+        const cost=price*count, label='Tirar ×'+count+' · '+num(cost);
+        const roll=button(label,()=>pilotRoll(count),'tile-btn recruit-pay',p.neons<cost||!canRecruit());
         roll.append(currencyIcon());
-        roll.setAttribute('aria-label','Reclutar un piloto por 1.500 neones');
-        card.append(roll);
-        if(!canRecruit())card.append(elem('small','recruit-note','El reclutamiento no está listo en esta cuenta o servidor.'));
-        if(p.neons<PILOT_DRAW_PRICE)card.append(elem('small','recruit-note','Te faltan '+num(PILOT_DRAW_PRICE-p.neons)+' neones.'));
-      } else card.append(elem('p','','Ya has reclutado a todos los pilotos. No se cobran más neones.'));
+        roll.setAttribute('aria-label','Tirar '+count+(count===1?' vez':' veces')+' por '+num(cost)+' neones');
+        if(p.neons<cost) roll.title='Te faltan '+num(cost-p.neons)+' neones';
+        actions.append(roll);
+      }
+      card.append(actions);
+      if(receipt) {
+        const last=receipt.draws.at(-1), revealed=pilotFigure(receipt.winner,'recruit-reveal'+(spin?' is-reel-result':''),last.duplicate?'ÚLTIMA TIRADA · REPETIDO':'ÚLTIMA TIRADA · NUEVO');
+        revealed.setAttribute('role','status');
+        card.append(revealed,button('Ver piloto',()=>{rosterFocus=receipt.winner;open('pilots')}));
+        const results=elem('ol','recruit-results');results.setAttribute('aria-label','Resultado de cada tirada');
+        for(const [i,row] of receipt.draws.entries()) {
+          const label=row.duplicate?'Repetido · +'+num(row.refund)+' neones':'Nuevo';
+          results.append(put(elem('li',row.duplicate?'is-duplicate':'is-new'),elem('span','',String(i+1).padStart(2,'0')+' · '+Pilots.get(row.pilot).name),elem('b','',label)));
+        }
+        card.append(results,elem('p','recruit-summary','Pagado: '+num(receipt.spent)+' · Devuelto: '+num(receipt.refunded)+' · Coste final: '+num(receipt.spent-receipt.refunded)+' neones.'));
+      }
+      const percent=v=>new Intl.NumberFormat('es-ES',{style:'percent',maximumFractionDigits:2}).format(v);
+      const newChance=available.length?chance:0;
+      const message=available.length ? percent(newChance)+' nuevo · '+percent(1-newChance)+' repetido por tirada. Los repetidos devuelven '+num(refund)+' neones.'
+        : 'Colección completa: todas las tiradas dan un piloto repetido y devuelven '+num(refund)+' neones.';
+      card.append(elem('p','recruit-probabilities',message));
+      const odds=elem('ul','recruit-odds');odds.setAttribute('aria-label','Probabilidades de la próxima tirada');
+      for(const id of ids) {
+        const isOwned=owned.includes(id);
+        const probability=isOwned?(1-newChance)/owned.length:newChance/available.length;
+        odds.append(put(elem('li'),elem('span','',Pilots.get(id).name+(isOwned?' · En colección':' · Sin reclutar')),elem('b','',percent(probability))));
+      }
+      card.append(odds,elem('small','recruit-note','Solo neones ganados jugando; no hay compras con dinero real. En un lote, las probabilidades se recalculan si consigues un piloto. La cinta muestra el último resultado.'));
+      if(!canRecruit())card.append(elem('small','recruit-note','El reclutamiento no está listo en esta cuenta o servidor.'));
+      else if(p.neons<price)card.append(elem('small','recruit-note','Te faltan '+num(price-p.neons)+' neones para la primera tirada.'));
       return [shopNav,card];
     }
     return [shopNav,...['holiday', ...Object.keys(SKINS).filter(id=>id !== 'holiday' && !SKINS[id].trophy)].map(id => {
       const skin=SKINS[id], action=button('Ver y probar', () => {
-        lockerExplorer = true; suitSlot = 'set'; open('locker'); previewSuit(profile(), Cosmetics.fullSet(id));
+        suitSlot = 'set'; open('locker'); rosterFocus='explorer'; showLockerEditor('explorer'); previewSuit(profile(), Cosmetics.fullSet(id)); $('hangarBody').querySelector?.('.locker-back')?.focus?.({preventScroll:true});
       });
       if (!skin.festive) return skinItem(id, skin, action);
       const c=elem('canvas','seasonal-avatar'); c.width=c.height=64;
@@ -700,18 +730,29 @@
     }
     const card=put(elem('article',cls),c,copy);card.style?.setProperty('--class-tone',p.tone);return card;
   }
-  let lockerExplorer = false;
-  function renderLocker() {
-    const p = profile(), layout = put(elem('div','locker-layout'), lockerPreview(p), lockerEditor(p));
-    if (!Pilots) return [layout];
-    const id=pilotClass(), role=Pilots.get(id);
-    const selected=pilotFigure(id,'hangar-pilot-card','PILOTO EQUIPADO');
-    const links=put(elem('div','pilot-roster-link'),elem('span','','APARIENCIA · '+(lockerExplorer?'Explorador':role.name)),button('Ver pilotos y roles',()=>{rosterFocus=id;open('pilots')}));
-    if(id!=='explorer')links.append(button(lockerExplorer?'Volver al piloto equipado':'Trajes de Explorador',()=>{lockerExplorer=!lockerExplorer;suitPreview=null;render(true)}));
-    if(id==='explorer'||lockerExplorer) return [selected,links,layout];
-    return [links,put(elem('div','locker-class-options'),renderPilotAppearance(id,true))];
+  let rosterSeat = 0, rosterFocus = null, lockerEditing = null;
+  function showLockerEditor(id) {
+    if (!ownedPilots().includes(id)) return;
+    lockerEditing = id;
+    suitPreview = null;
+    render(true);
+    $('hangarBody').querySelector?.('.locker-back')?.focus?.({preventScroll:true});
   }
-  let rosterSeat = 0, rosterFocus = null;
+  function closeLockerEditor() {
+    lockerEditing=null; suitPreview=null; render(true); focusRosterCard(rosterFocus);
+  }
+  function focusRosterCard(id) {
+    if(id) $('hangarBody').querySelector?.('[data-roster-pilot="'+id+'"]')?.focus?.({preventScroll:true});
+  }
+  function renderLocker() {
+    const id=lockerEditing;
+    if (!id || !ownedPilots().includes(id)) { lockerEditing=null; return renderPilots(); }
+    const back=button('← Volver a la colección',closeLockerEditor,'tile-btn locker-back');
+    const header=put(elem('div','pilot-roster-link locker-editor-header'),back,elem('span','','PERSONALIZAR · '+Pilots.get(id).name));
+    if(id!=='explorer') return [header,put(elem('div','locker-class-options'),renderPilotAppearance(id,true))];
+    const p=profile();
+    return [header,put(elem('div','locker-layout'),lockerPreview(p),lockerEditor(p))];
+  }
   function renderPilotAppearance(id, unlocked) {
     const variants=Cosmetics.pilotLooks?.[id];
     if(!variants) return put(elem('section','class-appearance'),pilotFigure(id,'class-appearance-preview',unlocked?'DISEÑO ACTUAL':'VISTA PREVIA · BLOQUEADO'),elem('p','module-caption','Este piloto usa los aspectos de la Taquilla.'));
@@ -735,31 +776,48 @@
     return put(elem('section','class-appearance'),figure,choices);
   }
   function renderPilots() {
-    const selected=pilotClass(rosterSeat), active=Pilots.get(selected), focus=rosterFocus || selected;
+    if (lockerEditing) return renderLocker();
+    const selected=pilotClass(rosterSeat), focus=rosterFocus || selected;
     const owned=ownedPilots(), unlocked=owned.includes(focus), pool=Object.entries(Pilots.catalog);
     const list=elem('div','pilot-roster-list');
+    list.setAttribute('role','group');list.setAttribute('aria-label','Colección de pilotos');
     for(const [id,p] of pool) {
-      const c=elem('canvas','pilot-class-avatar');c.width=c.height=64;c.setAttribute('aria-hidden','true');
-      paintAvatar(c,Pilots.appearance(Cosmetics.fullSet('default'),id),54,id,pilotLook(id));
-      const state=id===selected?'Equipado':owned.includes(id)?'Disponible':'Bloqueado';
-      const label=put(elem('div','pilot-class-copy'),elem('b','',p.name),elem('span','pilot-class-role',p.role),elem('small','',state));
-      const action=pilotTab(id===focus?'Viendo ficha':'Ver ficha',id===focus,()=>{rosterFocus=id;message('');render()});
-      action.setAttribute('aria-label','Ver ficha de '+p.name);
-      const card=put(elem('article','pilot-class-card'+(owned.includes(id)?'':' is-locked')),c,label,action);
-      card.style?.setProperty('--class-tone',p.tone);list.append(card);
+      const ownedHere=owned.includes(id), active=id===selected;
+      const c=elem('canvas','pilot-class-avatar');c.width=c.height=72;c.setAttribute('aria-hidden','true');
+      paintAvatar(c,id==='explorer'?profile().suit:Pilots.appearance(Cosmetics.fullSet('default'),id),60,id,pilotLook(id));
+      const state=active?'EQUIPADO':ownedHere?'DISPONIBLE':'BLOQUEADO';
+      const card=button('',()=>{rosterFocus=id;message('');render();focusRosterCard(id)},
+        'tile-btn pilot-collection-card'+(ownedHere?'':' is-locked')+(active?' is-equipped':''));
+      card.setAttribute('aria-label','Ver ficha de '+p.name);
+      card.setAttribute('aria-pressed',String(rosterFocus===id));
+      card.dataset.rosterPilot=id;
+      card.style?.setProperty('--class-tone',p.tone);
+      card.append(c,elem('b','',p.name),elem('small','',state));list.append(card);
     }
-    const details=put(elem('section','pilot-roster-detail'),renderPilotAppearance(focus,unlocked));
-    if(unlocked) {
-      const equip=button(focus===selected?'Equipado':'Equipar',()=>choosePilot(rosterSeat,focus),'tile-btn',focus===selected);
-      equip.setAttribute('aria-label',(focus===selected?'Equipado: ':'Equipar ')+Pilots.get(focus).name);
-      details.append(equip);
-    } else details.append(elem('p','module-caption','La ficha es visible, pero solo puedes equipar pilotos reclutados.'),
-      button('Ir a reclutamiento',()=>{shopPage='recruit';open('shop')}));
-    const seats=put(elem('div','pilot-roster-seats'),
-      pilotTab('Tu piloto',rosterSeat===0,()=>{rosterSeat=0;rosterFocus=null;message('');render(true)}),
-      pilotTab('Segundo jugador local',rosterSeat===1,()=>{rosterSeat=1;rosterFocus=null;message('');render(true)}));
-    return [put(elem('div','pilot-roster-link'),elem('span','','PILOTOS · EQUIPADO: '+active.name),button('Volver a Hangar',()=>open('locker'))),seats,
-      elem('p','module-caption',owned.length+' de '+pool.length+' pilotos desbloqueados.'),put(elem('div','pilot-roster-grid'),details,list)];
+    const details=put(elem('section','pilot-roster-detail'),pilotFigure(focus,'class-appearance-preview',
+      !rosterFocus?'PILOTO EQUIPADO':unlocked?'VISTA PREVIA':'VISTA PREVIA · BLOQUEADO'));
+    const action=elem('div','pilot-roster-actions');action.setAttribute('role','group');action.setAttribute('aria-label','Acciones de piloto');
+    if(!rosterFocus) action.append(elem('span','roster-action-copy','Selecciona un piloto para ver sus opciones.'));
+    else {
+      action.append(elem('span','roster-action-copy',Pilots.get(focus).name+(unlocked?'':' · Disponible en Reclutamiento')));
+      if(unlocked) {
+        const equip=button(focus===selected?'Equipado':'Equipar',()=>choosePilot(rosterSeat,focus),'tile-btn roster-equip',focus===selected);
+        equip.setAttribute('aria-label',(focus===selected?'Equipado: ':'Equipar ')+Pilots.get(focus).name);
+        const edit=button('Personalizar',()=>showLockerEditor(focus),'tile-btn roster-customize');
+        action.append(equip,edit);
+      } else action.append(button('Ir a reclutamiento',()=>{shopPage='recruit';open('shop')}));
+    }
+    function seat(id) {
+      rosterSeat=id;rosterFocus=null;message('');render(true);
+      $('hangarBody').querySelector?.('[data-roster-seat="'+id+'"]')?.focus?.({preventScroll:true});
+    }
+    const first=pilotTab('Tu piloto',rosterSeat===0,()=>seat(0)), second=pilotTab('Segundo jugador local',rosterSeat===1,()=>seat(1));
+    first.dataset.rosterSeat=0;second.dataset.rosterSeat=1;
+    const seats=put(elem('div','pilot-roster-seats'),first,second);
+    const header=put(elem('div','roster-heading'),put(elem('div'),elem('h3','','COLECCIÓN DE PILOTOS'),
+      elem('p','module-caption',owned.length+' de '+pool.length+' pilotos desbloqueados')),seats);
+    const content=put(elem('div','pilot-roster-grid'),list,details);
+    return [put(elem('div','roster-collection'),header,content,action)];
   }
   function buyStarter(index) {
     if(pilotClass()!=='explorer') return specialtyConfig('buyTraining','starter'+(index+1),null);
@@ -1012,32 +1070,43 @@
     stats.setAttribute('aria-label', 'Mejoras permanentes');
     return [...notices, put(elem('div','upgrades-layout'), pilotSummary(p), stats)];
   }
-  const MISSION_TITLES = { kills: 'LIMPIEZA ORBITAL', rifts: 'SALTO A LA SINGULARIDAD', time: 'RESISTENCIA ESTELAR', runs: 'PATRULLA DEL VACÍO' };
+  const MISSION_CARDS = {
+    kills: ['Limpieza orbital', n=>'Elimina '+num(n)+' enemigos'],
+    rifts: ['Salto a la singularidad', n=>n===1?'Vence a un jefe en un agujero negro':'Vence a '+num(n)+' jefes en agujeros negros'],
+    time: ['Resistencia estelar', n=>'Sobrevive '+timer(n)+' en total'],
+    runs: ['Patrulla del vacío', n=>'Termina '+num(n)+' partidas'],
+    damage: ['Potencia de fuego', n=>'Inflige '+num(n)+' puntos de daño'],
+    skills: ['Baterías al rojo', n=>'Activa '+num(n)+' habilidades'],
+    echoKills: ['Silencia el eco', n=>'Abate '+num(n)+' Ecos de La Eternidad'],
+    shots: ['Cañón de pulso', n=>'Dispara '+num(n)+' proyectiles'],
+    score: ['Deriva de puntuación', n=>'Suma '+num(n)+' puntos de partida'],
+    level: ['Salto de rango', n=>'Alcanza el nivel '+num(n)+' en una partida']
+  };
   function renderMissions() {
     const p = profile();
-    function missionCard(id, name, details, goal, earned, reward, taken) {
-      const meter = elem('progress'); meter.max = goal; meter.value = Math.min(goal, earned); meter.setAttribute('aria-label', name);
-      return put(elem('article', 'mission'), put(elem('div'), elem('b', '', name), elem('p', '', details),
-        elem('em', '', reward)), button(taken ? 'Reclamada' : earned >= goal ? 'Reclamar' : earned + '/' + goal,
-        mutate('claim', id), 'tile-btn', taken || earned < goal), meter);
+    function missionCard(m) {
+      const [name,describe]=MISSION_CARDS[m.metric] || ['Contrato de vuelo',n=>'Acumula '+num(n)+' puntos de progreso'];
+      const amount=m.metric==='time'?timer:num, shown=amount(m.progress)+' / '+amount(m.goal);
+      const meter=elem('progress');meter.max=m.goal;meter.value=Math.min(m.goal,m.progress);meter.setAttribute('aria-label',name);
+      const ready=m.progress>=m.goal;
+      const take=button(m.claimed?'Reclamada':ready?'Reclamar':shown,mutate('claim',m.id),'tile-btn',m.claimed||!ready);
+      take.setAttribute('aria-label',m.claimed?'Reclamada: '+name:ready?'Reclamar '+name:'Progreso de '+name+': '+shown);
+      const card=put(elem('article','mission'),put(elem('div'),elem('b','',name),elem('p','',describe(m.goal)+' · '+shown),
+        elem('em','',num(m.reward)+' neones')),take,meter);
+      card.dataset.missionState=m.claimed?'claimed':ready?'ready':'active';
+      return card;
     }
-    const cards = recurring(p);
-    const periods = [['daily', 'DIARIAS'], ['weekly', 'SEMANALES']].map(([key, title]) => {
-      const group = put(elem('section', 'rank-pane'), elem('h3', '', title));
-      const rows = cards.filter(m => m.period === key);
-      if (!rows.length) return put(group, elem('p', '', 'Sin contratos sincronizados para este período.'));
-      put(group, elem('p', 'module-caption', 'Se renuevan: ' + DEADLINE_FORMAT.format(new Date(rows[0].ends))));
-      for (const m of rows) {
-        const description = { kills: 'Elimina ' + m.goal + ' enemigos', rifts: m.goal === 1 ? 'Vence a un jefe en un agujero negro' : 'Vence a ' + m.goal + ' jefes en agujeros negros',
-          time: 'Sobrevive ' + timer(m.goal) + ' en total', runs: 'Termina ' + m.goal + ' runs' }[m.metric];
-        const shown = m.metric === 'time' ? timer(m.progress) + ' / ' + timer(m.goal) : m.progress + ' / ' + m.goal;
-        put(group, missionCard(m.id, MISSION_TITLES[m.metric], description + ' · ' + shown,
-          m.goal, m.progress, num(m.reward) + ' neones', m.claimed));
-      }
-      return group;
+    const cards=recurring(p);
+    const periods=[['daily','DIARIAS'],['weekly','SEMANALES']].map(([key,title])=>{
+      const group=put(elem('section','rank-pane'),elem('h3','',title));
+      const rows=cards.filter(m=>m.period===key);
+      if(!rows.length) return put(group,elem('p','','Sin contratos sincronizados para este período.'));
+      const done=rows.filter(m=>m.progress>=m.goal).length;
+      return put(group,elem('p','module-caption',done+'/'+rows.length+' completos · Se renuevan: '+DEADLINE_FORMAT.format(new Date(rows[0].ends))),
+        ...rows.map(missionCard));
     });
-    return [elem('p', 'module-caption', 'El progreso se suma al terminar cada run. Reclama los contratos antes de que se renueven.'),
-      put(elem('div', 'pane-columns'), ...periods)];
+    return [elem('p','module-caption','Los contratos cuentan las partidas terminadas, no las retiradas. Reclámalos antes de que se renueven.'),
+      put(elem('div','pane-columns'),...periods)];
   }
   function renderHistory() {
     const signedIn = isCloud(), rows = signedIn && historyOwner !== flightOwner() ? null : signedIn ? cloudHistory : localHistory;
@@ -1187,7 +1256,8 @@
   function open(which, trigger) {
     if (!Object.hasOwn(PANELS, which)) return;
     if (panel === which && trigger) { closeModule(); return; }
-    if (panel !== which) suitPreview = null;
+    if (panel !== which) { suitPreview = null; lockerEditing = null; }
+    if (which === 'locker' && trigger) rosterFocus = null;
     invokedBy = trigger || moduleTriggers.find(b => b.dataset.panel === which) || invokedBy;
     panel = which;
     message('');
@@ -1200,7 +1270,7 @@
   }
   function closeModule(restoreFocus = true) {
     if (!panel) return;
-    panel = ''; suitPreview = null; message('');
+    panel = ''; suitPreview = null; lockerEditing = null; message('');
     const pane = $('hangarPanel');
     showDestination();
     pane.removeAttribute('data-module');
@@ -1251,7 +1321,8 @@
   for (const b of moduleTriggers) b.onclick = () => open(b.dataset.panel, b);
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || !panel || $('menu').classList.contains('hidden') || $('netLobby').open) return;
-    event.preventDefault(); closeModule();
+    event.preventDefault();
+    if (lockerEditing) closeLockerEditor(); else closeModule();
   });
   for (const k of ['gameFullscreenBtn']) $(k).onclick = toggleFullscreen;
   document.addEventListener('fullscreenchange', updateFullButton);

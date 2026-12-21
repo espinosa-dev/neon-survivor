@@ -12,11 +12,15 @@ El campo de juego ocupa la ventana completa. El botón de pantalla completa dura
 
 ## Galería
 
-Capturas del juego actual en Chrome, tomadas en partidas de prueba.
+Capturas de esta versión, tomadas en Chrome con un perfil de prueba aislado. [Cómo repetir y actualizar las capturas](TESTING.md#capturas-del-readme).
 
 | Hangar | Mejoras del piloto |
 | --- | --- |
-| [![Menú principal con los seis módulos del hangar](docs/media/actual/hangar.webp)](docs/media/actual/hangar.webp) | [![Mejoras con el selector de exclusiones de habilidades](docs/media/actual/mejoras-exclusiones.webp)](docs/media/actual/mejoras-exclusiones.webp) |
+| [![Nuevo fondo del menú y navegación superior](docs/media/actual/hangar.webp)](docs/media/actual/hangar.webp) | [![Mejoras con el selector de exclusiones de habilidades](docs/media/actual/mejoras-exclusiones.webp)](docs/media/actual/mejoras-exclusiones.webp) |
+| **Partida y telemetría** | **Ruptura gravitatoria** |
+| [![HUD con telemetría vertical y marcador de agujero negro](docs/media/actual/juego-hud.webp)](docs/media/actual/juego-hud.webp) | [![Combate dentro de una ruptura](docs/media/actual/ruptura.webp)](docs/media/actual/ruptura.webp) |
+| **Entrada al Espejo Celeste** | **Clasificaciones** |
+| [![Combate contra La Eternidad antes de exponer su núcleo](docs/media/actual/espejo-celeste.webp)](docs/media/actual/espejo-celeste.webp) | [![Ranking de partidas de prueba](docs/media/actual/ranking.webp)](docs/media/actual/ranking.webp) |
 | **TON 618 en el mapa** | **La Oscuridad** |
 | [![TON 618 y su disco de acreción en el mapa](docs/media/actual/ton-618.webp)](docs/media/actual/ton-618.webp) | [![Combate contra La Oscuridad dentro de TON 618](docs/media/actual/la-oscuridad.webp)](docs/media/actual/la-oscuridad.webp) |
 | **Pausa y telemetría** | **Núcleo de La Eternidad** |
@@ -28,9 +32,12 @@ Capturas del juego actual en Chrome, tomadas en partidas de prueba.
 | **Reanudar la última retirada** | **Horizonte Oscuro** |
 | [![Botón Reanudar partida en la última retirada del historial](docs/media/actual/historial-partidas.webp)](docs/media/actual/historial-partidas.webp) | [![Aspecto Horizonte Oscuro equipado en la Taquilla](docs/media/actual/horizonte-oscuro.webp)](docs/media/actual/horizonte-oscuro.webp) |
 
+
+También: [portada en móvil](docs/media/actual/hangar-movil.webp), [mejoras permanentes](docs/media/actual/mejoras.webp), [ajustes](docs/media/actual/ajustes.webp) y [cuenta](docs/media/actual/cuenta.webp).
+
 ### Bestiario del Vacío
 
-[![Lámina de NEON SURVIVOR con 17 enemigos, 3 minijefes y 6 jefes principales.](docs/media/bestiario.webp)](docs/media/bestiario.webp)
+[![Lámina de NEON SURVIVOR con 21 enemigos, 3 minijefes y 6 jefes principales.](docs/media/bestiario.webp)](docs/media/bestiario.webp)
 
 **Jefes principales:** Guardián del Horizonte, Núcleo del Vacío, La Oscuridad, Corazón de la Supernova, Serpiente del Centro Galáctico y La Eternidad. **Minijefes:** Heraldo, Segador y Oráculo; sus variantes de invocación son la Matriz del Eco y el Forjador del Vacío. **Enemigos:** Dron, Corredor, Tanque, Tirador, Divisor, Cargador, Francotirador, Sanguijuela y Centinela. Doce refuerzos van apareciendo durante el vuelo: Pinza, Bombardero, Venenoso, Hemocelda, Rastreador, Proyector de campo, Minador, Arco, Barrendero, Hostigador, Centella y Pulsador hostil. Consulta sus patrones en la [guía de enemigos](docs/GUIA_ENEMIGOS.md).
 
@@ -41,11 +48,13 @@ Capturas del juego actual en Chrome, tomadas en partidas de prueba.
 
 [![Lámina de la Taquilla: cinco trajes, cuatro formas, ocho estampados y seis colores para mezclar por pieza.](docs/media/taquilla.webp)](docs/media/taquilla.webp)
 
-Prueba sin gastar: mezcla el color de **casco, peto, botas y visor**, añade un estampado y cambia la silueta. Empieza con **Explorador** o desbloquea con neones **Brasa**, **Ion**, **Vacío** o el especial **Nochebuena** (gorro, abeto y visor verde menta). **Horizonte Oscuro** se obtiene al vencer a La Oscuridad dentro de TON 618 en una partida normal. Equípalo en Taquilla → Conjuntos. Las piezas cambian el aspecto, no las estadísticas. Los estampados se distinguen en el casco, el pecho o las botas según el motivo, sin cambiar el inventario existente.
+Prueba sin gastar: mezcla el color de **casco, peto, botas y visor**, añade un estampado y cambia la silueta. Empieza con **Explorador** o desbloquea con neones **Brasa**, **Ion**, **Vacío** o el especial **Nochebuena** (gorro, abeto y visor verde menta). **Horizonte Oscuro** se obtiene al vencer a La Oscuridad dentro de TON 618 en una partida normal. Equípalo en Taquilla → Explorador → Personalizar → Conjuntos. Las piezas cambian el aspecto, no las estadísticas. Los estampados se distinguen en el casco, el pecho o las botas según el motivo, sin cambiar el inventario existente.
 
 ### Pilotos
 
-**Explorador** viene incluido y conserva su progreso y todos sus trajes. Recluta a los otros cuatro en **Tienda → Reclutamiento**. Cada tirada cuesta **1.500 neones ganados jugando** y da uno de los pilotos que te faltan, sin duplicados. Las probabilidades se muestran antes de pagar (25 %, 33,33 %, 50 % y 100 % según los que falten). No hay compras con dinero real.
+**Explorador** viene incluido y conserva su progreso y todos sus trajes. Recluta especialistas en **Tienda → Reclutamiento**. Cada tirada cuesta **1.500 neones ganados jugando**: mientras falte algún piloto, hay un **8 %** de probabilidad total de desbloquear uno (repartido entre los que faltan) y un **92 %** de sacar un repetido (repartido entre los que ya tienes). Un repetido devuelve **450 neones**. Con la colección completa, todas las tiradas son repetidas.
+
+Puedes tirar **×1, ×5 o ×10**: necesitas el saldo completo del lote antes de tirar y, si consigues un piloto nuevo, se añade al grupo de repetidos desde la siguiente tirada. La cinta marca el último piloto; el resumen muestra todos los resultados y el coste descontando las devoluciones. Los neones no se compran con dinero real.
 
 | Piloto | Habilidad innata | Arma de inicio | Suministro en partida |
 | --- | --- | --- | --- |
@@ -55,15 +64,17 @@ Prueba sin gastar: mezcla el color de **casco, peto, botas y visor**, añade un 
 | **Vector** | Postcombustión, impulso con estela dañina | Agujas de plasma | Impulsor, cadencia temporal |
 | **Arpón** | Ancla de caza, atrae blancos comunes | Lanza violeta | Núcleo perforante, perforación temporal |
 
-Desde **Taquilla → Ver pilotos y roles** puedes inspeccionar a todos y equipar a los que ya has reclutado. En teclado compartido, cada uno puede seleccionar su piloto. Los cuatro nuevos tienen **seis habilidades exclusivas**, formas, colores y estampados propios. Las ranuras, las exclusiones, el selector de arma, Autohabilidad y las ocho mejoras de cinco niveles se guardan **por piloto**; solo el saldo se comparte. Algunas mejoras son más potentes en su especialidad (p. ej., blindaje para Bastión y regeneración para Aurora).
+En **Taquilla**, selecciona un piloto de la colección. Debajo de su vista previa tienes **Equipar** y **Personalizar** para los que ya has reclutado. Los bloqueados se pueden inspeccionar y enlazan a Reclutamiento. En teclado compartido, cada uno puede seleccionar su piloto. Los cuatro nuevos tienen **seis habilidades exclusivas**, formas, colores y estampados propios. Las ranuras, las exclusiones, el selector de arma, Autohabilidad y las ocho mejoras de cinco niveles se guardan **por piloto**; solo el saldo se comparte. Algunas mejoras son más potentes en su especialidad (p. ej., blindaje para Bastión y regeneración para Aurora).
 
 [Ver las 24 habilidades nuevas con sus iconos y recargas](docs/PILOTOS.md).
 
 | Tienda · reclutamiento | Taquilla · flota |
 | --- | --- |
-| [![Ruleta con pilotos y probabilidades de reclutamiento](docs/media/actual/reclutamiento.webp)](docs/media/actual/reclutamiento.webp) | [![Fichas y apariencia independiente de los pilotos](docs/media/actual/pilotos-roster.webp)](docs/media/actual/pilotos-roster.webp) |
-
-[Ver la Taquilla en móvil](docs/media/actual/pilotos-movil.webp).
+| [![Cinta con la marca central y tiradas de 1, 5 y 10](docs/media/actual/reclutamiento.webp)](docs/media/actual/reclutamiento.webp) | [![Colección de pilotos con equipar y personalizar](docs/media/actual/pilotos-roster.webp)](docs/media/actual/pilotos-roster.webp) |
+| **Repetidos, saldo y devoluciones** | **Personalización del piloto** |
+| [![Resumen de un lote de diez tiradas](docs/media/actual/reclutamiento-lote.webp)](docs/media/actual/reclutamiento-lote.webp) | [![Editor de forma, color y estampado de Aurora](docs/media/actual/pilotos-editor.webp)](docs/media/actual/pilotos-editor.webp) |
+| **Contratos diarios y semanales** | **Taquilla en móvil** |
+| [![Ocho contratos activos y sus recompensas](docs/media/actual/misiones-contratos.webp)](docs/media/actual/misiones-contratos.webp) | [![Colección y acciones a tamaño móvil](docs/media/actual/pilotos-movil.webp)](docs/media/actual/pilotos-movil.webp) |
 
 
 Opciones de Explorador. Formas: Original, Aerofilo, Bastión y Espectro. Estampados: Liso, Franja solar, Circuito, Constelación, Doble destello, Galones, Nebulosa y Zona de riesgo. Colores por pieza: Explorador, Brasa, Ion, Vacío, Aurora y Eclipse.
@@ -74,14 +85,14 @@ Abre [la fuente de las láminas](docs/media/render-atlas.html) en tu navegador p
 
 ### Hangar
 
-El mapa animado de fondo muestra el piloto equipado. **Jugar** abre la portada centrada con los modos individual, teclado compartido y red. La barra superior izquierda lleva a **Tienda**, **Taquilla**, **Mejoras**, **Misiones**, **Ranking** o **Partidas**. El saldo, **Cuenta** y **Ajustes** quedan arriba a la derecha. Cada módulo usa el espacio central completo y **Esc** vuelve a la portada. Las salas en red siguen abriéndose en un diálogo propio.
+El fondo del hangar muestra un eclipse ámbar y una nebulosa turquesa, con movimiento suave que respeta la preferencia del sistema para reducir animaciones. **Jugar** abre la portada centrada con los modos individual, teclado compartido y red. La barra superior izquierda lleva a **Tienda**, **Taquilla**, **Mejoras**, **Misiones**, **Ranking** o **Partidas**. El saldo, **Cuenta** y **Ajustes** quedan arriba a la derecha. Cada módulo usa el espacio central completo y **Esc** vuelve a la portada. Las salas en red siguen abriéndose en un diálogo propio.
 
 | Módulo | Qué encontrarás |
 | --- | --- |
-| Tienda | Ruleta de reclutamiento sin repetidos y conjuntos de Explorador. Acceso a la taquilla para probártelos. El especial **Nochebuena** se desbloquea por **2.000 neones**. El saldo global de neones se ve arriba junto a la cuenta. |
+| Tienda | Ruleta de reclutamiento con lotes y devolución por repetidos, y conjuntos de Explorador. Acceso a la taquilla para probártelos. El especial **Nochebuena** se desbloquea por **2.000 neones**. El saldo global de neones se ve arriba junto a la cuenta. |
 | Taquilla | Prueba el traje en la vista previa sin comprar ni equipar. Mezcla colores de casco, peto, botas y visor con un estampado y una forma del traje. Los cambios se acumulan en la vista previa; desbloquea con neones y equipa por separado. El traje original viene incluido. El piloto y los selectores quedan visibles mientras desplazas el catálogo. |
 | Mejoras | Consulta el piloto equipado y compra mejoras permanentes. Debajo de las habilidades iniciales puedes desbloquear «Elegir arma principal» por 10.000 neones. También puedes desbloquear «Autohabilidad» por 3.000 neones para lanzar las habilidades al terminar la recarga. Equipamiento e interruptor se aplican a la siguiente partida; cambiar después es gratis. También puedes desbloquear **Exclusión 1** y **Exclusión 2** para quitar habilidades del sorteo de la próxima partida. |
-| Misiones | Solo contratos diarios y semanales. Reclama los neones desde el hangar. Los premios de antiguas misiones permanecen en el perfil. |
+| Misiones | Cuatro contratos diarios y cuatro semanales, con 19 variantes en total. Además de bajas y rupturas, hay objetivos de daño, habilidades, proyectiles, puntuación, nivel y Ecos de La Eternidad. Reclama sus neones desde el hangar. |
 | Ranking | Clasificaciones por partida: un piloto puede ocupar varias posiciones. |
 | Partidas | Registro privado de las 10 últimas partidas con daño, tiempo, neones y resultado. |
 | Ajustes | Controles, sonido, calidad gráfica, vibración de cámara y pantalla completa. |
@@ -236,6 +247,8 @@ Prepara y prueba el flujo primero en proyectos de **desarrollo**:
    16. [`20261220150341_skill_exclusions.sql`](supabase/migrations/20261220150341_skill_exclusions.sql): dos exclusiones permanentes por piloto.
    17. [`202612210001_ton_cosmetic.sql`](supabase/migrations/202612210001_ton_cosmetic.sql): trofeo Horizonte Oscuro para la cuenta.
    18. [`202612210002_pilot_roster.sql`](supabase/migrations/202612210002_pilot_roster.sql): reclutamiento y configuraciones por piloto; aplica esta migración antes de publicar para habilitar las cuentas online.
+   19. [`202612210003_more_contracts.sql`](supabase/migrations/202612210003_more_contracts.sql): amplía los contratos sin reiniciar reclamaciones ni progreso.
+   20. [`202612210004_recruitment_batches.sql`](supabase/migrations/202612210004_recruitment_batches.sql): reclutamiento ponderado y liquidación atómica de lotes y devoluciones.
 2. En **Realtime Settings**, deshabilita **Allow public access** solo en el proyecto dedicado. Las salas online usan canales privados autorizados para hasta cuatro integrantes.
 3. Importa el repositorio en Vercel o usa un despliegue de prueba. [`vercel.json`](vercel.json) usa `npm ci`, `npm run build` y publica `dist/`. Configura `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en el entorno correspondiente. Usa solo una clave publicable, nunca `service_role` ni una clave secreta.
 4. Abre el **mismo despliegue** en dos a cuatro perfiles, inicia sesión con usuarios diferentes y elige **Cooperativo en red → Internet**. Comparte el enlace y el código de seis caracteres. El anfitrión ocupa la primera plaza; las otras tres muestran el nombre y el aspecto equipado de cada piloto conectado. La partida puede empezar con dos, tres o cuatro y se cierra a nuevos jugadores al iniciarla.

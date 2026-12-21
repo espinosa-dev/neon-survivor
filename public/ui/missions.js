@@ -8,7 +8,14 @@
     daily: [['kills', 25, 80], ['time', 120, 90], ['rifts', 1, 110]],
     weekly: [['kills', 180, 200], ['time', 900, 240], ['rifts', 4, 270], ['runs', 8, 220]]
   };
-  const metrics = ['kills', 'rifts', 'runs', 'time'];
+  const extraCatalog = [
+    ['damage', 5000,110, 40000,300], ['skills', 20,100, 160,280],
+    ['echoKills', 15,120, 100,320], ['shots', 180,105, 1500,270],
+    ['score', 18000,115, 150000,310], ['level', 12,110, 32,300]
+  ];
+  const extraMetrics=extraCatalog.map(row=>row[0]);
+  const metrics = ['kills', 'rifts', 'runs', 'time', ...extraMetrics];
+  const MAX_ACTIVE = 8;
   const count = v => Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(Number(v) || 0)));
   // Must match the server run_reward(): the time milestones stack, independent of damage ranking.
   function runReward(result = {}) {
@@ -39,20 +46,32 @@
     return Object.entries(catalog).flatMap(([period, rows]) => {
       const w = details[period], key = period + ':' + iso(w.start), progress = ledger[key] || {};
       const rotation = mod(w.index, rows.length);
-      return rows.filter((_, i) => mod(i - rotation, rows.length) < 2)
-        .map(([metric, goal, reward]) => ({
-          id: key + ':' + metric, period, metric, goal, reward, progress: Math.min(goal, count(progress[metric])),
-          claimed: !!progress.claimed?.includes(metric), starts: new Date(w.start).toISOString(), ends: new Date(w.end).toISOString()
-        })).sort((a, b) => a.metric.localeCompare(b.metric));
+      const legacy=rows.filter((_,i)=>mod(i-rotation,rows.length)<2);
+      const daily=period==='daily', extraStart=mod(w.index+(daily?2:0),extraCatalog.length);
+      const extra=[0,1].map(offset=>{
+        const row=extraCatalog[(extraStart+offset)%extraCatalog.length];
+        return [row[0],row[daily?1:3],row[daily?2:4]];
+      });
+      return [...legacy,...extra].map(([metric, goal, reward]) => ({
+        id: key + ':' + metric, period, metric, goal, reward, progress: Math.min(goal, count(progress[metric])),
+        claimed: !!progress.claimed?.includes(metric), starts: new Date(w.start).toISOString(), ends: new Date(w.end).toISOString()
+      })).sort((a,b)=>a.metric.localeCompare(b.metric));
     });
   }
+  function flightMetrics(run) {
+    const time=Math.min(28800,count(run.time)), kills=count(run.kills);
+    return {runs:1,kills,time,rifts:count(run.rifts),damage:Math.min(count(run.damageDealt),3000+600*time),
+      skills:Math.min(count(run.skillsUsed),10+5*time),echoKills:Math.min(count(run.echoKills),kills),
+      shots:Math.min(count(run.shotsFired),50+20*time),score:count(run.score),
+      level:Math.min(count(run.level),2+Math.floor(time/2))};
+  }
   function addRun(ledger, run, now = Date.now()) {
-    const current = windows(now);
-    for (const [period, w] of Object.entries(current)) {
-      const key = period + ':' + iso(w.start);
-      const old = ledger[key] || { runs: 0, kills: 0, time: 0, rifts: 0, claimed: [] };
-      ledger[key] = { runs: count(old.runs + 1), kills: count(old.kills + count(run.kills)),
-        time: count(old.time + count(run.time)), rifts: count(old.rifts + count(run.rifts)), claimed: old.claimed };
+    if(!run || run.abandoned===true) return cleanLedger(ledger);
+    const current=windows(now), values=flightMetrics(run);
+    for(const [period,w] of Object.entries(current)) {
+      const key=period+':'+iso(w.start), old=ledger[key] || {};
+      ledger[key]={...Object.fromEntries(metrics.map(m=>[m,m==='level'?Math.max(count(old[m]),values[m]):count(count(old[m])+values[m])])),
+        claimed:old.claimed || []};
     }
     return cleanLedger(ledger);
   }
@@ -64,7 +83,7 @@
   }
   function remote(input, now = Date.now()) {
     if (!Array.isArray(input)) return [];
-    return input.slice(0, 4).filter(row => row && Object.hasOwn(catalog, row.period) && metrics.includes(row.metric)
+    return input.slice(0, MAX_ACTIVE).filter(row => row && Object.hasOwn(catalog, row.period) && metrics.includes(row.metric)
       && typeof row.id === 'string' && row.id === row.period + ':' + String(row.starts || '').slice(0, 10) + ':' + row.metric
       && Number.isFinite(Date.parse(row.ends)) && Number(now) < Date.parse(row.ends))
       .map(row => ({ id: row.id, period: row.period, metric: row.metric, goal: count(row.goal), reward: count(row.reward),

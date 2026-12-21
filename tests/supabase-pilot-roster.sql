@@ -1,5 +1,8 @@
 -- Database integration checks. All test identities and changes are rolled back.
 begin;
+-- Force the four unlocks for this roster/gear fixture. Batch odds are tested separately.
+create or replace function neon_private.recruit_random(p_upper int)
+returns int language sql volatile security invoker set search_path = '' as $$ select 0; $$;
 insert into auth.users(id,aud,role,email,raw_user_meta_data)
 values
  ('c9dd9819-2183-4ea6-9abc-9138c172a701','authenticated','authenticated','roster-one@example.invalid','{"display_name":"roster_one"}'),
@@ -41,11 +44,7 @@ begin
   end if;
   owned:=array_append(owned,d);
  end loop;
- begin
-  perform public.neon_draw_pilot();
-  raise exception 'El quinto giro no se bloqueó.';
- exception when invalid_parameter_value then null; end;
- if public.neon_profile()->>'neons' is distinct from '36000' then raise exception 'Quinto giro debitó saldo.'; end if;
+ if public.neon_profile()->>'neons' is distinct from '36000' then raise exception 'Saldo tras cuatro desbloqueos incorrecto.'; end if;
 
  p:=public.neon_select_pilot(1,'aurora');
  if p->'pilotSeats' is distinct from '["explorer","aurora","explorer","explorer"]'::jsonb then

@@ -40,7 +40,7 @@ begin
     then raise exception 'Full set should own its colours and pattern'; end if;
   if public.neon_suit_equip('helmet','ember')->'suit'->>'helmet' is distinct from 'ember' then raise exception 'Former piece ownership was lost'; end if;
   if public.neon_profile()->>'suitVersion' is distinct from '3' then raise exception 'Missing catalog version'; end if;
-  if jsonb_array_length(public.neon_profile()->'recurring') <> 4 then raise exception 'Recurring missions lost'; end if;
+  if jsonb_array_length(public.neon_profile()->'recurring') <> 8 then raise exception 'Recurring missions lost'; end if;
   before_change := public.neon_profile();
   begin
     perform public.neon_claim('first_run'); raise exception 'Legacy mission still claims';

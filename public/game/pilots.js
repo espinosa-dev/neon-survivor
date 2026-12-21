@@ -76,7 +76,25 @@
         }
         return recipients;
     }
-    const api={catalog,normalize,get,stats,initialSkills,appearance,heal,pool,kits,fieldSupply,PERKS};
+    const recruitment=Object.freeze({ price:1500, refund:450, chance:.08, batches:Object.freeze([1,5,10]) });
+    function recruitBatch(roster, balance, count, random=Math.random) {
+        const {price,refund,chance,batches}=recruitment;
+        if(!batches.includes(count)) throw Error('Elige 1, 5 o 10 tiradas.');
+        const spent=price*count;
+        if(!Number.isSafeInteger(balance)||balance<spent) throw Error('No tienes saldo para todas las tiradas.');
+        const ids=Object.keys(catalog), owned=new Set(['explorer',...ids.filter(id=>Array.isArray(roster)&&roster.includes(id))]);
+        const draws=[];
+        for(let i=0;i<count;i++) {
+            const missing=ids.filter(id=>!owned.has(id)), isNew=missing.length>0&&random()<chance;
+            const pool=isNew?missing:ids.filter(id=>owned.has(id));
+            const pilot=pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
+            if(isNew) owned.add(pilot);
+            draws.push({pilot,duplicate:!isNew,refund:isNew?0:refund});
+        }
+        const refunded=draws.reduce((sum,d)=>sum+d.refund,0);
+        return {draws,spent,refunded,pilotsUnlocked:[...owned],neons:balance-spent+refunded};
+    }
+    const api={catalog,normalize,get,stats,initialSkills,appearance,heal,pool,kits,fieldSupply,PERKS,recruitment,recruitBatch};
     if(typeof module==='object'&&module.exports)module.exports=api;
     else window.NeonPilots=api;
 })();

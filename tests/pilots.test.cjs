@@ -58,3 +58,17 @@ test('each specialist has its own default firearm, field supply, and perk scalin
     Pilots.fieldSupply(medic,[friend]);
     assert.deepEqual([medic.hp,friend.hp],[78,44]);
 });
+
+test('recruitment uses an 8 percent new pool and 450 neon duplicate refunds',()=>{
+    const script=[.07999,0,.080,0,.1,.9,.20,0,.9,.5];
+    const purchase=Pilots.recruitBatch(['explorer'],7500,5,()=>script.shift());
+    assert.deepEqual(purchase.draws.map(x=>[x.pilot,x.duplicate,x.refund]),
+        [['aurora',false,0],['explorer',true,450],['aurora',true,450],['explorer',true,450],['aurora',true,450]]);
+    assert.equal(purchase.neons,1800);
+    assert.deepEqual(purchase.pilotsUnlocked,['explorer','aurora']);
+    assert.throws(()=>Pilots.recruitBatch(['explorer'],7499,5,()=>0),/saldo/);
+    assert.throws(()=>Pilots.recruitBatch(['explorer'],15000,3,()=>0),/1, 5 o 10/);
+    const complete=Pilots.recruitBatch(Object.keys(Pilots.catalog),15000,10,()=>0);
+    assert.equal(complete.refunded,4500);
+    assert.ok(complete.draws.every(x=>x.duplicate));
+});

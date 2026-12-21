@@ -36,6 +36,10 @@ function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile
     for(const f of ['game/suits.js','game/pilots.js','game/ship-encounters.js','game/skills.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
     return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), wallet: id('wallet'), status: id('hangarMessage'), name:id('pilotName'), portraits, triggers, values };
 }
+const enterExplorerEditor = view => {
+    const find = name => view.body.find(e=>e.tag==='button' && (e.textContent===name || e['aria-label']===name));
+    find('Ver ficha de Explorador').click(); find('Personalizar').click();
+};
 const itemStarts = (view, name) => view.body.find(e => e.tag === 'article' && e.text.trimStart().startsWith(name)).find(e => e.tag === 'button');
 
 test('hangar modules overlay the pixel canvas, with a persistent navigation header and no preview scores', () => {
@@ -53,7 +57,7 @@ test('Taquilla equips owned colors; Mejoras shows the same pilot and persists ti
     const view = hangar({ neons: 360, hp: 2, skins: ['default', 'ion'] });
     view.triggers.shop.click();
     assert.doesNotMatch(view.body.text, /MEJORAS PERMANENTES/);
-    view.triggers.locker.click();
+    view.triggers.locker.click(); enterExplorerEditor(view);
     assert.match(view.body.text, /TRAJE EQUIPADO|PERSONALIZAR TRAJE/);
     assert.doesNotMatch(view.body.text, /MEJORAS PERMANENTES/);
     assert.ok(view.body.find(e => e.tag === 'canvas'));
@@ -114,7 +118,7 @@ test('Taquilla previews, buys and equips slots separately, then resets by equipp
     const view = hangar({ neons: 360, skins: ['default','void'] });
     const buttonNamed = (name, root = view.body) => root.find(e => e.tag === 'button' && e.textContent === name);
     const rowNamed = name => view.body.find(e => e.tag === 'article' && e.text.trimStart().startsWith(name));
-    view.triggers.locker.click();
+    view.triggers.locker.click(); enterExplorerEditor(view);
     buttonNamed('Casco').click();
     buttonNamed('Probar', rowNamed('Brasa')).click();
     assert.match(view.body.text,/VISTA PREVIA · SIN EQUIPAR/);
@@ -164,7 +168,7 @@ test('Estampado y forma se prueban juntos gratis; comprar no equipa, y recargar 
     const view = hangar({ neons: 325 });
     const b = (s, root=view.body) => root.find(e=>e.tag==='button' && e.textContent===s);
     const row = s => view.body.find(e=>e.tag==='article' && e.text.trimStart().startsWith(s));
-    view.triggers.locker.click();
+    view.triggers.locker.click(); enterExplorerEditor(view);
     b('Forma').click(); b('Probar',row('Bastión')).click();
     b('Estampado').click(); b('Probar',row('Zona de riesgo')).click();
     assert.match(view.body.text,/Explorador · Bastión · Zona de riesgo/);
@@ -350,7 +354,7 @@ test('Horizonte Oscuro is victory-only, free, equippable and survives a reload',
     const trophy = v => v.body.find(e=>e.tag==='article' && e.text.trimStart().startsWith('Horizonte Oscuro'));
     view.triggers.shop.click();
     assert.equal(trophy(view),undefined);
-    view.triggers.locker.click();
+    view.triggers.locker.click(); enterExplorerEditor(view);
     assert.equal(label(trophy(view),'Vence a La Oscuridad').disabled,true);
     assert.equal(await view.api.unlockTonSkin(),true);
     assert.equal(await view.api.unlockTonSkin(),false);
@@ -425,40 +429,48 @@ test('a lost purchase response refreshes account state without replaying the cha
     assert.equal(view.status.textContent,'Conexión interrumpida');
 });
 
-test('Tienda shows transparent neon-only recruitment and clears the pool without duplicates', async () => {
-    const view=hangar({neons:6000});
-    const draw=()=>view.body.find(e=>e.tag==='button' && e['aria-label']==='Reclutar un piloto por 1.500 neones');
+test('Tienda shows weighted neon-only recruitment, permits duplicates and validates batch cost', async () => {
+    const randoms=[0,0,.5,0];
+    const math=Object.create(Math); math.random=()=>randoms.shift()??.5;
+    const view=hangar({neons:9000},null,undefined,{Math:math});
+    const draw=count=>view.body.find(e=>e.tag==='button' && e['aria-label']?.startsWith('Tirar '+count+' '));
     view.triggers.shop.click();
-    assert.match(view.body.text,/1 de 4 · 25 %/);
-    assert.match(view.body.text,/No se pueden comprar con dinero real/);
-    const names=[];
-    for (let i=0;i<4;i++) {
-        assert.equal(draw().disabled,false);
-        await draw().click();
-        const reveal=view.body.find(e=>e.className==='recruit-reveal');
-        assert.ok(reveal);
-        names.push(reveal.find(e=>e.tag==='b').textContent);
-    }
-    assert.equal(new Set(names).size,4);
-    assert.equal(view.wallet.textContent,'0');
-    assert.equal(draw(),undefined);
-    assert.match(view.body.text,/Ya has reclutado a todos/);
+    assert.match(view.body.text,/8\s% nuevo.*92\s% repetido/);
+    assert.match(view.body.text,/Solo neones ganados jugando/);
+    assert.equal(draw(10).disabled,true);
+    await draw(1).click();
+    assert.equal(view.wallet.textContent,'7.500');
+    assert.match(view.body.text,/Aurora.*Nuevo/);
+    await draw(5).click();
+    assert.equal(view.wallet.textContent,'2.250');
+    const track=view.body.find(e=>e.className?.split(' ').includes('recruit-reel'));
+    assert.equal(track['aria-label'],'Ruleta detenida en Aurora');
+    assert.equal(track.find(e=>e.className?.includes('is-selected')).find(e=>e.tag==='b').textContent,'Aurora');
+    assert.match(view.body.text,/Devuelto: 2.250.*Coste final: 5.250/);
+    assert.equal(draw(5).disabled,true);
 });
+
 test('pilot detail previews locks, selects independent seats and applies class looks', async () => {
     const view=hangar({neons:50,pilotsUnlocked:['explorer','aurora','bastion']});
     const b=name=>view.body.find(e=>e.tag==='button' && (e.textContent===name || e['aria-label']===name));
     view.triggers.locker.click();
-    b('Ver pilotos y roles').click();
+    assert.match(view.body.text,/COLECCIÓN DE PILOTOS/);
+    assert.equal(b('Personalizar'),undefined);
     b('Ver ficha de Vector').click();
     assert.match(view.body.text,/VISTA PREVIA · BLOQUEADO/);
     assert.equal(b('Equipar Vector'),undefined);
+    assert.equal(b('Personalizar'),undefined);
+    assert.ok(b('Ir a reclutamiento'));
     b('Ver ficha de Aurora').click();
     await b('Equipar Aurora').click();
     assert.equal(view.api.loadout().pilotClass,'aurora');
+    assert.equal(b('Sakura'),undefined);
+    b('Personalizar').click();
     await b('Sakura').click();
     await b('Flor médica').click();
     assert.equal(view.api.loadout().pilotLook.color,'sakura');
     assert.equal(view.api.loadout().pilotLook.pattern,'bloom');
+    b('← Volver a la colección').click();
     b('Segundo jugador local').click();
     b('Ver ficha de Bastión').click();
     await b('Equipar Bastión').click();
@@ -488,7 +500,7 @@ test('guest stats, starter, weapon choice and exclusions are specific to the equ
     assert.equal(view.api.loadout(1).weapon,'lance');
     assert.equal(view.api.loadout().weapon,'standard');
     assert.deepEqual(Array.from(view.api.loadout().starter),['aurora_tonic',null]);
-    view.triggers.locker.click(); b('Ver pilotos y roles').click();
+    view.triggers.locker.click();
     b('Ver ficha de Explorador').click(); await b('Equipar Explorador').click();
     assert.equal(view.api.loadout().hp,3);
     assert.equal(view.api.loadout().regen,0);
