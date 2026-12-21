@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+  <base href="/">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#090c1b">
+	<title>Neon Survivor · Laboratorio privado</title>
+	<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+	<link rel="stylesheet" href="/ui/style.css?v=expedition">
+	<link rel="stylesheet" href="/game/hud.css?v=cartographer-navigation">
+	<link rel="stylesheet" href="/ui/menu.css?v=orbital-patrol">
+	<link rel="stylesheet" href="/ui/galaxies.css?v=andromeda-preview">
+	<link rel="stylesheet" href="/ui/locker.css?v=cosmetic-store">
+	<link rel="stylesheet" href="/ui/pilots.css?v=fleet-outfits">
+	<link rel="stylesheet" href="/ui/flight-history.css?v=stellar-expedition">
+<link rel="stylesheet" href="/admin/lab/admin-console.css">
+</head>
+
+<body>
+	<svg class="neon-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+		<symbol id="neonCurrency" viewBox="0 0 24 16" shape-rendering="crispEdges">
+			<path fill="#38194b" d="M2 5h20v2h2v4h-2v2H2v-2H0V7h2z"/>
+			<path fill="#ae72b8" d="M1 7h3v4H1zM20 7h3v4h-3z"/>
+			<path fill="#de56ff" d="M4 6h16v6H4z"/>
+			<path fill="#ffd7ff" d="M5 7h14v2H5z"/>
+			<path fill="#ad51f0" d="M5 10h14v1H5z"/>
+			<path fill="#ffffff" d="M6 7h9v1H6zM17 7h2v1h-2z"/>
+		</symbol>
+	</svg>
+	<main class="shell">
+		<section id="menu" class="screen menu-screen" aria-label="Hangar de Neon Survivor">
+			<div class="menu-art" aria-hidden="true"><canvas id="coverCanvas"></canvas></div>
+			<header class="station-header">
+				<nav class="station-nav" aria-label="Navegación principal">
+					<button id="playHomeBtn" class="module" aria-controls="playHome" aria-current="page" type="button"><span class="module-info"><b>JUGAR</b></span></button>
+					<button class="module" data-panel="shop" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-info"><b>TIENDA</b></span></button>
+					<button class="module" data-panel="locker" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-info"><b>TAQUILLA</b></span></button>
+					<button class="module" data-panel="upgrades" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-info"><b>MEJORAS</b></span></button>
+					<button class="module" data-panel="missions" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-info"><b>MISIONES</b></span><span class="module-extra" id="missionBadge"></span></button>
+					<button class="module" data-panel="ranking" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-info"><b>RANKING</b></span></button>
+					<button class="module" data-panel="partidas" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-info"><b>PARTIDAS</b></span></button>
+				</nav>
+				<div class="top-actions" role="group" aria-label="Cuenta y ajustes">
+					<div class="neon-balance" role="status" title="Neones disponibles">
+				<svg class="neon-currency" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><use href="#neonCurrency"/></svg>
+				<b id="wallet">0</b><span class="menu-sr"> neones disponibles</span>
+					</div>
+					<button id="pilotBtn" class="icon-btn pilot-btn" data-panel="account" aria-controls="hangarPanel" aria-expanded="false" type="button"><canvas id="pilotPortrait" width="48" height="48" aria-hidden="true"></canvas><span id="pilotName" class="pilot-name">PILOTO INVITADO</span></button>
+					<button id="settingsBtn" class="icon-btn gear-btn" data-panel="settings" aria-controls="hangarPanel" aria-expanded="false" type="button" aria-label="Ajustes" title="Ajustes"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M6 1h4v2h2V2h2v2h-1v2h2v4h-2v2h1v2h-2v-1h-2v2H6v-2H4v1H2v-2h1v-2H1V6h2V4H2V2h2v1h2zm0 5v4h4V6z"/></svg></button>
+				</div>
+			</header>
+			<div class="hangar-grid">
+				<div id="playHome" class="menu-copy">
+					<div class="eyebrow"><i></i> ARCADE DE SUPERVIVENCIA</div>
+					<h1 id="gameLogo" class="game-logo"><img src="/wordmark.svg" width="1645" height="591" alt="NEON SURVIVOR" fetchpriority="high"></h1>
+					<p class="lead">La última señal viene del vacío.<br><strong>Sal del hangar y aguanta cuanto puedas.</strong></p>
+					<div class="dispatch">
+						<a class="guide-entry" href="/como-jugar.html">¿Cómo jugar? <span aria-hidden="true">↗︎</span></a>
+
+						<div id="galaxySelector" class="galaxy-selector" role="group" aria-label="Seleccionar galaxia" tabindex="0">
+							<button id="galaxyPrevious" class="galaxy-arrow" type="button" aria-label="Galaxia anterior" disabled>‹</button>
+							<div class="galaxy-readout"><canvas id="galaxyGlyph" width="100" height="54" aria-hidden="true"></canvas>
+								<div class="galaxy-nameplate" aria-live="polite">
+									<small><span id="galaxyCount">01 / 02</span> · <span id="galaxyStatus">SECTOR ACTIVO</span></small>
+									<strong id="galaxyName">Vía Láctea</strong><span id="galaxyDetail">4 regiones · Jefe final: La Eternidad</span>
+								</div>
+							</div>
+							<button id="galaxyNext" class="galaxy-arrow" type="button" aria-label="Galaxia siguiente">›</button>
+						</div>
+						<button id="galaxyMapsBtn" class="galaxy-maps-toggle" data-panel="maps" aria-controls="hangarPanel" aria-expanded="false" type="button">MAPAS <small>VER CARTA ESTELAR ↗</small></button>
+						<button id="startBtn" class="primary-btn" type="button">JUGAR EN SOLITARIO <span aria-hidden="true">▶︎</span></button>
+						<div class="mode-picks">
+							<button id="localBtn" class="mode-btn" type="button"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M1 3h14v10H1zm2 2v2h2V5zm4 0v2h2V5zm4 0v2h2V5zM3 9v2h10V9z"/></svg><span>COOPERATIVO <strong>MISMO TECLADO</strong></span></button>
+							<button id="networkBtn" class="mode-btn" type="button"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M5 1h6v1h2v2h2v8h-2v2h-2v1H5v-1H3v-2H1V4h2V2h2zm1 2v2h1V3zm3 0v2h1V3zM4 5H3v2h2V5zm7 0v2h2V5zM7 7h2V5H7zm0 2v2h2V9zm-4 0v2h2V9zm8 0v2h2V9zm-5 2v2h1v-2zm3 0v2h1v-2z"/></svg><span>COOPERATIVO <strong>EN RED / ONLINE</strong></span></button>
+						</div>
+					</div>
+				</div>
+				<div id="stationConsole" class="station-console" hidden>
+					<section id="hangarPanel" class="station-pane" tabindex="-1" aria-label="Módulo del hangar" hidden>
+						<p id="hangarMessage" role="status" hidden></p>
+						<div id="hangarBody"></div>
+					</section>
+				</div>
+			</div>
+		</section>
+
+		<section id="game" class="screen game-screen hidden">
+			<div class="canvas-wrap">
+				<canvas id="gameCanvas" tabindex="-1" aria-label="Campo de juego de Neon Survivor"></canvas>
+				<div class="bars">
+					<div class="bar hp vital-dial" id="healthMeter" role="progressbar" aria-label="Vida" aria-valuenow="100">
+						<div class="vital-badge" aria-hidden="true"><svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="currentColor" d="M2 3h4v2h4V3h4v2h1v5h-2v2h-2v2H9v1H7v-1H5v-2H3v-2H1V5h1z"/><path fill="#fff1ed" d="M3 5h3v2H4v2H3z"/></svg></div>
+						<div class="vital-readout"><span><small>VIDA</small><b id="sHp">100/100</b></span><div class="vital-track"><i id="hpFill"></i></div></div>
+					</div>
+					<div class="bar xp vital-dial" id="experienceMeter" role="progressbar" aria-label="Experiencia" aria-valuenow="0">
+						<div class="vital-badge" aria-hidden="true"><svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="currentColor" d="M6 1h4v2h2v3h2v4h-2v3h-2v2H6v-2H4v-3H2V6h2V3h2z"/><path fill="#e1faff" d="M7 2h2v3H7v3H5V5h2z"/><path fill="#277bd2" d="M10 6h2v4h-2v3H8v-3h2z"/></svg></div>
+						<div class="vital-readout"><span><small>XP</small><b id="sXp">0/10</b></span><div class="vital-track"><i id="xpFill"></i></div></div>
+					</div>
+				<section class="pilot-metrics" aria-label="Estadísticas actuales del piloto">
+					<h2><i></i> TELEMETRÍA DEL PILOTO</h2>
+					<dl>
+						<div title="Daño por segundo del arma principal, si impactan todos los proyectiles"><dt><img class="telemetry-icon" data-telemetry-icon="cannon" width="18" height="18" alt="" aria-hidden="true" decoding="async"><span class="visually-hidden">Daño por segundo del arma principal, si impactan todos los proyectiles</span></dt><dd id="statDamage">—</dd></div>
+						<div title="Regeneración pasiva por segundo"><dt><img class="telemetry-icon" data-telemetry-icon="regen" width="18" height="18" alt="" aria-hidden="true" decoding="async"><span class="visually-hidden">Regeneración pasiva por segundo</span></dt><dd id="statRegen">—</dd></div>
+						<div title="Armadura: porcentaje de daño que reduce"><dt><img class="telemetry-icon" data-telemetry-icon="helmet" width="18" height="18" alt="" aria-hidden="true" decoding="async"><span class="visually-hidden">Armadura: porcentaje de daño que reduce</span></dt><dd id="statArmor">—</dd></div>
+						<div title="Cadencia respecto a la base del arma"><dt><img class="telemetry-icon" data-telemetry-icon="trigger" width="18" height="18" alt="" aria-hidden="true" decoding="async"><span class="visually-hidden">Cadencia respecto a la base del arma</span></dt><dd id="statCadence">—</dd></div>
+						<div title="Velocidad del piloto respecto a su base"><dt><img class="telemetry-icon" data-telemetry-icon="engine" width="18" height="18" alt="" aria-hidden="true" decoding="async"><span class="visually-hidden">Velocidad del piloto respecto a su base</span></dt><dd id="statSpeed">—</dd></div>
+						<div title="Velocidad de recarga respecto a la base del piloto"><dt><img class="telemetry-icon" data-telemetry-icon="recharge" width="18" height="18" alt="" aria-hidden="true" decoding="async"><span class="visually-hidden">Velocidad de recarga respecto a la base del piloto</span></dt><dd id="statCooldown">—</dd></div>
+						<div title="Ganancia de experiencia respecto al valor base"><dt><img class="telemetry-icon" data-telemetry-icon="xp" width="18" height="18" alt="" aria-hidden="true" decoding="async"><span class="visually-hidden">Ganancia de experiencia respecto al valor base</span></dt><dd id="statXP">—</dd></div>
+						<div title="Alcance del imán respecto a la base del piloto"><dt><img class="telemetry-icon" data-telemetry-icon="magnet" width="18" height="18" alt="" aria-hidden="true" decoding="async"><span class="visually-hidden">Alcance del imán respecto a la base del piloto</span></dt><dd id="statMagnet">—</dd></div>
+						<div title="Proyectiles por disparo respecto a la base del arma"><dt><img class="telemetry-icon" data-telemetry-icon="multishot" width="18" height="18" alt="" aria-hidden="true" decoding="async"><span class="visually-hidden">Proyectiles por disparo respecto a la base del arma</span></dt><dd id="statMulti">—</dd></div>
+						<div title="Objetivos potenciales por proyectil, respecto a un impacto"><dt><img class="telemetry-icon" data-telemetry-icon="piercing" width="18" height="18" alt="" aria-hidden="true" decoding="async"><span class="visually-hidden">Objetivos potenciales por proyectil, respecto a un impacto</span></dt><dd id="statPierce">—</dd></div>
+						<div title="Velocidad de los proyectiles respecto a la base del arma"><dt><img class="telemetry-icon" data-telemetry-icon="accelerator" width="18" height="18" alt="" aria-hidden="true" decoding="async"><span class="visually-hidden">Velocidad de los proyectiles respecto a la base del arma</span></dt><dd id="statProjectile">—</dd></div>
+						<div title="Escudo activo como porcentaje de vida máxima"><dt><img class="telemetry-icon" data-telemetry-icon="aegis" width="18" height="18" alt="" aria-hidden="true" decoding="async"><span class="visually-hidden">Escudo activo como porcentaje de vida máxima</span></dt><dd id="statShield">—</dd></div>
+					</dl>
+				</section>
+				</div>
+				<div class="clock-tower">
+					<span class="visually-hidden">Tiempo de partida</span><strong id="runClock" class="visually-hidden">0:00</strong>
+					<svg id="clockPixels" viewBox="0 0 23 7" aria-hidden="true"><path id="clockGlyphs"/></svg>
+					<span id="weaponName"></span><span class="clock-meta">NV. <b id="sLvl">1</b> <i>·</i> <b id="sScore">0</b> PTS</span>
+					<small id="portalHint" class="hidden"></small>
+				</div>
+				<div class="district-readout"><b id="district">SECTOR EXTERIOR</b><small>CUADRANTE <span id="sectorXY">0
+							:
+							0</span></small><span id="chartRoute" class="chart-route" hidden></span></div>
+				<button id="gameFullscreenBtn" class="icon-btn game-fullscreen" type="button"
+					aria-label="Activar pantalla completa">⛶</button>
+				<div class="run-strip"><span id="runMode">EN SOLITARIO</span><small id="controlsRun">WASD / FLECHAS ·
+						ESPACIO /
+						X</small></div>
+				<div id="coopHud" class="coop-hud hidden"><b id="allyState">P2 · 100/100 HP</b>
+					<div><i id="allyFill"></i></div><small id="allyAbilities"></small>
+				</div>
+				<button id="leaveNet" class="leave-net hidden" type="button">SALIR DE LA SALA</button>
+				<div id="bossBar" class="bossbar hidden"><span id="bossName"></span>
+					<div><i id="bossFill"></i></div>
+					<small id="eternityStatus" class="eternity-status"></small>
+				</div>
+				<div id="levelBanner" class="level-banner" role="status"></div>
+				<div id="lvlMenu" class="upgrade hidden" role="dialog" aria-modal="true" aria-labelledby="choiceTitle"></div>
+				<div id="pauseMenu" class="upgrade hidden" role="dialog" aria-modal="true" aria-labelledby="pauseHeading">
+					<section class="pause-console"><header><small>NEON SURVIVOR / REGISTRO DE VUELO</small><h3 id="pauseHeading">PAUSA</h3></header>
+					<dl class="pause-metrics"><div><dt>Tiempo</dt><dd id="pauseTime">—</dd></div><div><dt>Daño realizado</dt><dd id="pauseDealt">—</dd></div><div><dt>Daño recibido</dt><dd id="pauseTaken">—</dd></div><div><dt>Daño a La Eternidad</dt><dd id="pauseEternity">—</dd></div><div><dt>Derrota de La Eternidad</dt><dd id="pauseEternityTime">—</dd></div><div><dt>Bajas del equipo</dt><dd id="pauseKills">—</dd></div><div><dt>Rupturas</dt><dd id="pauseRifts">—</dd></div><div><dt>Puntuación</dt><dd id="pauseScore">—</dd></div><div><dt>Nivel</dt><dd id="pauseLevel">—</dd></div><div><dt>Proyectiles primarios</dt><dd id="pauseShots">—</dd></div><div><dt>Habilidades usadas</dt><dd id="pauseSkills">—</dd></div><div><dt>Ecos eliminados</dt><dd id="pauseEchoes">—</dd></div></dl>
+					<div class="pause-actions"><button id="resumeBtn" type="button"><b>CONTINUAR</b><small>ESC</small></button><button
+							id="quitBtn" type="button"><b>ABANDONAR PARTIDA</b><small>−50% NEONES · NO CLASIFICA</small></button>
+					</div></section>
+				</div>
+			</div>
+		</section>
+
+		<section id="endScreen" class="screen end-screen hidden">
+			<div class="end-card">
+				<div class="eyebrow"><i></i><span id="endEyebrow">SEÑAL PERDIDA</span></div>
+				<h2 id="endTitle">MISIÓN<br><em>FALLIDA</em></h2>
+				<p id="endText"></p>
+				<p id="finalEternity" class="final-eternity hidden"></p>
+				<p id="rewardSummary" class="reward-summary" aria-live="polite"></p>
+				<div class="end-stats">
+					<div><small>PUNTUACIÓN</small><b id="finalScore">000000</b></div>
+					<div><small>RÉCORD</small><b id="finalBest">000000</b></div>
+					<div><small>BAJAS</small><b id="finalKills">00</b></div>
+				</div>
+				<button id="retryBtn" class="primary-btn" type="button">VOLVER A DESPLEGAR
+					<span>▶</span></button><button id="menuBtn" class="text-btn" type="button">VOLVER AL HANGAR</button>
+			</div>
+		</section>
+
+		<dialog id="netLobby" class="lobby" aria-labelledby="netTitle">
+			<button id="netClose" class="lobby-close" type="button" aria-label="Cerrar sala">×</button>
+			<p class="lobby-kicker">CANAL DE EQUIPO / 02 PILOTOS</p>
+			<h2 id="netTitle">COOPERATIVO EN RED</h2>
+			<label class="picker-label" for="networkTransport">TIPO DE CONEXIÓN</label>
+			<select id="networkTransport">
+				<option value="lan">RED LOCAL · LAN</option>
+				<option value="cloud">INTERNET · ONLINE</option>
+			</select>
+			<p id="netStatus" role="status"></p>
+			<div class="room-actions"><button id="netCreate" type="button" class="primary-btn">CREAR SALA
+					<span>+</span></button>
+				<form id="joinForm"><label for="roomCode">CÓDIGO DE SALA</label>
+					<div><input id="roomCode" name="room" maxlength="5" spellcheck="false" autocomplete="off"
+							placeholder="ABCDE"><button id="netJoin" class="mode-btn">UNIRME</button></div>
+				</form>
+			</div>
+			<div id="roomCard" class="room-card hidden"><small>CÓDIGO PARA COMPARTIR</small><strong
+					id="roomToken"></strong><small id="roomShareHint">Comparte el código y la dirección que corresponda
+					a tu modo:
+					<a id="roomURL"></a></small><ol id="roomSlots" class="room-slots hidden" aria-label="Plazas del cooperativo online">
+				<li data-slot="0" class="is-waiting"><canvas width="42" height="42" aria-hidden="true"></canvas><div><small>ANFITRIÓN</small><span class="room-pilot-name">Esperando piloto</span></div></li>
+				<li data-slot="1" class="is-waiting"><canvas width="42" height="42" aria-hidden="true"></canvas><div><small>PILOTO 2</small><span class="room-pilot-name">Esperando piloto</span></div></li>
+				<li data-slot="2" class="is-waiting"><canvas width="42" height="42" aria-hidden="true"></canvas><div><small>PILOTO 3</small><span class="room-pilot-name">Esperando piloto</span></div></li>
+				<li data-slot="3" class="is-waiting"><canvas width="42" height="42" aria-hidden="true"></canvas><div><small>PILOTO 4</small><span class="room-pilot-name">Esperando piloto</span></div></li>
+			</ol>
+			<button id="netLaunch" type="button" class="primary-btn"
+					disabled>INICIAR PARTIDA
+					<span>▶</span></button></div>
+		</dialog>
+		<footer class="hangar-footer">Hecho por <a href="https://github.com/espinosa-dev">espinosadev <svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.24.49-2.71-.95-2.71-.95-.37-.94-.89-1.19-.89-1.19-.73-.5.06-.49.06-.49.8.06 1.22.83 1.22.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.79-.2-3.68-.9-3.68-3.96 0-.88.31-1.59.83-2.15-.08-.21-.36-1.02.08-2.12 0 0 .68-.22 2.2.82A7.6 7.6 0 0 1 8 3.83c.68 0 1.35.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.91.08 2.12.51.56.83 1.27.83 2.15 0 3.07-1.88 3.76-3.68 3.96.29.25.55.74.55 1.49v2.21c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg></a></footer>
+	</main>
+	<script src="/admin/lab/admin-bootstrap.js"></script>
+	<script src="/game/pixel-art.js"></script>
+	<script src="/game/mob-art.js?v=crew-support"></script>
+	<script src="/game/boss-art.js?v=flight-detail"></script>
+	<script src="/game/suits.js?v=andromeda-preview"></script>
+	<script src="/game/pilots.js?v=andromeda-preview"></script>
+	<script src="/game/sprite-art.js?v=andromeda-preview"></script>
+	<script src="/game/ship-art.js?v=flight-detail"></script>
+	<script src="/game/ship-encounters.js?v=deck-guards"></script>
+	<script src="/game/andromeda-world.js?v=andromeda-pixel-raster"></script>
+	<script src="/game/andromeda-objects.js?v=andromeda-pixel-raster"></script>
+	<script src="/game/world.js?v=andromeda-preview"></script>
+	<script src="/game/combat-art.js?v=crew-support"></script>
+	<script src="/game/enemies.js?v=flight-detail"></script>
+	<script src="/game/andromeda-combat.js?v=andromeda-pixel-raster"></script>
+	<script src="/game/skills.js?v=andromeda-preview"></script>
+	<script src="/game/ability-art.js?v=andromeda-preview"></script>
+	<script src="/ui/missions.js?v=flight-contracts"></script>
+	<script src="/admin/lab/galaxies.js"></script>
+	<script src="/ui/hangar.js?v=andromeda-preview"></script>
+	<script src="/ui/attract.js?v=continuous-patrol"></script>
+	<script src="/game/darkness.js?v=flight-detail"></script>
+	<script src="/game/rift-event.js?v=flight-detail"></script>
+	<script src="/admin/lab/game.js"></script>
+<script src="/admin/lab/admin-console.js"></script>
+</body>
+
+</html>

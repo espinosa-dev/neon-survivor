@@ -1,0 +1,38 @@
+/* Scoped to the authenticated laboratory only. */
+.admin-local-console[hidden],.admin-local-console [hidden]{display:none!important}
+.admin-local-console{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(440px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));z-index:10240;color:#e5f6ff;font:700 12px/1.35 ui-monospace,Consolas,monospace;pointer-events:none}
+.admin-local-console__panel,.admin-local-console__toggle{pointer-events:auto}
+.admin-local-console__panel{display:grid;min-width:0;margin:0 0 7px;background:#0d1729;border:1px solid #6bdad0;box-shadow:4px 4px #040810}
+.admin-local-console__header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#172842;border-bottom:1px solid #3c5971;letter-spacing:.08em}
+.admin-local-console__header span{padding:2px 6px;border:1px solid #b67544;color:#ffe0a2;background:#38271e;font-size:9px}
+.admin-local-console__log{height:min(170px,30vh);overflow-y:auto;overscroll-behavior:contain;padding:7px 10px;overflow-wrap:anywhere;scrollbar-color:#466481 #101a2d}
+.admin-local-console__log p{margin:0 0 6px;white-space:pre-wrap}
+.admin-local-console__note{color:#b4cadf}
+.admin-local-console__command{color:#88f5e4}
+.admin-local-console__result{color:#ecf8ff}
+.admin-local-console__error{color:#ffb4b1}
+.admin-local-console__form{display:flex;gap:8px;align-items:center;margin:0;padding:7px 9px;border-top:1px solid #3c5971}
+.admin-local-console__form span{color:#71e4d7}
+.admin-local-console__form input{box-sizing:border-box;min-width:0;flex:1;padding:6px;border:1px solid #426881;background:#080f1c;color:#f4fcff;font:inherit}
+.admin-local-console__form input::placeholder{color:#9db6cc}
+.admin-local-console button{padding:6px 9px;border:1px solid #6797ae;box-shadow:2px 2px #040810;background:#172741;color:#e5f6ff;font:inherit;cursor:pointer}
+.admin-local-console button:hover{background:#21435a}
+.admin-local-console button:focus-visible,.admin-local-console input:focus-visible{outline:2px solid #a3f6eb;outline-offset:2px}
+.admin-local-console__hint{padding:0 9px 7px;color:#a6bfd3;font-size:10px}
+@media (max-width:520px){.admin-local-console__form input{font-size:16px}.admin-local-console__toggle{min-height:36px}}
+
+.admin-local-panel{pointer-events:auto;box-sizing:border-box;width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:14px;border:1px solid #6bdad0;background:#0d1729;color:#edfaff;box-shadow:5px 5px #040810;font:700 12px/1.45 ui-monospace,Consolas,monospace}
+.admin-local-panel::backdrop{background:#020615c9}
+.admin-local-panel__header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 9px;border-bottom:1px solid #406078;color:#9beadd}
+.admin-local-panel__note{color:#afc7df}
+.admin-local-panel__block{margin-top:10px;padding:10px;border:1px solid #365770;background:#101d31}
+.admin-local-panel__block h2{margin:0 0 7px;font:900 14px/1.2 ui-monospace,Consolas,monospace;text-transform:uppercase}
+.admin-local-panel__state{margin:0;padding:7px;background:#080f1c;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.admin-local-panel__list{margin:7px 0;padding-left:17px;color:#b9d1e8}
+.admin-local-panel__actions{display:flex;flex-wrap:wrap;gap:8px}
+.admin-local-panel button{pointer-events:auto}
+.admin-local-panel button:disabled{opacity:.52;cursor:not-allowed}
+
+.admin-local-panel__real{display:inline-block;margin-top:12px;padding:8px 10px;border:1px solid #aa91e0;background:#211e3f;color:#f2e7ff;text-decoration:none}
+.admin-local-panel__real:hover{background:#33295d}
+.admin-local-panel__real:focus-visible{outline:2px solid #f2e7ff;outline-offset:2px}

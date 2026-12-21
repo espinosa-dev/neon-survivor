@@ -18,5 +18,36 @@
         }
       ]
     }
+  ],
+  "functions": {
+    "api/admin.js": {
+      "includeFiles": "admin-assets/lab/**"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/admin",
+      "destination": "/api/admin?view=home"
+    },
+    {
+      "source": "/admin/login",
+      "destination": "/api/admin?view=login"
+    },
+    {
+      "source": "/admin/logout",
+      "destination": "/api/admin?view=logout"
+    },
+    {
+      "source": "/admin/panel",
+      "destination": "/api/admin?view=panel"
+    },
+    {
+      "source": "/admin/lab",
+      "destination": "/api/admin?view=lab"
+    },
+    {
+      "source": "/admin/lab/:file",
+      "destination": "/api/admin?view=asset&file=:file"
+    }
   ]
 }
