@@ -33,6 +33,8 @@ Capturas de esta versión, tomadas en Chrome con un perfil de prueba aislado. [C
 | [![Botón Reanudar partida en la última retirada del historial](docs/media/actual/historial-partidas.webp)](docs/media/actual/historial-partidas.webp) | [![Aspecto Horizonte Oscuro equipado en la Taquilla](docs/media/actual/horizonte-oscuro.webp)](docs/media/actual/horizonte-oscuro.webp) |
 
 
+[Lote de cinco tiradas](docs/media/actual/reclutamiento-lote5.webp) · [Lote de diez en móvil](docs/media/actual/reclutamiento-lote-movil.webp).
+
 También: [portada en móvil](docs/media/actual/hangar-movil.webp), [mejoras permanentes](docs/media/actual/mejoras.webp), [ajustes](docs/media/actual/ajustes.webp) y [cuenta](docs/media/actual/cuenta.webp).
 
 ### Bestiario del Vacío
@@ -54,7 +56,7 @@ Prueba sin gastar: mezcla el color de **casco, peto, botas y visor**, añade un 
 
 **Explorador** viene incluido y conserva su progreso y todos sus trajes. Recluta especialistas en **Tienda → Reclutamiento**. Cada tirada cuesta **1.500 neones ganados jugando**: mientras falte algún piloto, hay un **8 %** de probabilidad total de desbloquear uno (repartido entre los que faltan) y un **92 %** de sacar un repetido (repartido entre los que ya tienes). Un repetido devuelve **450 neones**. Con la colección completa, todas las tiradas son repetidas.
 
-Puedes tirar **×1, ×5 o ×10**: necesitas el saldo completo del lote antes de tirar y, si consigues un piloto nuevo, se añade al grupo de repetidos desde la siguiente tirada. La cinta marca el último piloto; el resumen muestra todos los resultados y el coste descontando las devoluciones. Los neones no se compran con dinero real.
+Puedes tirar **×1, ×5 o ×10**: necesitas el saldo completo del lote antes de tirar y, si consigues un piloto nuevo, se añade al grupo de repetidos desde la siguiente tirada. Cada tirada tiene su propia cinta animada y marca central. Debajo aparece una tarjeta por piloto, en el mismo orden, y el coste descontando las devoluciones. Los neones no se compran con dinero real.
 
 | Piloto | Habilidad innata | Arma de inicio | Suministro en partida |
 | --- | --- | --- | --- |
@@ -66,13 +68,13 @@ Puedes tirar **×1, ×5 o ×10**: necesitas el saldo completo del lote antes de 
 
 En **Taquilla**, selecciona un piloto de la colección. Debajo de su vista previa tienes **Equipar** y **Personalizar** para los que ya has reclutado. Los bloqueados se pueden inspeccionar y enlazan a Reclutamiento. En teclado compartido, cada uno puede seleccionar su piloto. Los cuatro nuevos tienen **seis habilidades exclusivas**, formas, colores y estampados propios. Las ranuras, las exclusiones, el selector de arma, Autohabilidad y las ocho mejoras de cinco niveles se guardan **por piloto**; solo el saldo se comparte. Algunas mejoras son más potentes en su especialidad (p. ej., blindaje para Bastión y regeneración para Aurora).
 
-[Ver las 24 habilidades nuevas con sus iconos y recargas](docs/PILOTOS.md).
+[Ver aquí las 44 habilidades de los cinco pilotos](#habilidades-y-armas-en-píxeles) o consulta la [guía ampliada de especialistas](docs/PILOTOS.md).
 
 | Tienda · reclutamiento | Taquilla · flota |
 | --- | --- |
 | [![Cinta con la marca central y tiradas de 1, 5 y 10](docs/media/actual/reclutamiento.webp)](docs/media/actual/reclutamiento.webp) | [![Colección de pilotos con equipar y personalizar](docs/media/actual/pilotos-roster.webp)](docs/media/actual/pilotos-roster.webp) |
 | **Repetidos, saldo y devoluciones** | **Personalización del piloto** |
-| [![Resumen de un lote de diez tiradas](docs/media/actual/reclutamiento-lote.webp)](docs/media/actual/reclutamiento-lote.webp) | [![Editor de forma, color y estampado de Aurora](docs/media/actual/pilotos-editor.webp)](docs/media/actual/pilotos-editor.webp) |
+| [![Diez cintas animadas y sus diez tarjetas de resultado](docs/media/actual/reclutamiento-lote.webp)](docs/media/actual/reclutamiento-lote.webp) | [![Editor de forma, color y estampado de Aurora](docs/media/actual/pilotos-editor.webp)](docs/media/actual/pilotos-editor.webp) |
 | **Contratos diarios y semanales** | **Taquilla en móvil** |
 | [![Ocho contratos activos y sus recompensas](docs/media/actual/misiones-contratos.webp)](docs/media/actual/misiones-contratos.webp) | [![Colección y acciones a tamaño móvil](docs/media/actual/pilotos-movil.webp)](docs/media/actual/pilotos-movil.webp) |
 
@@ -153,6 +155,67 @@ Las **20 habilidades activas de Explorador** tienen cuatro rangos. Cada piloto e
 | <img src="docs/media/equipamiento/scatter.svg" width="36" height="36" alt=""> | **REFRACTOR** | Abanico de proyectiles, eficaz de cerca. |
 
 <!-- ABILITIES-END -->
+
+### Habilidades exclusivas de especialistas
+
+Cada especialista empieza con su habilidad **innata** y encuentra otras cinco exclusivas durante la partida. Las recargas de las tablas son de nivel 1, antes de mejoras. Explorador usa únicamente el catálogo de 20 habilidades de la tabla anterior.
+
+<details>
+<summary><strong>Aurora</strong> · Sanidad de campo (6 habilidades)</summary>
+
+| Icono | Habilidad | Qué hace | Recarga base |
+| :---: | --- | --- | ---: |
+| <img src="docs/media/equipamiento/aurora_lattice.svg" width="36" height="36" alt=""> | **Red vital** · innata | Cura al equipo, con más efecto para quien tenga menos vida. | 24 s |
+| <img src="docs/media/equipamiento/aurora_tonic.svg" width="36" height="36" alt=""> | **Suero centella** | Cura y elimina la corrosión del aliado más herido. | 18 s |
+| <img src="docs/media/equipamiento/aurora_prism.svg" width="36" height="36" alt=""> | **Prisma de amparo** | Protege con un escudo a aliados cercanos. | 19 s |
+| <img src="docs/media/equipamiento/aurora_sanctum.svg" width="36" height="36" alt=""> | **Santuario polar** | Crea un anillo de auxilio que frena a los enemigos cercanos sin moverlos. | 21 s |
+| <img src="docs/media/equipamiento/aurora_pulse.svg" width="36" height="36" alt=""> | **Triaje celeste** | Dispara una descarga desde cada aliado vivo cercano. | 17 s |
+| <img src="docs/media/equipamiento/aurora_suture.svg" width="36" height="36" alt=""> | **Sutura de emergencia** | Devuelve más vida cuanto más herida esté Aurora; limpia su corrosión. | 23 s |
+
+</details>
+
+<details>
+<summary><strong>Bastión</strong> · Vanguardia pesada (6 habilidades)</summary>
+
+| Icono | Habilidad | Qué hace | Recarga base |
+| :---: | --- | --- | ---: |
+| <img src="docs/media/equipamiento/bastion_bulwark.svg" width="36" height="36" alt=""> | **Baluarte** · innata | Despliega un escudo pesado y lanza a los enemigos comunes hacia atrás. | 18 s |
+| <img src="docs/media/equipamiento/bastion_aegis.svg" width="36" height="36" alt=""> | **Testudo** | Intercepta proyectiles hostiles dentro de la formación. | 23 s |
+| <img src="docs/media/equipamiento/bastion_ram.svg" width="36" height="36" alt=""> | **Ariete de acero** | Carga de frente y desplaza a enemigos comunes sin atravesar obstáculos. | 12 s |
+| <img src="docs/media/equipamiento/bastion_quake.svg" width="36" height="36" alt=""> | **Fractura** | Rompe el terreno en tres pulsos de impacto frente al piloto. | 14 s |
+| <img src="docs/media/equipamiento/bastion_ricochet.svg" width="36" height="36" alt=""> | **Rebote de placa** | Recicla proyectiles cercanos en una salva de fragmentos propia. | 14 s |
+| <img src="docs/media/equipamiento/bastion_contract.svg" width="36" height="36" alt=""> | **Juramento orbital** | Refuerza al aliado cercano más herido y se protege si va solo. | 21 s |
+
+</details>
+
+<details>
+<summary><strong>Vector</strong> · Interceptor (6 habilidades)</summary>
+
+| Icono | Habilidad | Qué hace | Recarga base |
+| :---: | --- | --- | ---: |
+| <img src="docs/media/equipamiento/vector_afterburn.svg" width="36" height="36" alt=""> | **Postcombustión** · innata | Impulso largo en la dirección del movimiento, con estela dañina. | 7 s |
+| <img src="docs/media/equipamiento/vector_reversal.svg" width="36" height="36" alt=""> | **Contravector** | Retrocede con una corta ventana de protección y dispara por delante. | 10 s |
+| <img src="docs/media/equipamiento/vector_lens.svg" width="36" height="36" alt=""> | **Esquiva cinética** | Esquiva brevemente y desvía los proyectiles cercanos. | 13 s |
+| <img src="docs/media/equipamiento/vector_slingshot.svg" width="36" height="36" alt=""> | **Honda inercial** | Salta de lado alrededor del objetivo sin atravesar obstáculos. | 10 s |
+| <img src="docs/media/equipamiento/vector_split.svg" width="36" height="36" alt=""> | **Doble trayectoria** | Dispara dos abanicos opuestos desde posiciones laterales. | 9 s |
+| <img src="docs/media/equipamiento/vector_overdrive.svg" width="36" height="36" alt=""> | **Motor de fase** | Elimina la parálisis y recorta la recarga de las otras ranuras. | 15 s |
+
+</details>
+
+<details>
+<summary><strong>Arpón</strong> · Cazador de élite (6 habilidades)</summary>
+
+| Icono | Habilidad | Qué hace | Recarga base |
+| :---: | --- | --- | ---: |
+| <img src="docs/media/equipamiento/harpoon_tether.svg" width="36" height="36" alt=""> | **Ancla de caza** · innata | Engancha al objetivo y arrastra enemigos comunes hacia el piloto. | 10 s |
+| <img src="docs/media/equipamiento/harpoon_needle.svg" width="36" height="36" alt=""> | **Aguja de vacío** | Perfora a los enemigos que estén alineados con el objetivo. | 11 s |
+| <img src="docs/media/equipamiento/harpoon_salvo.svg" width="36" height="36" alt=""> | **Caza de enjambre** | Rodea al objetivo con misiles rastreadores. | 12 s |
+| <img src="docs/media/equipamiento/harpoon_lance.svg" width="36" height="36" alt=""> | **Lanza de juicio** | Castiga a un solo objetivo, con potencia extra desde lejos. | 15 s |
+| <img src="docs/media/equipamiento/harpoon_mine.svg" width="36" height="36" alt=""> | **Mina de pulso** | Detona una carga a media distancia con dos zonas de impacto. | 12 s |
+| <img src="docs/media/equipamiento/harpoon_scatter.svg" width="36" height="36" alt=""> | **Flor de fragmentos** | Rocía metralla alrededor del objetivo en todas direcciones. | 9 s |
+
+</details>
+
 
 **Excluir habilidades** está en **Hangar → Mejoras**. Desbloquea la primera ranura por 3.000 neones y la segunda por 6.000. Puedes cambiar o vaciar la selección gratis. Las habilidades seleccionadas no aparecen entre las ofertas de tu próxima partida; no quita nada durante una partida y no admite duplicados ni habilidades iniciales equipadas.
 

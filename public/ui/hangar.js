@@ -515,33 +515,53 @@
     return put(elem('article', skin.festive ? 'shop-item seasonal-suit' : 'shop-item'), copy, action);
   }
   let shopPage = 'recruit', lastPlayedReceipt = null;
-  function recruitWheel(available, receipt) {
-    const pool=available;
+  function recruitWheel(pool, { winner, spin, index, sharedPortraits } = {}) {
     if(!pool.length) return null;
-    const winner=receipt?.winner, stop=5, start=22;
+    const compact=Number.isInteger(index), stop=5, start=compact?17+(index%4):22;
     const winnerIndex=Math.max(0,pool.indexOf(winner));
-    const spin=!!receipt && receipt!==lastPlayedReceipt;
     const wheel=elem('div','recruit-reel'+(spin?' is-spinning':''));
-    const track=elem('div','recruit-track');
+    const track=elem('div','recruit-track'), label=compact?'Tirada '+(index+1)+'. ':'';
     wheel.setAttribute('role','img');
-    wheel.setAttribute('aria-label',winner?'Ruleta detenida en '+Pilots.get(winner).name:
-      'Cinta de reclutamiento con '+pool.length+' pilotos: '+pool.map(id=>Pilots.get(id).name).join(', ')+'. Marca de selección en el centro.');
+    wheel.setAttribute('aria-label',label+(winner?'Ruleta detenida en '+Pilots.get(winner).name:
+      'Cinta de reclutamiento con '+pool.length+' pilotos: '+pool.map(id=>Pilots.get(id).name).join(', ')+'. Marca de selección en el centro.'));
+    if(compact) {
+      wheel.dataset.draw=String(index+1);
+      wheel.style?.setProperty('--reel-delay',Math.min(index*26,180)+'ms');
+    }
     track.setAttribute('aria-hidden','true');
     track.style?.setProperty('--reel-from',String(start));
     track.style?.setProperty('--reel-stop',String(stop));
-    for(let i=0;i<28;i++) {
+    for(let i=0;i<start+6;i++) {
       const id=pool[(winnerIndex + i - stop + pool.length*6)%pool.length], pilot=Pilots.get(id);
       // The repeated portraits animate the arrival; they never change the purchased result.
-      const selected=i===stop && id===winner, canvas=elem('canvas','recruit-reel-pilot');
-      canvas.width=canvas.height=68;
-      paintAvatar(canvas,Cosmetics.fullSet('default'),id==='explorer'?57:63,id,pilotLook(id));
-      const tile=put(elem('div','recruit-reel-tile'+(selected?' is-selected':'')),canvas,elem('b','',pilot.name));
+      const selected=i===stop && id===winner, portrait=recruitPortrait(id,sharedPortraits);
+      const tile=put(elem('div','recruit-reel-tile'+(selected?' is-selected':'')),portrait,elem('b','',pilot.name));
       tile.dataset.pilot=id; tile.style?.setProperty('--class-tone',pilot.tone);
       track.append(tile);
     }
     const marker=elem('i','recruit-reel-marker'); marker.setAttribute('aria-hidden','true');
-    if(spin) lastPlayedReceipt=receipt;
     return put(wheel,track,marker);
+  }
+  function recruitPortrait(id, shared) {
+    // Reuse five rendered portraits across every conveyor in a batch rather than rasterizing 250 canvases.
+    if(!shared || !shared.has(id)) {
+      const c=elem('canvas','recruit-reel-pilot');
+      c.width=c.height=68;
+      paintAvatar(c,Cosmetics.fullSet('default'),id==='explorer'?57:63,id,pilotLook(id));
+      if(!shared || typeof c.toDataURL!=='function') return c;
+      shared.set(id,c.toDataURL());
+    }
+    const img=elem('img','recruit-reel-pilot'); img.src=shared.get(id); img.alt=''; img.width=img.height=68;
+    img.setAttribute('draggable','false'); return img;
+  }
+  function recruitResult(row,index,sharedPortraits) {
+    const pilot=Pilots.get(row.pilot), title=elem('b','',pilot.name);
+    const status=elem('small','',row.duplicate?'Repetido · +'+num(row.refund)+' neones':'Nuevo');
+    const card=put(elem('li',row.duplicate?'is-duplicate':'is-new'),elem('span','recruit-result-index',String(index+1).padStart(2,'0')),
+      recruitPortrait(row.pilot,sharedPortraits),put(elem('div','recruit-result-copy'),title,status));
+    card.dataset.pilot=row.pilot;
+    card.style?.setProperty('--class-tone',pilot.tone);
+    return card;
   }
   function renderShop() {
     const p = profile();
@@ -553,29 +573,43 @@
       const {price,refund,chance,batches}=Pilots.recruitment;
       const card=put(elem('section','recruit-card'),elem('p','pilot-overline','NUEVOS TRIPULANTES'),elem('h3','','RECLUTAMIENTO'));
       const receipt=recruitReceipt?.owner===resumeOwner() && owned.includes(recruitReceipt.winner)?recruitReceipt:null;
-      const spin=!!receipt && receipt!==lastPlayedReceipt;
-      card.append(recruitWheel(ids,receipt));
+      const spin=!!receipt && receipt!==lastPlayedReceipt, batch=!!receipt && receipt.draws.length>1;
+      const sharedPortraits=batch?new Map():undefined;
       const actions=elem('div','recruit-actions'); actions.setAttribute('role','group'); actions.setAttribute('aria-label','Cantidad de tiradas');
       for(const count of batches) {
-        const cost=price*count, label='Tirar ×'+count+' · '+num(cost);
+        const cost=price*count, label='×'+count+' · '+num(cost);
         const roll=button(label,()=>pilotRoll(count),'tile-btn recruit-pay',p.neons<cost||!canRecruit());
         roll.append(currencyIcon());
         roll.setAttribute('aria-label','Tirar '+count+(count===1?' vez':' veces')+' por '+num(cost)+' neones');
         if(p.neons<cost) roll.title='Te faltan '+num(cost-p.neons)+' neones';
         actions.append(roll);
       }
-      card.append(actions);
-      if(receipt) {
-        const last=receipt.draws.at(-1), revealed=pilotFigure(receipt.winner,'recruit-reveal'+(spin?' is-reel-result':''),last.duplicate?'ÚLTIMA TIRADA · REPETIDO':'ÚLTIMA TIRADA · NUEVO');
-        revealed.setAttribute('role','status');
-        card.append(revealed,button('Ver piloto',()=>{rosterFocus=receipt.winner;open('pilots')}));
-        const results=elem('ol','recruit-results');results.setAttribute('aria-label','Resultado de cada tirada');
-        for(const [i,row] of receipt.draws.entries()) {
-          const label=row.duplicate?'Repetido · +'+num(row.refund)+' neones':'Nuevo';
-          results.append(put(elem('li',row.duplicate?'is-duplicate':'is-new'),elem('span','',String(i+1).padStart(2,'0')+' · '+Pilots.get(row.pilot).name),elem('b','',label)));
-        }
-        card.append(results,elem('p','recruit-summary','Pagado: '+num(receipt.spent)+' · Devuelto: '+num(receipt.refunded)+' · Coste final: '+num(receipt.spent-receipt.refunded)+' neones.'));
+      if(batch) {
+        card.append(actions);
+        const lanes=elem('ol','recruit-lanes');lanes.setAttribute('aria-label',receipt.draws.length+' ruletas del lote');
+        receipt.draws.forEach((row,index)=>{
+          const lane=put(elem('li','recruit-lane'),elem('span','recruit-lane-title','TIRADA '+String(index+1).padStart(2,'0')),
+            recruitWheel(ids,{winner:row.pilot,spin,index,sharedPortraits}));
+          lanes.append(lane);
+        });
+        card.append(lanes);
+      } else {
+        card.append(recruitWheel(ids,{winner:receipt?.winner,spin}),actions);
       }
+      if(receipt) {
+        const last=receipt.draws.at(-1), results=elem('ol','recruit-results'+(batch?' is-cards':''));results.setAttribute('aria-label','Resultado de cada tirada');
+        receipt.draws.forEach((row,index)=>results.append(recruitResult(row,index,sharedPortraits)));
+        const summary=elem('p','recruit-summary','Pagado: '+num(receipt.spent)+' · Devuelto: '+num(receipt.refunded)+' · Coste final: '+num(receipt.spent-receipt.refunded)+' neones.');
+        if(batch) {
+          const report=put(elem('section','recruit-report'+(spin?' is-reel-result':'')),elem('h4','','RESULTADOS DEL LOTE'),results,summary);
+          report.setAttribute('role','status'); card.append(report);
+        } else {
+          const revealed=pilotFigure(receipt.winner,'recruit-reveal'+(spin?' is-reel-result':''),last.duplicate?'RESULTADO · REPETIDO':'RESULTADO · NUEVO');
+          revealed.setAttribute('role','status');card.append(revealed,results,summary);
+        }
+        card.append(button('Ver piloto',()=>{rosterFocus=receipt.winner;open('pilots')}));
+      }
+      if(spin) lastPlayedReceipt=receipt;
       const percent=v=>new Intl.NumberFormat('es-ES',{style:'percent',maximumFractionDigits:2}).format(v);
       const newChance=available.length?chance:0;
       const message=available.length ? percent(newChance)+' nuevo · '+percent(1-newChance)+' repetido por tirada. Los repetidos devuelven '+num(refund)+' neones.'
@@ -587,7 +621,7 @@
         const probability=isOwned?(1-newChance)/owned.length:newChance/available.length;
         odds.append(put(elem('li'),elem('span','',Pilots.get(id).name+(isOwned?' · En colección':' · Sin reclutar')),elem('b','',percent(probability))));
       }
-      card.append(odds,elem('small','recruit-note','Solo neones ganados jugando; no hay compras con dinero real. En un lote, las probabilidades se recalculan si consigues un piloto. La cinta muestra el último resultado.'));
+      card.append(odds,elem('small','recruit-note','Solo neones ganados jugando; no hay compras con dinero real. En un lote, las probabilidades se recalculan si consigues un piloto. Cada cinta muestra una tirada.'));
       if(!canRecruit())card.append(elem('small','recruit-note','El reclutamiento no está listo en esta cuenta o servidor.'));
       else if(p.neons<price)card.append(elem('small','recruit-note','Te faltan '+num(price-p.neons)+' neones para la primera tirada.'));
       return [shopNav,card];

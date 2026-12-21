@@ -138,3 +138,41 @@
 .recruit-results .is-duplicate b{color:#dacbff}
 .recruit-summary{margin:8px 0;font-variant-numeric:tabular-nums}
 .recruit-card .recruit-probabilities{color:#c3edf0;font-weight:700}
+
+/* Lots have one numbered conveyor per recorded result and matching portrait cards below. */
+.recruit-lanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;list-style:none;padding:0;margin:6px 0 12px}
+.recruit-lane{min-width:0;padding:4px 5px 5px;border:1px solid #2c415f;background:#101b2e}
+.recruit-lane-title{display:block;color:#9eb9d5;font-size:9px;letter-spacing:.08em;margin:1px 2px 3px}
+.recruit-lanes .recruit-reel{--reel-tile:clamp(41px,7vw,72px);--reel-gap:4px;height:65px;margin:0}
+.recruit-lanes .recruit-track{top:3px;bottom:3px}
+.recruit-lanes .recruit-reel-tile{padding:1px 2px;border-bottom-width:2px}
+.recruit-lanes .recruit-reel-pilot{width:min(100%,40px);max-height:40px}
+.recruit-lanes .recruit-reel-tile b{padding-bottom:1px;font-size:8px;letter-spacing:0}
+.recruit-lanes .recruit-reel-marker::before{border-top-width:6px}
+.recruit-lanes .recruit-reel-marker::after{border-bottom-width:6px}
+.recruit-lanes .is-spinning .recruit-track{animation-delay:var(--reel-delay,0ms)}
+.recruit-lanes .is-spinning .is-selected{animation-delay:calc(var(--reel-duration) + var(--reel-delay,0ms))}
+.recruit-report h4{color:var(--cyan);font-size:11px;letter-spacing:.07em;margin:0}
+.recruit-report.is-reel-result{animation:recruit-results-in .24s steps(6,end) 1.46s both}
+.recruit-results li{align-items:center;justify-content:start;min-width:0;border-bottom:2px solid color-mix(in srgb,var(--class-tone) 68%,#233447)}
+.recruit-results:not(.is-cards){display:none}
+.recruit-result-index{color:#8aa3bd;font-weight:800;font-size:9px;align-self:start;padding-top:2px}
+.recruit-results .recruit-reel-pilot{width:37px;height:37px;object-fit:contain}
+.recruit-result-copy{display:grid;gap:3px;min-width:0}
+.recruit-result-copy b{font-size:11px;color:#edfbff}
+.recruit-result-copy small{color:#d8c8f7;font-size:9px;line-height:1.2}
+.recruit-results .is-new small{color:#98f4d3}
+@media(min-width:1000px){
+ .recruit-lanes{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .recruit-lanes .recruit-reel{--reel-tile:clamp(43px,4vw,60px)}
+}
+@media(max-width:500px){
+ .recruit-lanes{gap:4px}.recruit-lane{padding:3px}.recruit-lane-title{font-size:8px}
+ .recruit-actions .recruit-pay{padding:5px;font-size:9px;min-height:32px}.recruit-actions .neon-currency{width:13px}
+ .recruit-lanes .recruit-reel{height:56px}.recruit-lanes .recruit-reel-pilot{width:29px;max-height:29px}
+ .recruit-lanes .recruit-reel-tile b{font-size:7px}
+ .recruit-results.is-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.recruit-results li{gap:4px;padding:3px}
+ .recruit-results .recruit-reel-pilot{width:27px;height:27px}.recruit-result-copy b{font-size:9px}.recruit-result-copy small{font-size:8px}
+}
+@keyframes recruit-results-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.recruit-report.is-reel-result{animation:none}}

@@ -443,9 +443,14 @@ test('Tienda shows weighted neon-only recruitment, permits duplicates and valida
     assert.match(view.body.text,/Aurora.*Nuevo/);
     await draw(5).click();
     assert.equal(view.wallet.textContent,'2.250');
-    const track=view.body.find(e=>e.className?.split(' ').includes('recruit-reel'));
-    assert.equal(track['aria-label'],'Ruleta detenida en Aurora');
-    assert.equal(track.find(e=>e.className?.includes('is-selected')).find(e=>e.tag==='b').textContent,'Aurora');
+    const lanes=view.body.find(e=>e.className==='recruit-lanes');
+    const cards=view.body.find(e=>e.className==='recruit-results is-cards');
+    assert.equal(lanes.children.length,5); assert.equal(cards.children.length,5);
+    for(const [index,lane] of lanes.children.entries()) {
+        const wheel=lane.find(e=>e.className?.split(' ').includes('recruit-reel'));
+        assert.equal(wheel.dataset.draw,String(index+1));
+        assert.equal(wheel.find(e=>e.className?.includes('is-selected')).dataset.pilot,cards.children[index].dataset.pilot);
+    }
     assert.match(view.body.text,/Devuelto: 2.250.*Coste final: 5.250/);
     assert.equal(draw(5).disabled,true);
 });

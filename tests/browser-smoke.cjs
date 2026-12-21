@@ -393,15 +393,47 @@ async function main() {
             })()`),'la marca queda centrada tambien en movil');
             await h.viewport(1200,810);
             if(process.env.NEON_PILOTS_PREVIEW) { await delay(550); await h.shot(process.env.NEON_PILOTS_PREVIEW+'-revelado.png'); }
-            await h.js("Math.random=()=>.5");
+            const chooseMixed=()=>h.js("Math.random=(()=>{let n=0;return ()=>n++%2===0?.5:[.01,.5,.95][Math.floor((n-1)/2)%3]})()");
+            const validateBatch=async count=>{
+                const got=await h.js(`(() => {
+                    const lanes=[...document.querySelectorAll('.recruit-lanes .recruit-reel')], cards=[...document.querySelectorAll('.recruit-results.is-cards li')];
+                    return {lanes:lanes.map((reel,i)=>{
+                        const track=reel.querySelector('.recruit-track'), a=track.getAnimations()[0], marker=reel.querySelector('.recruit-reel-marker');
+                        if(!a) return null;
+                        a.pause(); a.currentTime=12;
+                        const before=track.getBoundingClientRect().left;
+                        a.finish();
+                        const after=track.getBoundingClientRect().left, tile=reel.querySelector('.is-selected');
+                        const t=tile.getBoundingClientRect(), m=marker.getBoundingClientRect();
+                        return { draw:Number(reel.dataset.draw), pilot:tile.dataset.pilot, moves:after>before, centering:Math.abs(t.x+t.width/2-(m.x+m.width/2)), inView:reel.getBoundingClientRect().right<=innerWidth };
+                    }), cards:cards.map(c=>[c.dataset.pilot,!!c.querySelector('.recruit-reel-pilot')])};
+                })()`);
+                const ordered=Array.from({length:count},(_,i)=>['explorer','aurora','bastion'][i%3]);
+                assert.deepEqual(got.cards,ordered.map(id=>[id,true]));
+                assert.equal(got.lanes.length,count);
+                for(const [i,lane] of got.lanes.entries()) {
+                    assert.ok(lane?.moves && lane.centering<1 && lane.inView,JSON.stringify(lane));
+                    assert.deepEqual([lane.draw,lane.pilot],[i+1,ordered[i]]);
+                }
+            };
+            await chooseMixed();
             await click('Tirar 5 veces por 7.500 neones');
             await until(()=>h.js("document.querySelectorAll('.recruit-results .is-duplicate').length===5"),'cinco duplicados en el mismo lote');
+            await validateBatch(5);
             assert.equal(await text(h,'wallet'),'15.750');
+            if(process.env.NEON_PILOTS_PREVIEW) { await delay(1550); await h.shot(process.env.NEON_PILOTS_PREVIEW+'-lote5.png'); }
+            await chooseMixed();
+            await h.viewport(380,700);
             await click('Tirar 10 veces por 15.000 neones');
             await until(()=>h.js("document.querySelectorAll('.recruit-results .is-duplicate').length===10"),'diez duplicados en el mismo lote');
+            await validateBatch(10);
             assert.equal(await text(h,'wallet'),'5.250');
             assert.ok(await h.js("document.querySelector('.recruit-summary').textContent.includes('Devuelto: 4.500')"));
-            if(process.env.NEON_PILOTS_PREVIEW) { await delay(1450); await h.shot(process.env.NEON_PILOTS_PREVIEW+'-lote.png'); }
+            if(process.env.NEON_PILOTS_PREVIEW) {
+                await delay(1550); await h.shot(process.env.NEON_PILOTS_PREVIEW+'-lote10-movil.png');
+                await h.viewport(1360,1000); await h.shot(process.env.NEON_PILOTS_PREVIEW+'-lote.png');
+            }
+            await h.viewport(1200,810);
             await click('Ver piloto');
             assert.equal(await h.js("document.querySelectorAll('.pilot-collection-card').length"),5);
             await h.viewport(380,700);
