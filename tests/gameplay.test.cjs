@@ -807,3 +807,34 @@ test('seven batches include three low-XP reinforcements, preserve each seat, and
     assert.equal(a.reinforcementXp,80);
     assert.equal(b.xp,0);assert.equal(g.grantXp(b,1,true),0);assert.equal(b.reinforcementXp,8);
 });
+
+test('all weapon zones telegraph bounded boarding guards, rotate leaders and preserve original weapon rewards',()=>{
+    for(const [variant,weapon,leaderCount] of [['crucible','rockets',2],['verdigris','burst',2],['abyss','lance',2],['prism','scatter',1]]) {
+        const { g }=setup();g.start(variant==='prism'?'local':'solo',42);
+        g.enterShip({id:'deck-test-'+variant,x:2000,y:20,r:54,variant});
+        const start=g.get(), leaders=new Set();
+        for(const p of start.players) {p.inv=1000;p.shoot=1000;}
+        let max=0, warned=false, fought=false, age=0;
+        for(let tick=0;tick<1500;tick++) {
+            g.update(.055);age+=.055;
+            const f=g.get();
+            assert.ok(f.arena?.ship,variant+' still underway');
+            warned ||= !!f.boss.deck.mark;
+            max=Math.max(max,f.E.length);
+            for(const e of f.E) if(e.deckGuard) {
+                leaders.add(e.deckGuard);
+                if(e.deckWarning||e.deckBeam)fought=true;
+            }
+            if(f.boss.deck.serial>=5 && f.E.length && age>13+f.boss.deck.serial*11)f.E.forEach(e=>e.hp=0);
+            else if(f.E.length && Math.floor(age/13)>Math.floor((age-.055)/13))f.E.forEach(e=>e.hp=0);
+        }
+        assert.ok(warned&&fought,variant+' emits both deployment and attack marks');
+        assert.equal(leaders.size,leaderCount,variant+' naturally rotates the full pool');
+        assert.equal(g.get().boss.deck.serial,5);
+        assert.ok(max>1&&max<=8);
+        assert.equal(g.get().G.length,0,'escorts do not emit farmable XP');
+        const f=g.get();g.dmg(f.boss,f.boss.hp+10,f.P);g.update(.055);
+        assert.ok(!g.get().riftMode);
+        assert.ok(g.get().players.every(p=>p.weapon===weapon),variant+' gives its original primary');
+    }
+});

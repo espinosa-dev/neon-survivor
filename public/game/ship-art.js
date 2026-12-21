@@ -277,5 +277,50 @@
     }
     function drawShip(ctx,x,y,r,id,time=0) {return stamp(ctx,id,'hull',x,y,r,time);}
     function drawBoss(ctx,x,y,r,id,time=0) {return stamp(ctx,id,'boss',x,y,r,time);}
-    window.NeonShipArt=Object.freeze({THEMES,drawInterior,drawShip,drawBoss});
+    const guardOutlines=Object.freeze({
+        bulk:[[-22,-15],[-13,-22],[13,-22],[22,-15],[20,12],[12,21],[-12,21],[-20,12]],
+        claws:[[-23,-18],[-13,-17],[-6,-7],[6,-7],[13,-17],[23,-18],[20,5],[12,14],[6,22],[-6,22],[-12,14],[-20,5]],
+        spores:[[-20,-9],[-13,-17],[-5,-14],[0,-23],[5,-14],[13,-17],[20,-9],[20,9],[10,14],[4,21],[-4,21],[-10,14],[-20,9]],
+        shell:[[-19,-19],[19,-19],[23,-10],[17,9],[0,23],[-17,9],[-23,-10]],
+        needle:[[-17,-10],[-5,-15],[0,-26],[5,-15],[17,-10],[20,1],[9,9],[4,13],[0,23],[-4,13],[-9,9],[-20,1]],
+        veil:[[-15,-19],[-6,-23],[8,-21],[16,-14],[21,8],[21,20],[12,15],[7,23],[0,15],[-6,21],[-12,14],[-22,19],[-19,0]],
+        diamond:[[0,-24],[9,-14],[11,-7],[23,-5],[22,4],[12,7],[9,14],[0,23],[-9,14],[-11,7],[-23,4],[-22,-5],[-11,-7],[-9,-14]]
+    });
+    function drawDeckGuard(ctx,e,time=0) {
+        const card=window.NeonShipEncounters?.crewGuards[e.deckGuard], painter=A()?.artPainter;
+        if(!card||!painter||typeof ctx.drawImage!=='function')return false;
+        const {color,mesh}=card, outline=guardOutlines[mesh], flash=e.hit>0;
+        const stamp=baked('deck-guard:'+e.deckGuard+':'+Number(flash),56,56,g=>{
+            const p=painter(g,56), ink='#0b1021', chassis='#27263d', recess='#171b2c', hot=flash?'#ffffff':color;
+            p.poly(outline,ink);
+            p.poly(outline.map(([x,y])=>[x*.86,y*.86]),chassis);
+            for(let i=0;i<outline.length;i++){
+                const [x,y]=outline[i], [xx,yy]=outline[(i+1)%outline.length];
+                p.line(x*.83,y*.83,xx*.83,yy*.83,i%2?hot:recess,i%2?1:2);
+            }
+            if(mesh==='bulk') {
+                for(const x of [-16,11]){p.rect(x,-12,6,24,recess);p.rect(x+1,-9,4,12,hot);}
+                p.rect(-7,5,14,9,ink);for(let i=-5;i<6;i+=3)p.line(i,7,i,11,hot);
+            } else if(mesh==='claws'){
+                for(const x of [-1,1]){p.line(x*17,-12,x*12,6,hot,3);p.line(x*17,4,x*7,16,hot,2);}
+            } else if(mesh==='spores'){
+                for(const [x,y] of [[-13,-3],[13,-3],[0,-11],[0,11]]){p.ellipse(x,y,4,5,ink);p.ellipse(x,y,2,3,hot);p.dot(x,y-2,'#fffedb');}
+            } else if(mesh==='shell'){
+                p.poly([[-13,-9],[13,-9],[10,6],[0,15],[-10,6]],ink);
+                p.line(-10,-8,-7,4,hot,3);p.line(10,-8,7,4,hot,3);p.line(0,6,0,12,hot);
+            } else if(mesh==='needle'){
+                p.line(0,-21,0,15,hot,3);p.line(-13,-3,-5,2,hot,2);p.line(13,-3,5,2,hot,2);
+            } else if(mesh==='veil'){
+                for(const x of [-11,-5,5,11])p.line(x,3,x*1.35,13,hot,2);
+            } else {
+                for(const [x,y] of [[-14,0],[14,0],[0,-13],[0,12]]) p.poly([[x-4,y],[x,y-4],[x+4,y],[x,y+4]],hot);
+            }
+            p.ellipse(0,-2,7,5,ink);p.rect(-4,-3,9,3,hot);p.rect(-2,-3,5,1,'#faf6ff');
+        });
+        if(!stamp)return false;
+        const size=Math.round(e.r*2.7), bob=Math.round(Math.sin(time*5+e.ph*.2)*2);
+        ctx.save();ctx.imageSmoothingEnabled=false;
+        ctx.drawImage(stamp,round(e.x-size/2),round(e.y-size/2+bob),size,size);ctx.restore();return true;
+    }
+    window.NeonShipArt=Object.freeze({THEMES,drawInterior,drawShip,drawBoss,drawDeckGuard});
 })();

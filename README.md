@@ -35,7 +35,7 @@ Capturas de esta versión, tomadas en Chrome con un perfil de prueba aislado. [C
 
 [Lote de cinco tiradas](docs/media/actual/reclutamiento-lote5.webp) · [Lote de diez en móvil](docs/media/actual/reclutamiento-lote-movil.webp). [Personalización por piezas en móvil](docs/media/actual/pilotos-editor-movil.webp).
 
-También: [portada en móvil](docs/media/actual/hangar-movil.webp), [mejoras permanentes](docs/media/actual/mejoras.webp), [selector de habilidades iniciales por icono](docs/media/actual/mejoras-habilidades-iconos.webp), [ajustes](docs/media/actual/ajustes.webp) y [cuenta](docs/media/actual/cuenta.webp).
+También: [portada en móvil](docs/media/actual/hangar-movil.webp), [mejoras permanentes](docs/media/actual/mejoras.webp), [selector de habilidades iniciales por icono](docs/media/actual/mejoras-habilidades-iconos.webp), [selector de armas por iconos](docs/media/actual/mejoras-armas-iconos.webp), [ajustes](docs/media/actual/ajustes.webp) y [cuenta](docs/media/actual/cuenta.webp).
 
 ### Bestiario del Vacío
 
@@ -66,7 +66,7 @@ Puedes tirar **×1, ×5 o ×10**: necesitas el saldo completo del lote antes de 
 | **Vector** | Postcombustión, impulso con estela dañina | Agujas de plasma | Impulsor, cadencia temporal |
 | **Arpón** | Ancla de caza, atrae blancos comunes | Lanza violeta | Núcleo perforante, perforación temporal |
 
-En **Taquilla**, selecciona un piloto de la colección. Debajo de su vista previa tienes **Equipar** y **Personalizar** para los que ya has reclutado. Los bloqueados se pueden inspeccionar y enlazan a Reclutamiento. El editor mantiene el piloto ampliado a la izquierda y los colores de casco, peto, botas y visor, el estampado y la forma a la derecha. En móvil la vista previa queda arriba. Los colores por pieza son también independientes en los especialistas. En teclado compartido, cada uno puede seleccionar su piloto. Los cuatro nuevos tienen **seis habilidades exclusivas**, formas, colores y estampados propios. Las ranuras, las exclusiones, el selector de arma, Autohabilidad y las ocho mejoras de cinco niveles se guardan **por piloto**; solo el saldo se comparte. Algunas mejoras son más potentes en su especialidad (p. ej., blindaje para Bastión y regeneración para Aurora).
+En **Taquilla**, selecciona un piloto de la colección. Debajo de su vista previa tienes **Equipar** y **Personalizar** para los que ya has reclutado. Los bloqueados se pueden inspeccionar y enlazan a Reclutamiento. El editor mantiene el piloto ampliado a la izquierda y los colores de casco, peto, botas y visor, el estampado y la forma a la derecha. En móvil la vista previa queda arriba. Todos usan el mismo editor que Explorador, con pestañas y el flujo **Probar → Equipar**, sin perder sus diseños propios ni cambiar las compras. En teclado compartido, cada uno puede seleccionar su piloto. Los cuatro nuevos tienen **seis habilidades exclusivas**, formas, colores y estampados propios. Las ranuras, las exclusiones, el selector de arma, Autohabilidad y las ocho mejoras de cinco niveles se guardan **por piloto**; solo el saldo se comparte. Algunas mejoras son más potentes en su especialidad (p. ej., blindaje para Bastión y regeneración para Aurora).
 
 [Ver aquí las 44 habilidades de los cinco pilotos](#habilidades-y-armas-en-píxeles) o consulta la [guía ampliada de especialistas](docs/PILOTOS.md).
 
@@ -87,13 +87,13 @@ Abre [la fuente de las láminas](docs/media/render-atlas.html) en tu navegador p
 
 ### Hangar
 
-El fondo del hangar muestra un eclipse ámbar y una nebulosa turquesa, con movimiento suave que respeta la preferencia del sistema para reducir animaciones. **Jugar** abre la portada centrada con los modos individual, teclado compartido y red. La barra superior izquierda lleva a **Tienda**, **Taquilla**, **Mejoras**, **Misiones**, **Ranking** o **Partidas**. El saldo, **Cuenta** y **Ajustes** quedan arriba a la derecha. Cada módulo usa el espacio central completo y **Esc** vuelve a la portada. Las salas en red siguen abriéndose en un diálogo propio.
+En el fondo del hangar, Explorador y Bastión combaten juntos contra cinco enemigos entre el eclipse y la nebulosa. Si el sistema pide reducir el movimiento, el fondo se queda en un fotograma fijo. **Jugar** abre la portada centrada con los modos individual, teclado compartido y red. La barra superior izquierda lleva a **Tienda**, **Taquilla**, **Mejoras**, **Misiones**, **Ranking** o **Partidas**. El saldo, **Cuenta** y **Ajustes** quedan arriba a la derecha. Cada módulo usa el espacio central completo y **Esc** vuelve a la portada. Las salas en red siguen abriéndose en un diálogo propio.
 
 | Módulo | Qué encontrarás |
 | --- | --- |
 | Tienda | Ruleta de reclutamiento con lotes y devolución por repetidos, y conjuntos de Explorador. Acceso a la taquilla para probártelos. El especial **Nochebuena** se desbloquea por **2.000 neones**. El saldo global de neones se ve arriba junto a la cuenta. |
 | Taquilla | Prueba el traje en la vista previa sin comprar ni equipar. Mezcla colores de casco, peto, botas y visor con un estampado y una forma del traje. Los cambios se acumulan en la vista previa; desbloquea con neones y equipa por separado. El traje original viene incluido. El piloto y los selectores quedan visibles mientras desplazas el catálogo. |
-| Mejoras | Consulta el piloto equipado y compra mejoras permanentes. Debajo de las habilidades iniciales puedes desbloquear «Elegir arma principal» por 10.000 neones. También puedes desbloquear «Autohabilidad» por 3.000 neones para lanzar las habilidades al terminar la recarga. Equipamiento e interruptor se aplican a la siguiente partida; cambiar después es gratis. También puedes desbloquear **Exclusión 1** y **Exclusión 2** para quitar habilidades del sorteo de la próxima partida. |
+| Mejoras | Consulta el piloto equipado y compra mejoras permanentes. El **Explorador** puede equipar cualquiera de sus **20 habilidades propias** en las ranuras iniciales desbloqueadas. Debajo puedes desbloquear «Elegir arma principal» por 10.000 neones y seleccionar un arma por su icono. También puedes desbloquear «Autohabilidad» por 3.000 neones para lanzar las habilidades al terminar la recarga. Equipamiento e interruptor se aplican a la siguiente partida; cambiar después es gratis. También puedes desbloquear **Exclusión 1** y **Exclusión 2** para quitar habilidades del sorteo de la próxima partida. |
 | Misiones | Cuatro contratos diarios y cuatro semanales, con 19 variantes en total. Además de bajas y rupturas, hay objetivos de daño, habilidades, proyectiles, puntuación, nivel y Ecos de La Eternidad. Reclama sus neones desde el hangar. |
 | Ranking | Clasificaciones por partida: un piloto puede ocupar varias posiciones. |
 | Partidas | Registro privado de las 10 últimas partidas con daño, tiempo, neones y resultado. |
@@ -114,6 +114,20 @@ Las oleadas normales duran 33 segundos. La frecuencia prevista sigue en **×1,75
 [Tope de enemigos en las 37 oleadas, por tamaño de tripulación (CSV)](docs/TOPES_OLEADAS.csv).
 
 Los tres primeros ascensos conservan su coste; a partir del nivel 4 se pide aproximadamente un 12 % más de XP, con el redondeo del juego. En oleadas normales, los grupos de refuerzo añadidos dan menos XP desde ese mismo nivel. Las arenas especiales mantienen su propio ritmo.
+
+### Grieta espacial
+
+Al **10:00** del vuelo normal aparece **«Alerta · Ruptura espacial inminente»**, con cinco segundos para prepararte. **Arconte Prisma**, **Mandíbula Abisal** y **Tejedora Nula** entran en el mapa y se suman a la oleada, que sigue activa. El HUD cuenta cuántos quedan. No hay que entrar en un portal: cuando derrotas a los tres, cada piloto conectado elige una de estas mejoras solo para esa partida:
+
+| Mejora especial | Efecto |
+| --- | --- |
+| Arsenal prismático | +45 % del daño inicial y +1 perforación. |
+| Blindaje abisal | +35 % de vida máxima inicial, curación por esa cantidad y un 12 % menos de daño tras el blindaje previo. |
+| Resonancia nula | +25 % a la tasa de recarga y +15 % de velocidad inicial. |
+
+| Aviso | Jefes durante la oleada | Botín |
+| --- | --- | --- |
+| [![Aviso de ruptura espacial](docs/media/actual/grieta-aviso.webp)](docs/media/actual/grieta-aviso.webp) | [![Los tres jefes se suman a la oleada](docs/media/actual/grieta-combate.webp)](docs/media/actual/grieta-combate.webp) | [![Elección de mejora especial de la incursión](docs/media/actual/grieta-botin.webp)](docs/media/actual/grieta-botin.webp) |
 
 ### Habilidades y armas en píxeles
 
@@ -270,7 +284,18 @@ Sal del área inicial para descubrir naves a la deriva. Entra por el centro de u
 
 [![Cuatro naves, sus jefes y armas de abordaje](docs/media/espacio-abordajes.webp)](docs/media/espacio-abordajes.webp)
 
-Capturas de combate: [Forja Nómada](docs/media/ships/abordaje-crucible.png) · [Arca Verdín](docs/media/ships/abordaje-verdigris.png) · [Eco Abisal](docs/media/ships/abordaje-abyss.png) · [Prisma Fugitivo](docs/media/ships/abordaje-prism.png).
+Cada cubierta tiene **secuaces pequeños** y **un subjefe a la vez**, junto al jefe principal. Los refuerzos son limitados y llegan mediante avisos en el suelo. No entregan botín repetible ni sustituyen el arma original de la nave.
+
+| Nave | Subjefes | Ataques |
+| --- | --- | --- |
+| Forja Nómada | Mariscal de Escoria, Sabueso de Brasas | Mortero y proyectiles en cruz; fuego curvo y explosión cercana. |
+| Arca Verdín | Micelio Cobre, Corteza Centinela | Anillo venenoso, esporas retardadas y abanicos de espinas. |
+| Eco Abisal | Sastre Abisal, Espectro de Fosa | Haz de agujas, fisuras marcadas y proyectiles guiados. |
+| Prisma Fugitivo | Arlequín de Cristal | Abanicos curvos, anillos y haz de refracción. |
+
+[![Siete subjefes de abordaje con sus sprites del juego](docs/media/bestiario-abordajes.webp)](docs/media/bestiario-abordajes.webp)
+
+Capturas de combate: [Forja Nómada](docs/media/actual/abordaje-forja.webp) · [Arca Verdín](docs/media/actual/abordaje-arca.webp) · [Eco Abisal](docs/media/actual/abordaje-eco.webp) · [Prisma Fugitivo](docs/media/actual/abordaje-prisma.webp).
 
 El arma sustituye el disparo automático durante la run y se instala al ganar; no ocupa una ranura de habilidad ni modifica el traje. Otra victoria de abordaje puede cambiarla. Al empezar otra partida recuperas el arma configurada en el hangar, o el Pulsador si no has elegido otra.
 

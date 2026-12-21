@@ -77,3 +77,34 @@ test('alternate primaries have genuinely different shooting profiles', () => {
     assert.equal(new Set(Object.values(S.variants).map(v => v.weapon)).size, 4);
     assert.ok(Object.values(S.variants).every(v => S.firePlan(v.weapon) !== standard));
 });
+
+test('seven named deck lieutenants rotate across the original four weapons with finite escorts',()=>{
+    assert.equal(Object.keys(S.crewGuards).length,7);
+    const groups=['crucible','verdigris','abyss','prism'], roster=new Set(), shapes=new Set();
+    assert.deepEqual(groups.map(id=>S.variants[id].weapon),['rockets','burst','lance','scatter']);
+    for(const id of groups) {
+        const cards=Array.from({length:5},(_,serial)=>S.deckPlan(id,0,1,serial));
+        assert.equal(new Set(cards.map(c=>c.leader)).size,id==='prism'?1:2);
+        assert.ok(cards.every(c=>c.maxWaves===5&&c.batch===2&&c.cap>=4&&c.cap<=5&&c.escort.length===3));
+        const team=S.deckPlan(id,2,4,0);
+        assert.ok(team.cap<=8&&team.batch<=4&&team.gap>8);
+        for(const c of cards)roster.add(c.leader);
+    }
+    assert.equal(roster.size,7);
+    for(const id of roster) {
+        const def=S.crewGuards[id];shapes.add(def.mesh);
+        const attacks=Array.from({length:def.moves.length},(_,serial)=>S.deckGuardPlan(id,serial,2));
+        assert.equal(new Set(attacks.map(a=>a.id)).size,def.moves.length);
+        for(const a of attacks) {
+            assert.ok(a.windup>=.54 && a.recovery>=3 && a.damage<=15);
+            if(a.shape==='fan'||a.shape==='ring') {
+                const shots=S.pattern(a,.45); assert.equal(shots.length,a.count);
+                if(a.curve)assert.ok(shots.every(s=>s.curve===a.curve));
+                if(a.turn)assert.ok(shots.every(s=>s.turn===a.turn));
+            }
+        }
+        const steer=S.deckGuardStep({deckGuard:id,ph:1,deckSide:1},240,20,.02);
+        assert.ok(Number.isFinite(steer.x)&&Number.isFinite(steer.y) && Math.hypot(steer.x,steer.y)>0);
+    }
+    assert.equal(shapes.size,7);
+});

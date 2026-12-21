@@ -76,3 +76,13 @@ test('a full four-pilot wave reaches remote guests without exceeding the LAN and
     assert.ok(decoded.E.some(e=>e.supportMark?.kind==='shield'));
     assert.equal(Wire.unpack({...blank(),wire:1,E:[[1,10,20,'tank',15,22,30,'#abcdef',0,0,9]]}).E[0].flightX,0);
 });
+
+test('weapon-zone lieutenants expose their cast marks and beam to coop guests',()=>{
+    const crew=[{id:0,x:0,y:0,hp:100}], frame=blank();
+    const deckWarning={left:.68,plan:{shape:'beam',radius:425},x:50,y:45};
+    frame.E=[{x:50,y:45,r:18,t:'oracle',deckGuard:'stitch',deckWarning,deckBeam:{...deckWarning,left:.17}}];
+    const view=Wire.unpack(JSON.parse(JSON.stringify(Wire.makePacker().pack(frame,crew))));
+    assert.equal(view.E[0].deckGuard,'stitch');
+    assert.deepEqual(view.E[0].deckWarning,deckWarning);
+    assert.deepEqual(view.E[0].deckBeam,frame.E[0].deckBeam);
+});

@@ -188,19 +188,19 @@
     return doAction(async()=>{
       if(id==='explorer'||!ownedPilots().includes(id)||!['color','helmet','body','boots','visor','pattern','shape'].includes(field)) throw Error('Aspecto no disponible.');
       if(Cosmetics.normalizePilotLook?.(id, { [field]:value })?.[field]!==value) throw Error('Aspecto no disponible.');
-      if(lockerEditing===id) {
-        const c=$('hangarBody').querySelector?.('.specialist-workbench .class-appearance-preview canvas');
-        if(c?.getContext) paintAvatar(c,Cosmetics.fullSet('default'),230,id,{...pilotLook(id),[field]:value});
-      }
       if(isCloud()) await applyReceipt(()=>cloud().configurePilot(id,'look',field,value));
       else await guestPilotAction(base=>{
         if(!base.pilotConfigs[id]) throw Error('Piloto no disponible.');
         const cfg=base.pilotConfigs[id]; cfg.pilotLook={...cfg.pilotLook,[field]:value};
         commitPilotGuest(base);
       });
+      if(lockerEditing===id && specialistPreview?.[field]===value) {
+        const remaining={...specialistPreview}; delete remaining[field];
+        specialistPreview=Object.keys(remaining).length ? remaining : null;
+      }
       return '';
     })().then(()=>{
-      if(lockerEditing===id&&(panel==='locker'||panel==='pilots')) $('hangarBody').querySelector?.('[data-look-slot="'+field+'"][data-look-value="'+value+'"]')?.focus?.({preventScroll:true});
+      if(lockerEditing===id&&(panel==='locker'||panel==='pilots')) $('hangarBody').querySelector?.('[data-try-look="'+value+'"]')?.focus?.({preventScroll:true});
     });
   }
   function specialtyConfig(action,slot,value) {
@@ -644,7 +644,7 @@
       return skinItem(id, skin, put(elem('div','seasonal-actions'),c,price,action));
     })];
   }
-  let suitSlot = 'set', suitPreview = null;
+  let suitSlot = 'set', suitPreview = null, specialistPreview = null;
   const Cosmetics = window.NeonSuits;
   function paintAvatar(c, suit, size, pilotClass='explorer',pilotLook) {
     const ctx = c?.getContext?.('2d'); if (!ctx) return;
@@ -717,16 +717,24 @@
     paintAvatar(c, equippedPilotSuit(p), 90, pilotClass(), pilotLook());
     return put(elem('section','pilot-summary'),elem('h3','','PILOTO EQUIPADO'),c,elem('h4','','ESTADÍSTICAS DE INICIO'),list)
   }
-  function lockerEditor(p) {
-    const card = put(elem('section','suit-editor'), elem('h3','','PERSONALIZAR TRAJE'));
-    const tabs = elem('div', 'suit-tabs');
-    for (const [id,label] of [['set','Conjuntos'],...Object.entries(Cosmetics.slots)]) {
-      const tab = button(label, () => { suitSlot = id; render(true); });
-      tab.setAttribute('aria-pressed', String(suitSlot === id));tabs.append(tab)
+  const SPECIALIST_SLOTS = [['helmet','Casco'],['body','Peto'],['boots','Botas'],['visor','Visor'],['pattern','Estampado'],['shape','Forma']];
+  function suitWorkbench(categories) {
+    const card=put(elem('section','suit-editor'),elem('h3','','PERSONALIZAR TRAJE'));
+    const tabs=elem('div','suit-tabs');
+    tabs.setAttribute('role','group'); tabs.setAttribute('aria-label','Categorías del traje');
+    for(const [id,label] of categories) {
+      const tab=button(label,()=>{
+        suitSlot=id;render(true);
+        $('hangarBody').querySelector?.('[data-suit-tab="'+id+'"]')?.focus?.({preventScroll:true});
+      });
+      tab.dataset.suitTab=id;tab.setAttribute('aria-pressed',String(suitSlot===id));tabs.append(tab);
     }
-    const items = elem('div','suit-options');
-    items.tabIndex = 0; items.setAttribute('role','region'); items.setAttribute('aria-label','Opciones de traje');
-    card.append(tabs,items);
+    const items=elem('div','suit-options');
+    items.tabIndex=0;items.setAttribute('role','region');items.setAttribute('aria-label','Opciones de traje');
+    return [put(card,tabs,items),items];
+  }
+  function lockerEditor(p) {
+    const [card,items]=suitWorkbench([['set','Conjuntos'],...Object.entries(Cosmetics.slots)]);
     if (suitSlot === 'set') {
       items.append(elem('p','module-caption','Combina colores, estampados y formas en la vista previa sin gastar neones.'));
       for (const [id, skin] of Object.entries(SKINS)) {
@@ -774,12 +782,13 @@
   function showLockerEditor(id) {
     if (!ownedPilots().includes(id)) return;
     lockerEditing = id;
-    suitPreview = null;
+    suitSlot=id==='explorer'?'set':'helmet';
+    suitPreview = specialistPreview = null;
     render(true);
     $('hangarBody').querySelector?.('.locker-back')?.focus?.({preventScroll:true});
   }
   function closeLockerEditor() {
-    lockerEditing=null; suitPreview=null; render(true); focusRosterCard(rosterFocus);
+    lockerEditing=null; suitPreview=specialistPreview=null; render(true); focusRosterCard(rosterFocus);
   }
   function focusRosterCard(id) {
     if(id) $('hangarBody').querySelector?.('[data-roster-pilot="'+id+'"]')?.focus?.({preventScroll:true});
@@ -789,37 +798,50 @@
     if (!id || !ownedPilots().includes(id)) { lockerEditing=null; return renderPilots(); }
     const back=button('← Volver a la colección',closeLockerEditor,'tile-btn locker-back');
     const header=put(elem('div','pilot-roster-link locker-editor-header'),back,elem('span','','PERSONALIZAR · '+Pilots.get(id).name));
-    if(id!=='explorer') return [header,renderPilotAppearance(id,true)];
     const p=profile();
-    return [header,put(elem('div','locker-layout'),lockerPreview(p),lockerEditor(p))];
+    if(id!=='explorer' && !SPECIALIST_SLOTS.some(([key])=>key===suitSlot)) suitSlot='helmet';
+    return [header,put(elem('div','locker-layout'),id==='explorer'?lockerPreview(p):specialistPortrait(id),id==='explorer'?lockerEditor(p):renderSpecialistEditor(id))];
   }
-  function renderPilotAppearance(id, unlocked) {
-    const variants=Cosmetics.pilotLooks?.[id];
-    if(!variants) return put(elem('section','class-appearance'),pilotFigure(id,'class-appearance-preview',unlocked?'DISEÑO ACTUAL':'VISTA PREVIA · BLOQUEADO'),elem('p','module-caption','Este piloto usa los aspectos de la Taquilla.'));
-    const figure=pilotFigure(id,'class-appearance-preview',unlocked?'ASPECTO ACTUAL':'VISTA PREVIA · BLOQUEADO',true);
-    const look=pilotLook(id), choices=elem('div','class-appearance-controls');
-    choices.tabIndex=0;
-    choices.setAttribute('aria-label','Personalización por piezas');
-    choices.append(elem('h3','','PERSONALIZACIÓN'),elem('p','module-caption','Mezcla los colores de las piezas y elige su estampado y su forma.'));
-    const fields=[['helmet','colors','Casco'],['body','colors','Peto'],
-      ['boots','colors','Botas'],['visor','colors','Visor'],['pattern','patterns','Estampado'],['shape','shapes','Forma']];
-    for (const [field,key,label] of fields) {
-      const row=put(elem('section','class-appearance-row'),elem('b','',label));
-      row.setAttribute('aria-label',label);
-      const opts=elem('div','class-appearance-options');
-      for (const [value,item] of Object.entries(variants[key])) {
-        const name=item?.name||value, choice=pilotTab(name,look?.[field]===value,()=>setPilotLook(id,field,value));
-        choice.disabled=!unlocked;
-        choice.dataset.lookSlot=field;choice.dataset.lookValue=value;
-        choice.setAttribute('aria-label',label+': '+name);
-        if(key==='colors'&&item?.hex) {
-          choice.classList?.add('has-swatch'); choice.style?.setProperty('--pilot-swatch',item.hex);
-        }
-        opts.append(choice);
+  function specialistPortrait(id) {
+    const look={...pilotLook(id),...specialistPreview};
+    const c=elem('canvas','suit-canvas'); c.width=c.height=256;
+    c.setAttribute('role','img');c.setAttribute('aria-label',specialistPreview?'Piloto con el traje de prueba':'Piloto con el traje equipado');
+    const variant=Cosmetics.pilotLooks[id], colors=new Set(['helmet','body','boots','visor'].map(field=>variant.colors[look[field]]?.name));
+    const label=[colors.size===1?[...colors][0]:'Colores combinados',variant.shapes[look.shape]?.name,variant.patterns[look.pattern]?.name].filter(Boolean).join(' · ');
+    const caption=put(elem('figcaption'),elem('b',specialistPreview?'suit-try':'',specialistPreview?'VISTA PREVIA · SIN EQUIPAR':'TRAJE EQUIPADO'),elem('small','',label));
+    caption.setAttribute('aria-live','polite');
+    if(specialistPreview)caption.append(button('Volver al equipado',()=>{specialistPreview=null;render()}));
+    paintAvatar(c,Pilots.appearance(Cosmetics.fullSet('default'),id),226,id,look);
+    return put(elem('figure','locker-preview'),c,caption);
+  }
+  function renderSpecialistEditor(id) {
+    const [editor,items]=suitWorkbench(SPECIALIST_SLOTS), look=pilotLook(id);
+    const variant=Cosmetics.pilotLooks[id], field=suitSlot, options=variant[field==='pattern'?'patterns':field==='shape'?'shapes':'colors'];
+    const label=SPECIALIST_SLOTS.find(([key])=>key===field)[1];
+    items.append(elem('p','module-caption','Prueba el aspecto en el retrato antes de equiparlo. Los diseños de este piloto no cuestan neones.'));
+    for(const [value,item] of Object.entries(options)) {
+      const name=item?.name || value, equipped=look[field]===value, previewing=(specialistPreview?.[field] || look[field])===value;
+      const title=elem('b','specialist-option-title',name);
+      if(item?.hex) {
+        const swatch=elem('span','specialist-option-swatch'); swatch.style?.setProperty('--pilot-swatch',item.hex);
+        swatch.setAttribute('aria-hidden','true'); title.append(swatch);
       }
-      choices.append(put(row,opts));
+      const tryOn=button('Probar',()=>{
+        const next={...specialistPreview};
+        if(equipped) delete next[field]; else next[field]=value;
+        specialistPreview=Object.keys(next).length ? next : null;
+        render(); $('hangarBody').querySelector?.('[data-try-look="'+value+'"]')?.focus?.({preventScroll:true});
+      },'tile-btn');
+      tryOn.setAttribute('aria-label','Probar '+label+': '+name);
+      tryOn.setAttribute('aria-pressed',String(previewing));
+      tryOn.dataset.tryLook=value;
+      const equip=button(equipped?'Equipado':'Equipar',()=>setPilotLook(id,field,value),'tile-btn',equipped);
+      equip.dataset.lookSlot=field;equip.dataset.lookValue=value;
+      equip.setAttribute('aria-label',(equipped?'Equipado ':'Equipar ')+label+': '+name);
+      equip.setAttribute('aria-pressed',String(equipped));
+      items.append(put(elem('article','shop-item'),title,put(elem('div','suit-actions'),tryOn,equip)));
     }
-    return put(elem('section','class-appearance specialist-workbench'),figure,choices);
+    return editor;
   }
   function renderPilots() {
     if (lockerEditing) return renderLocker();
@@ -909,12 +931,12 @@
     if (art) { icon.src=art; icon.alt=''; icon.width=icon.height=32; icon.decoding='async'; }
     return icon;
   }
-  function loadoutSkillPicker(name,key,value,ids,unavailable,blocked,apply) {
-    const catalog=window.NeonSkills?.catalog || {}, selected=value || '';
+  function loadoutChoicePicker(name,key,value,ids,unavailable,blocked,apply,{catalog=window.NeonSkills?.catalog || {},iconFor=loadoutSkillIcon,clear=true,exclusive=null}={}) {
+    const selected=value || '';
     const details=elem('details','skill-loadout-picker');
     details.dataset.skillPicker=key;
     details.open=expandedSkillChoices.has(key);
-    const summary=put(elem('summary','skill-loadout-summary'),loadoutSkillIcon(selected),
+    const summary=put(elem('summary','skill-loadout-summary'),iconFor(selected),
       elem('b','',catalog[selected]?.name || 'Ninguna habilidad'),
       elem('span','skill-loadout-command','Elegir'));
     summary.setAttribute('aria-label',name+': '+(catalog[selected]?.name || 'ninguna habilidad')+'. Elegir por icono');
@@ -930,7 +952,7 @@
       if(!event.repeat)togglePicker();
     });
     const grid=elem('div','skill-loadout-grid'); grid.setAttribute('role','group'); grid.setAttribute('aria-label',name);
-    for(const id of ['',...ids]) {
+    for(const id of clear ? ['',...ids] : ids) {
       const item=catalog[id], label=item?.name || (id || 'Ninguna'), reason=blocked(id);
       const option=button('',async () => {
         if(id===selected)return;
@@ -941,9 +963,10 @@
       },'skill-loadout-option',unavailable || !!reason);
       option.dataset.skillId=id;
       option.setAttribute('aria-pressed',String(id===selected));
-      option.setAttribute('aria-label',(id ? label : 'Ninguna habilidad: vaciar ranura')+(reason ? ' · '+reason : ''));
+      option.setAttribute('aria-label',(id ? label : 'Ninguna habilidad: vaciar ranura')+(reason ? ' · '+reason : '')+(id && exclusive?.(id)?' · Exclusiva del Explorador':''));
       option.title=[label,reason || item?.desc].filter(Boolean).join(' · ');
-      option.append(loadoutSkillIcon(id),elem('span','skill-loadout-name',label));
+      option.append(iconFor(id),elem('span','skill-loadout-name',label));
+      if(id && exclusive?.(id)) option.append(elem('span','skill-loadout-exclusive','Explorador'));
       if(reason) option.append(elem('span','skill-loadout-protected','No disponible'));
       grid.append(option);
     }
@@ -968,10 +991,10 @@
         const id=pilotClass();
         const ids=id==='explorer' ? Cosmetics.starterIds : customSkillIds(id);
         card.className += ' has-skill-picker';
-        card.append(loadoutSkillPicker(name,id+'-starter-'+index,p.starter[index],ids,unavailable,
+        card.append(loadoutChoicePicker(name,id+'-starter-'+index,p.starter[index],ids,unavailable,
           skill=>!skill ? '' : p.starter[1-index]===skill ? 'Elegida en la otra ranura' :
             p.skillExclusions.includes(skill) ? 'Excluida para la próxima partida' : '',
-          skill=>selectStarter(index,skill)()));
+          skill=>selectStarter(index,skill)(),{exclusive:id==='explorer'?()=>true:null}));
       }
       group.append(card);
     }
@@ -998,6 +1021,21 @@
       return id === null ? 'Selector desbloqueado. Ya puedes elegir tu arma principal.' : Ships.firePlan(id).name + ' equipada para la próxima partida.';
     });
   }
+  function primaryWeaponIcon(id) {
+    const gun=Ships.firePlan(id), svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const paths={
+      standard:'M3 9h10V7h5v2h9v3h-9v3h-5v-2H8v5H4v-5H3z M23 7h6v2h-6z',
+      rockets:'M3 9h4V6h13l6 5-6 5H7v-3H3z M1 5h4v2H1z M1 15h4v2H1z',
+      burst:'M2 5h13v3H2z M7 10h13v3H7z M12 15h13v3H12z M23 5h5v3h-5z M27 10h3v3h-3z',
+      lance:'M2 10h20V7h3V5h2v4h3v4h-3v4h-2v-2h-3v-3H2z M6 6h13v2H6z M6 14h13v2H6z',
+      scatter:'M3 9h9v6H8v3H4v-5H3z M14 10h6v3h-6z M18 6h5v2h-5z M18 14h5v2h-5z M25 3h4v2h-4z M25 17h4v2h-4z'
+    };
+    svg.setAttribute('viewBox','0 0 32 22'); svg.setAttribute('class','skill-loadout-icon weapon-choice-icon');
+    svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');svg.setAttribute('shape-rendering','crispEdges');
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d',paths[id] || paths.standard);path.setAttribute('fill',gun.color || '#82f6e8');svg.append(path);
+    return svg;
+  }
   function renderWeaponTraining(p) {
     const group = put(elem('section','starter-training loadout-training'), elem('h3','','ARMA PRINCIPAL'),
       elem('p','module-caption','Elige con qué arma empezar. Las armas de los jefes aún se pueden equipar durante la partida.'));
@@ -1008,14 +1046,11 @@
       buy.setAttribute('aria-label','Desbloquear elegir arma principal por ' + num(WEAPON_PRICE) + ' neones');
       card.append(buy);
     } else {
-      const pick = elem('select','starter-pick');
-      pick.setAttribute('aria-label','Elegir arma principal');
-      for (const [id, gun] of Object.entries(Ships.weapons)) {
-        const option = elem('option','',id==='standard' ? (Pilots.kits[pilotClass()]?.name || gun.name) : gun.name); option.value = id; pick.append(option);
-      }
-      pick.value = p.primaryWeapon;
-      pick.addEventListener('change',()=> { if (pick.value !== p.primaryWeapon) void setPrimaryWeapon(pick.value)(); });
-      card.append(pick);
+      card.className += ' has-skill-picker';
+      const id=pilotClass();
+      const catalog=Object.fromEntries(Object.entries(Ships.weapons).map(([key,gun])=>[key,{ name:key==='standard'?(Pilots.kits[id]?.name || gun.name):gun.name,desc:gun.description }]));
+      card.append(loadoutChoicePicker('Elegir arma principal',id+'-weapon',p.primaryWeapon,Object.keys(catalog),unavailable,
+        ()=>'',key=>setPrimaryWeapon(key)(),{catalog,iconFor:primaryWeaponIcon,clear:false}));
     }
     group.append(card);
     group.append(elem('p','module-caption',unavailable ? 'Disponible cuando se actualice el servidor.' : p.primaryUnlocked ? (p.primaryWeapon==='standard' && Pilots.kits[pilotClass()] ? 'Armamento propio del piloto equipado.' : Ships.firePlan(p.primaryWeapon).description) : 'Desbloqueo permanente. Cambiar de arma no cuesta neones.'));
@@ -1105,7 +1140,7 @@
         card.append(buy);
       } else {
         card.className += ' has-skill-picker';
-        card.append(loadoutSkillPicker(name,pilotClass()+'-exclude-'+index,p.skillExclusions[index],names,unavailable,
+        card.append(loadoutChoicePicker(name,pilotClass()+'-exclude-'+index,p.skillExclusions[index],names,unavailable,
           skill=>!skill ? '' : p.starter.includes(skill) ? 'Equipada como habilidad inicial' :
             p.skillExclusions[1-index]===skill ? 'Excluida en la otra ranura' : '',
           skill=>changeSkillExclusion(index,skill || null)()));
@@ -1317,7 +1352,7 @@
   function render(resetScroll = false) {
     const p = PANELS[panel]; if (!p) return;
     const body = $('hangarBody');
-    const scrollRegion = panel === 'locker' || panel === 'pilots' ? (lockerEditing && lockerEditing!=='explorer' ? '.class-appearance-controls' : '.suit-options') : panel === 'upgrades' ? '.upgrade-purchases' : null;
+    const scrollRegion = panel === 'locker' || panel === 'pilots' ? '.suit-options' : panel === 'upgrades' ? '.upgrade-purchases' : null;
     const top = !resetScroll && scrollRegion ? body.querySelector(scrollRegion)?.scrollTop : 0;
     $('hangarPanel').setAttribute('data-module',panel);
     $('hangarPanel').setAttribute('aria-label', p[0]); body.replaceChildren(...p[1]());
@@ -1342,7 +1377,7 @@
   function open(which, trigger) {
     if (!Object.hasOwn(PANELS, which)) return;
     if (panel === which && trigger) { closeModule(); return; }
-    if (panel !== which) { suitPreview = null; lockerEditing = null; }
+    if (panel !== which) { suitPreview = specialistPreview = null; lockerEditing = null; }
     if (which === 'locker' && trigger) rosterFocus = null;
     invokedBy = trigger || moduleTriggers.find(b => b.dataset.panel === which) || invokedBy;
     panel = which;
@@ -1356,7 +1391,7 @@
   }
   function closeModule(restoreFocus = true) {
     if (!panel) return;
-    panel = ''; suitPreview = null; lockerEditing = null; message('');
+    panel = ''; suitPreview = specialistPreview = null; lockerEditing = null; message('');
     const pane = $('hangarPanel');
     showDestination();
     pane.removeAttribute('data-module');
@@ -1413,7 +1448,7 @@
   for (const k of ['gameFullscreenBtn']) $(k).onclick = toggleFullscreen;
   document.addEventListener('fullscreenchange', updateFullButton);
   window.addEventListener('focus', () => { if (!busy) { drawHeader(); if (panel === 'missions') { render(); if (isCloud()) void refresh(); } } });
-  window.addEventListener('neon:account', () => { suitPreview = null; connectStatus(); if (panel === 'account' && !busy) render(); void refresh() });
+  window.addEventListener('neon:account', () => { suitPreview = specialistPreview = null; connectStatus(); if (panel === 'account' && !busy) render(); void refresh() });
   async function recordRun(result, { checkpoint = null, continuation = null } = {}) {
     const x = cleanResult(result), fullReward = Missions.runReward(x), reward = x.abandoned ? Math.floor(fullReward / 2) : fullReward;
     const output = $('rewardSummary'), owner = resumeOwner(), state = readResume(owner), localMode = ['solo','local'].includes(x.mode);

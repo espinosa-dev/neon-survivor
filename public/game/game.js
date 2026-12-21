@@ -2,6 +2,8 @@
     'use strict';
     const $ = i => document.getElementById(i), cv = $('gameCanvas'), cx = cv.getContext('2d'), SC = { menu: $('menu'), game: $('game'), end: $('endScreen') }, BK = 'neonSurvivorBest', Art = window.NeonArt, World = window.NeonWorld || Art, Skills = window.NeonSkills, Foes = window.NeonEnemies, TAU = Math.PI * 2, R = Math.random, hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
     const finalStart = Foes.finalStart;
+    const WaveRift = window.NeonWaveRift;
+    let waveRift = WaveRift?.empty(), waveRiftRemaining = 0;
     const RIFT_TIME = 90, RIFT_RADIUS = 620, RIFT_EVERY = 185, RIFT_MIN_GAP = 120;
     let drawPrefs = null;
     const prefs = () => drawPrefs || window.NeonHangar?.settings?.() || {};
@@ -89,7 +91,7 @@
         { n: 'IMÁN DE DATOS', iconId: 'magnet', d: '+20% del alcance de imán inicial.', f: () => P.mag += .2 * (P.baseStats.mag || 95) },
         { n: 'NANO-REGEN', iconId: 'regen', d: '+0,6 HP/s de regeneración.', f: () => P.regen += .6 },
         { n: 'CASCO REFORZADO', iconId: 'helmet', describe: p => { const next = helmetArmor(p); return 'Protección ' + (p.armor * 100).toFixed(1) + '% → ' + (next * 100).toFixed(1) + '% · reduce un 8% del daño restante.' }, f: () => { P.armor = helmetArmor(P); P.runUpgrades.armor = (P.runUpgrades.armor || 0) + 1 } },
-        { n: 'NÚCLEO DE RECARGA', iconId: 'recharge', d: '+8% de la tasa de recarga inicial · mínimo 2 s por habilidad.', f: () => { const n = (P.runUpgrades.cooldown || 0) + 1; P.runUpgrades.cooldown = n; P.cooldownMod = P.baseStats.cooldownMod / (1 + n * .08) } },
+        { n: 'NÚCLEO DE RECARGA', iconId: 'recharge', d: '+8% de la tasa de recarga inicial · mínimo 2 s por habilidad.', f: () => { const n = (P.runUpgrades.cooldown || 0) + 1; P.runUpgrades.cooldown = n; P.cooldownMod = P.baseStats.cooldownMod / ((1 + n * .08) * (P.riftRecharge ? 1.25 : 1)) } },
         { n: 'APRENDIZAJE TÁCTICO', iconId: 'xp', d: '+10% de la experiencia inicial ganada.', f: () => P.xpGain += .1 * (P.baseStats.xpGain || 1) }
     ];
     const WEAPON_UPS = [
@@ -127,8 +129,13 @@
         allowed: p => Skills.canFuse(p.slots, a, b), f: () => Skills.fuse(P.slots, a, b)
     });
     const baseSkillIds = Skills.poolFor?.("explorer") || Object.keys(skillRewards);
+    const INCURSION_UPS = [
+        { n:'ARSENAL PRISMÁTICO', d:'+45% del daño inicial y +1 perforación.', iconId:'cannon', incursion:true, f: () => { P.dmg += .45*P.baseStats.dmg; P.pierce++; } },
+        { n:'BLINDAJE ABISAL', d:'+35% de vida máxima inicial, curación y 12% menos daño restante.', iconId:'suit', incursion:true, f: () => { const loss = Math.max(1,Math.round(P.baseStats.max*.35)); P.max+=loss;P.hp=Math.min(P.max,P.hp+loss);P.armor=1-(1-P.armor)*.88; } },
+        { n:'RESONANCIA NULA', d:'+25% a la tasa de recarga y +15% de velocidad inicial.', iconId:'recharge', incursion:true, f: () => { P.cooldownMod /= 1.25;P.speed+=.15*P.baseStats.speed;P.riftRecharge=true; } }
+    ];
     const rewards = [...UPS, ...RIFT_UPS, ...baseSkillIds.flatMap(id => Object.values(skillRewards[id])), ...fuseRewards, fuseMenu, fuseBack, ...WEAPON_UPS,
-        ...Object.keys(skillRewards).filter(id => !baseSkillIds.includes(id)).flatMap(id => Object.values(skillRewards[id]))];
+        ...Object.keys(skillRewards).filter(id => !baseSkillIds.includes(id)).flatMap(id => Object.values(skillRewards[id])), ...INCURSION_UPS];
     const rewardOptions = list => list.map(o => ({ ...o, i: rewards.indexOf(o) }));
     function refreshLayers() { ['lvlMenu', 'pauseMenu', 'bossBar'].forEach(i => $(i).classList.add('hidden')); $('levelBanner').classList.remove('show') }
     function stellarPractice() { return mode === 'solo' && seed === World.STELLAR_TEST_SEED; }
@@ -138,7 +145,7 @@
     function start(next = 'solo', worldSeed = (R() * 0x7fffffff) | 0, coopLoadout = {}) {
         run++; mode = next; seed = next === 'solo' && wantsStellarPractice() ? World.STELLAR_TEST_SEED : worldSeed; sector = ''; remoteBrief = null; remoteKeys = {}; replicateAt = 0; netWasActive = false;
         au = au || (window.AudioContext ? new AudioContext() : null); au?.resume().catch(() => { });
-        abandonedRun = false; guestInspect = false; continuation = null; waveSpawnPacks = 0;
+        abandonedRun = false; guestInspect = false; continuation = null; waveSpawnPacks = 0; waveRift = WaveRift?.empty(); waveRiftRemaining = 0;
         wirePacker?.reset(); wireMotion?.reset(); netKeysSignature = ''; lastInputSent = -Infinity; guestFrameAt = null;
         show('game'); resize(); st = 'playing'; paused = false; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = []; keys = {}; T = 0; wave = 1; waveT = 0; kills = 0; score = 0; boss = null; spawnT = .65; shake = 0; hurtF = 0; opts = []; portal = null; arena = null; riftMode = false; riftWins = 0; mainTime = 0; nextPortalAt = RIFT_EVERY; nextPortalLevel = 7; portalGateAt = RIFT_MIN_GAP; riftPhase = ''; world = World.createRun?.(); finalStarted = false; rewarding = false; pickSerial = 0; upgradeFor = 0; rewardSeats = []; splitView = false; shipInside = ''; shipCleared = new Set(); shipRetryAt = 0; openingShip = stellarPractice() ? null : pickOpeningShip(seed); arenaLeft = 0; syncPortalHint();
         if (!stellarPractice()) try { void Promise.resolve(window.NeonCloud?.beginRun?.()).catch(console.error) } catch (e) { console.error(e) }
@@ -160,7 +167,7 @@
         if (!paused || st !== 'playing' || net || !['solo','local'].includes(mode) ||
             seed === World.STELLAR_TEST_SEED || !active().length) return null;
         return { version: 1, mode, seed, T, mainTime, wave, waveT, kills, score, spawnT, riftWins, nextPortalAt,
-            nextPortalLevel, portalGateAt, arenaLeft, shipRetryAt, pickSerial, waveSpawnPacks, players, E, B, EB, G, PK, FX, FT, RG, boss,
+            nextPortalLevel, portalGateAt, arenaLeft, shipRetryAt, pickSerial, waveSpawnPacks, waveRift, players, E, B, EB, G, PK, FX, FT, RG, boss,
             portal, arena, riftMode, riftPhase, finalStarted, shipInside, shipCleared: [...shipCleared], openingShip,
             world: world?.snapshot() };
     }
@@ -188,6 +195,7 @@
         ({ T, mainTime, wave, waveT, kills, score, spawnT, riftWins, nextPortalAt, nextPortalLevel, portalGateAt,
             arenaLeft, shipRetryAt, pickSerial, players, E, B, EB, G, PK, FX, FT, RG, boss, portal, arena, riftMode,
             riftPhase, finalStarted, shipInside, openingShip } = s);
+        waveRift = WaveRift?.restore(s.waveRift);
         waveSpawnPacks = Number.isSafeInteger(s.waveSpawnPacks) && s.waveSpawnPacks >= 0 ? s.waveSpawnPacks : 0;
         P = players[0]; shipCleared = new Set(s.shipCleared); world = World.createRun?.(); world?.restore(s.world);
         st = 'playing'; keys = {}; shake = 0; hurtF = 0; opts = []; rewarding = false; rewardSeats = []; upgradeFor = 0;
@@ -248,6 +256,8 @@
     function segHit(x1, y1, x2, y2, cx_, cy, r) { const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy, t = l ? cl(((cx_ - x1) * dx + (cy - y1) * dy) / l, 0, 1) : 0; return (cx_ - x1 - t * dx) ** 2 + (cy - y1 - t * dy) ** 2 <= r * r }
     function killE(i) {
         const e = E.splice(i, 1)[0], pilot = players.find(p => p.id === e.lastHitBy);
+        // Boarding reinforcements are pressure, not repeatable combat loot.
+        if (e.deck) { fx(e.x,e.y,e.c,12,120); sfx('hit'); return; }
         if (e.echo && pilot?.combat) pilot.combat.echoKills++;
         kills++; score += e.pt;
         if (!riftMode && !finalStarted) grantXp(pilot || (players.length === 1 ? P : null), 1, e.reinforcement);
@@ -317,11 +327,101 @@
             }
         }
     }
+    function fireDeckMove(q,w) {
+        if (q.shape === 'beam') {
+            const length=q.radius||1450, ex=w.x+Math.cos(w.angle)*length, ey=w.y+Math.sin(w.angle)*length;
+            for (const p of active()) if (segHit(w.x,w.y,ex,ey,p.x,p.y,p.r+q.width/2)) shipHit(p,q.damage,q);
+            return {...w,left:.24};
+        }
+        if (q.shape === 'circle') {
+            for (const p of active()) if (hyp(p.x-w.tx,p.y-w.ty) <= q.radius+p.r) shipHit(p,q.damage,q);
+            RG.push({x:w.tx,y:w.ty,r:q.radius*.7,max:q.radius,l:.45,c:q.color});
+        } else for (const shot of Ships.pattern(q,w.angle)) if (EB.length<230) EB.push({...shot,x:w.x,y:w.y,plan:q.id});
+        return null;
+    }
+    function deckCandidates(b,plan,serial) {
+        const pilots=active(), marks=[];
+        if (!pilots.length) return marks;
+        const wantLeader=!E.some(e=>e.deckGuard&&e.hp>0);
+        const room=Math.max(0,plan.cap-E.filter(e=>e.deck&&e.hp>0).length);
+        const count=Math.min(room,plan.batch+Number(wantLeader));
+        for(let i=0;i<24 && marks.length<count;i++) {
+            const angle=serial*.89+i*TAU/24, radius=i%2?277:352;
+            const x=Math.cos(angle)*radius, y=Math.sin(angle)*radius;
+            if (pilots.some(p=>hyp(x-p.x,y-p.y)<148) || hyp(x-b.x,y-b.y)<117 ||
+                E.some(e=>e.hp>0&&hyp(x-e.x,y-e.y)<e.r+45) || marks.some(m=>hyp(x-m.x,y-m.y)<84)) continue;
+            const lead=wantLeader&&marks.length===0;
+            marks.push({x,y,lead,key:lead?plan.leader:plan.escort[(serial+marks.length-Number(wantLeader))%plan.escort.length]});
+        }
+        return marks;
+    }
+    function tickDeckReinforcements(b,dt) {
+        const deck=b.deck;
+        if(!deck || b.hp<=0 || riftPhase!=='fight') return;
+        const plan=Ships.deckPlan(b.ship,b.ph,crewCount(),deck.serial,deck.offset);
+        if (!plan) return;
+        if(deck.mark) {
+            if((deck.mark.left-=dt)>0) return;
+            let spare=Math.max(0,plan.cap-E.filter(e=>e.deck&&e.hp>0).length);
+            for(const mark of deck.mark.points) {
+                if(spare<=0 || active().some(p=>hyp(p.x-mark.x,p.y-mark.y)<48)) continue;
+                if(mark.lead && E.some(e=>e.deckGuard&&e.hp>0)) continue;
+                const leader=mark.lead?Ships.crewGuards[mark.key]:null;
+                const type=leader?'oracle':mark.key, base=Foes.stats(type,1,0,1);
+                const hp=leader ? (leader.hp+Math.min(32,crewLevel()*.9))*(1+.27*(crewCount()-1)) : Math.min(20,Math.max(5,base.hp)+b.ph*2);
+                E.push({...base,x:mark.x,y:mark.y,hp,max:hp,t:type,r:leader?27:base.r,d:Math.min(11,base.d),
+                    c:leader?.color||plan.color,ph:0,oh:0,cd:0,hit:0,atk:1.55,deck:true,deckGuard:leader?mark.key:null,
+                    deckSide:deck.serial%2?-1:1,deckShots:0});
+                fx(mark.x,mark.y,leader?.color||plan.color,10,110);
+                spare--;
+            }
+            deck.mark=null; deck.wait=plan.gap; deck.serial++; return;
+        }
+        if(deck.serial>=plan.maxWaves || (deck.wait-=dt)>0) return;
+        const points=deckCandidates(b,plan,deck.serial);
+        if (!points.length) { deck.wait=1.6; return; }
+        deck.mark={points,left:1.05,color:plan.color};
+        tone(155,.13,'triangle',.022);
+    }
+    function tickDeckGuard(e,p,dt) {
+        if(e.deckBeam && (e.deckBeam.left-=dt)<=0)e.deckBeam=null;
+        if(e.deckWarning) {
+            if((e.deckWarning.left-=dt)<=0) {
+                const w=e.deckWarning;
+                e.deckWarning=null; e.atk=w.plan.recovery;
+                e.deckBeam=fireDeckMove(w.plan,w);
+            }
+            return;
+        }
+        const dx=p.x-e.x,dy=p.y-e.y,d=hyp(dx,dy),v=Ships.deckGuardStep(e,dx,dy);
+        glide(e,v.x,v.y,dt,9); boundArena(e);
+        if((e.atk-=dt)>0 || d>465 || boss?.warning?.left>.25) return;
+        const q=Ships.deckGuardPlan(e.deckGuard,e.deckShots++,boss?.ph||0);
+        if(!q) return;
+        const angle=Math.atan2(dy,dx);
+        clearFlight(e);
+        e.deckWarning={plan:q,left:q.windup,angle,x:e.x,y:e.y,tx:q.self?e.x:p.x,ty:q.self?e.y:p.y};
+    }
+    function drawDeckReinforcements() {
+        const mark=boss?.deck?.mark;
+        if(!mark) return;
+        cx.save(); cx.strokeStyle=mark.color; cx.fillStyle=mark.color;
+        cx.globalAlpha=.54+.25*Math.sin(T*21); cx.lineWidth=2; cx.setLineDash([6,5]);
+        for(const m of mark.points) {
+            if(!vis(m.x,m.y,32)) continue;
+            const r=m.lead?31:23;
+            cx.beginPath();cx.arc(m.x,m.y,r,0,TAU);cx.stroke();
+            cx.fillRect(Math.round(m.x-5),Math.round(m.y-1),10,2);
+            cx.fillRect(Math.round(m.x-1),Math.round(m.y-5),2,10);
+        }
+        cx.restore();
+    }
     function shipAI(b, dt) {
         b.t += dt;
         b.flash = Math.max(0, b.flash - dt);
         b.oh = Math.max(0, (b.oh || 0) - dt);
         b.ph = b.hp < b.max * .30 ? 2 : b.hp < b.max * .65 ? 1 : 0;
+        tickDeckReinforcements(b,dt);
         const p = closestPlayer(b.x, b.y);
         if (!p) return;
         const a = Math.atan2(p.y - b.y, p.x - b.x);
@@ -337,14 +437,7 @@
             const w = b.warning, q = w.plan;
             b.warning = null; b.shot = q.recovery;
             if (q.shape === 'ring' || q.shape === 'fan') b.fireFx = { angle: w.angle, until: T + .22, color: q.color };
-            if (q.shape === 'beam') {
-                const length = q.radius || 1450, ex = w.x + Math.cos(w.angle) * length, ey = w.y + Math.sin(w.angle) * length;
-                for (const t of active()) if (segHit(w.x, w.y, ex, ey, t.x, t.y, t.r + q.width / 2)) shipHit(t, q.damage, q);
-                b.afterBeam = { ...w, left: .24 };
-            } else if (q.shape === 'circle') {
-                for (const t of active()) if (hyp(t.x - w.tx, t.y - w.ty) <= q.radius + t.r) shipHit(t, q.damage, q);
-                RG.push({ x:w.tx, y:w.ty, r:q.radius * .7, max:q.radius, l:.45, c:q.color });
-            } else for (const shot of Ships.pattern(q, w.angle)) if (EB.length < 230) EB.push({ ...shot, x:w.x, y:w.y, plan:q.id });
+            const beam=fireDeckMove(q,w); if(beam)b.afterBeam=beam;
         }
         if (b.afterBeam && (b.afterBeam.left -= dt) <= 0) b.afterBeam = null;
         for (const t of active()) if (hyp(t.x - b.x, t.y - b.y) < b.r + t.r) hurt(t, 19);
@@ -425,7 +518,8 @@
             bn(boss.bodyTitle+' · ESCAPA CON VIDA'); sfx('boom');
         } else if (site) {
             const spec = Ships.variants[site.variant], hp = (spec.hp + 18 * crewLevel()) * crewCount();
-            boss = { x: 0, y: -178, r: 43, hp, max: hp, ship: site.variant, nm: spec.boss, ph: 0, serial: 0, shot: 1.6, t: 0, oh: 0, flash: 0 };
+            boss = { x: 0, y: -178, r: 43, hp, max: hp, ship: site.variant, nm: spec.boss, ph: 0, serial: 0, shot: 1.6, t: 0, oh: 0, flash: 0,
+                deck: { wait: .72, serial: 0, offset: Art.hash(Math.floor(site.x),Math.floor(site.y),seed) >>> 0, mark:null } };
             $('bossName').textContent = boss.nm; $('bossBar').classList.remove('hidden'); bn('ABORDAJE · ' + spec.name.toUpperCase());
         } else spawnBoss(riftWins % 2);
         centerCam(true); syncPortalHint();
@@ -480,6 +574,10 @@
             if (riftPhase !== 'fight') { label.textContent = riftPhase === 'loot' ? 'RECOGE EL NÚCLEO DEL JEFE' : 'ELIGE LAS MEJORAS DEL BOTÍN'; label.classList.remove('hidden'); return }
             const y = arena ? Math.max(0, Math.ceil((arena.ship ? 140 : RIFT_TIME) - (T - arena.at))) : arenaLeft, t = y === null ? 'RUPTURA · DERROTA AL JEFE' : 'RUPTURA · ' + y + ' s · DERROTA AL JEFE';
             label.textContent = t; label.classList.remove('hidden'); return
+        }
+        if (!finalStarted && (waveRift?.phase === 'warning' || waveRift?.phase === 'active')) {
+            label.textContent = waveRift.phase === 'warning' ? 'RUPTURA ESPACIAL · CONTACTO EN ' + Math.max(0,Math.ceil(waveRift.at-mainTime)) + ' s' : 'RUPTURA ESPACIAL · JEFES RESTANTES: ' + (guests() ? waveRiftRemaining : WaveRift.count(E));
+            label.classList.remove('hidden'); return;
         }
         if (!portal || !p) {
             const signal = !finalStarted && p && world?.celestialSignal?.(p.x,p.y,seed);
@@ -716,8 +814,9 @@
         ? 'Esperando a ' + new Intl.ListFormat('es', { style: 'long', type: 'conjunction' }).format(ids.map(pilotName))
         : 'Confirmando mejora…';
     function choiceMarkup(options, isRift, recipient, titleId = 'choiceTitle') {
-        const combining = options.some(o => o.fusion === 'pair'), title = combining ? 'ELIGE DOS RANURAS' : isRift ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + recipient.lvl + '!';
-        return '<section class="choice-console' + (combining ? ' choice-combining' : '') + '" data-choice-seat="' + recipient.id + '"><header><span>◆ ' + (isRift ? 'RECOMPENSA DE RUPTURA' : 'MEJORA DE COMBATE') + (players.length > 1 ? ' · ' + pilotName(recipient.id) : '') + '</span><h3 id="' + titleId + '">' + title + '</h3></header><div class="choice-rows">' + options.map((o, i) => {
+        const incursion = options.some(o => o.incursion), combining = options.some(o => o.fusion === 'pair');
+        const title = incursion ? 'BOTÍN DE LA INCURSIÓN' : combining ? 'ELIGE DOS RANURAS' : isRift ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + recipient.lvl + '!';
+        return '<section class="choice-console' + (combining ? ' choice-combining' : '') + '" data-choice-seat="' + recipient.id + '"><header><span>◆ ' + (incursion ? 'ELIGE UNA MEJORA PARA ESTA RUN' : isRift ? 'RECOMPENSA DE RUPTURA' : 'MEJORA DE COMBATE') + (players.length > 1 ? ' · ' + pilotName(recipient.id) : '') + '</span><h3 id="' + titleId + '">' + title + '</h3></header><div class="choice-rows">' + options.map((o, i) => {
             const nextRank = o.nextRank?.(recipient), maxRank = nextRank === Skills.MAX;
             const id = o.skill || o.iconId, ids = o.art?.(recipient) || (id ? [id] : []);
             const key = o.fusion === 'back' ? 'ESC' : mode === 'local' && recipient.id === 1 ? ['7','8','9','0','N5','N6'][i] : i + 1;
@@ -945,6 +1044,31 @@
         });
     }
     function mapControls(remote = false) { const set = remote ? null : prefs().controls; return set === 'wasd' ? moves.p1 : set === 'arrows' ? moves.p2 : moves.solo }
+    const incursionCues = {
+        warning:'ALERTA · RUPTURA ESPACIAL INMINENTE',
+        spawn:'RUPTURA ESPACIAL · TRES JEFES EN EL SECTOR',
+        reward:'INCURSIÓN SUPERADA · MEJORA ESPECIAL'
+    };
+    function tickWaveRift() {
+        if (!WaveRift || guests() || st !== 'playing') return;
+        const result = WaveRift.step(waveRift,{
+            time:mainTime, pilot:active()[0], blocked:!!arena || riftMode || stellarPractice(), ending:finalStarted,
+            seed, crew:crewCount(), level:crewLevel(), enemies:E, resolve:resolveBattle
+        });
+        waveRift=result.state;
+        if(!result.cue)return;
+        bn(incursionCues[result.cue]);
+        if(result.bosses){E.push(...result.bosses);sfx('boom');return;}
+        sfx('lvl');
+        if(result.cue==='reward'){
+            const recipients = players.filter(p => !p.offline);
+            if(!recipients.length)return;
+            resetUpgradeChoices(); st='levelup'; rewarding=false;
+            for(const p of recipients)pendingChoices.set(p.id,{serial:++pickSerial,options:rewardOptions(INCURSION_UPS)});
+            renderParallelChoices();
+            if(hosting())sendSnapshot();
+        }
+    }
     function update(dt) {
         T += dt; if (!riftMode) { if (!finalStarted) waveT += dt; mainTime += dt } hurtF = Math.max(0, hurtF - dt * 2); shake = Math.max(0, shake - dt * 30);
         const exposing = boss?.final && !boss.exposed && mainTime >= Foes.vulnerableAt;
@@ -984,14 +1108,15 @@
             spawnT -= dt;
             if (spawnT <= 0) {
                 const { interval, unitPack, cap, crew } = Foes.wavePlan(wave, crewCount());
-                if (E.length < cap) {
+                const normalCount = E.length - (WaveRift?.count(E) || 0);
+                if (normalCount < cap) {
                     // Preserve frame overshoot without spawning an unbounded catch-up burst.
                     spawnT = Math.max(0, spawnT + interval);
                     const whole = Math.floor(unitPack), burst = crew * (whole + (unitPack > whole && R() < unitPack - whole ? 1 : 0));
                     const pilots = crew > 1 ? active() : [], at = pilots.length > 1 ? (R() * pilots.length) | 0 : 0;
                     // Four ordinary batches plus three reinforcements replace four old batches.
                     const reinforcement = Foes.isReinforcementBatch(waveSpawnPacks++);
-                    for (let n = 0, size = Math.min(burst, cap - E.length); n < size; n++) spawn(Foes.choose(mainTime, wave, R), null, pilots.length ? pilots[(at+n) % pilots.length] : undefined, reinforcement);
+                    for (let n = 0, size = Math.min(burst, cap - normalCount); n < size; n++) spawn(Foes.choose(mainTime, wave, R), null, pilots.length ? pilots[(at+n) % pilots.length] : undefined, reinforcement);
                 } else spawnT = 0;
             }
             if (waveT >= 33) nextWave();
@@ -1001,7 +1126,15 @@
         if (arena?.failed || riftPhase === 'fight' && arena && !arena.ton && T - arena.at >= (arena.ship ? 140 : RIFT_TIME)) { returnFromRift(false); return }
         if (st === 'ended') return;
         for (let i = 0; i < E.length; i++) {
-            const e = E[i]; if (e.echo) { echoAI(e, dt); continue; } e.hit = Math.max(0, e.hit - dt); e.cd -= dt; e.oh = (e.oh || 0) - dt; e.ph += dt; const p = closestPlayer(e.x, e.y); if (!p) break; const dx = p.x - e.x, dy = p.y - e.y, d = hyp(dx, dy) || 1; if (d > Math.max(1600, Math.max(vw, vh) * 1.6)) { E.splice(i--, 1); continue } const { ux, uy, pace, contact } = Foes.steer(e, { dx, dy, d, dt }, b => { if (EB.length < 230) EB.push(b) });
+            const e = E[i];
+            if (WaveRift?.spec(e.t)) {
+                WaveRift.tickBoss(e,closestPlayer(e.x,e.y),dt,{ shot:b=>{if(EB.length<230)EB.push(b)},
+                    move:(body,x,y,step)=>glide(body,x,y,step,body.burst>0?32:11),resolve:resolveBattle,hurt });
+                continue;
+            }
+            if (e.echo) { echoAI(e, dt); continue; } e.hit = Math.max(0, e.hit - dt); e.cd -= dt; e.oh = (e.oh || 0) - dt; e.ph += dt; const p = closestPlayer(e.x, e.y); if (!p) break;
+            if(e.deckGuard) { if(e.hp>0)tickDeckGuard(e,p,dt); continue; }
+            const dx = p.x - e.x, dy = p.y - e.y, d = hyp(dx, dy) || 1; if (d > Math.max(1600, Math.max(vw, vh) * 1.6)) { E.splice(i--, 1); continue } const { ux, uy, pace, contact } = Foes.steer(e, { dx, dy, d, dt }, b => { if (EB.length < 230) EB.push(b) });
             Foes.tickSupport(e,E,dt,(target,kind,color,amount)=>{
                 fx(target.x,target.y,color,8,95);
                 if(FT.length<64) FT.push({x:target.x,y:target.y-target.r-14,
@@ -1073,6 +1206,7 @@
             else if (d > 1800) PK.splice(i, 1)
         }
         for (let i = E.length - 1; i >= 0; i--)if (E[i].hp <= 0) killE(i); if (boss && !boss.final && boss.hp <= 0) { killB(); if (st === 'levelup') return }
+        tickWaveRift();
         if (st === 'playing') choicesAfter();
         if (st === 'levelup') return;
         for (let i = FX.length - 1; i >= 0; i--) { const p = FX[i]; p.l -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .93; p.vy *= .93; if (p.l <= 0) FX.splice(i, 1) }
@@ -1127,6 +1261,17 @@
         Foes.draw(cx, { ...model, x: flight.x, y: flight.y, r: b.r * flight.scale }, t, { bob: low ? 0 : flight.bob });
     }
     function drawE(e) {
+        if (e.deckGuard) {
+            drawShipWarning(e.deckWarning); drawShipWarning(e.deckBeam,true);
+            if (vis(e.x,e.y,62)) {
+                if (!ShipArt?.drawDeckGuard?.(cx,e,T)) Foes.draw(cx,e,T,{ flash:e.hit>0 });
+                const r=e.r, ratio=cl(e.hp/e.max,0,1);
+                block(e.x-r,e.y-r-8,r*2,4,'#101122'); block(e.x-r,e.y-r-8,r*2*ratio,2,e.c);
+                cx.font='bold 11px monospace';cx.fillStyle=e.c;cx.textAlign='center';
+                cx.fillText(Ships.crewGuards[e.deckGuard]?.name||'',Math.round(e.x),Math.round(e.y-r-13));
+            }
+            return;
+        }
         if (e.supportMark && (vis(e.x,e.y,270) || vis(e.supportMark.x,e.supportMark.y,30)) ||
             e.enemyShield > 0 && vis(e.x,e.y)) Foes.drawSupport(cx,e,T);
         if (!vis(e.x, e.y)) {
@@ -1138,6 +1283,12 @@
         const velocity = hyp(e.flightX || 0, e.flightY || 0);
         if ((e.burst > 0 || !low) && velocity > 18) drawJets(e.x, e.y, Math.atan2(e.flightY,e.flightX), r * .8, e.c, e.burst > 0 ? 1.8 : .45);
         Foes.draw(cx, e, T, { bob, flip: !!near && near.x < e.x, flash: e.hit > 0 });
+        if (e.deck) {
+            for(const side of [-1,1]) {
+                block(e.x+side*(r+3)-1,e.y+r+4,3,2,e.c);
+                block(e.x+side*(r+1)-1,e.y+r+6,3,2,e.c);
+            }
+        }
         drawBossFlash(e);
         if (e.max > 4 && e.hp < e.max) { block(e.x - r, e.y - r - 9, r * 2, 4, '#090d19'); block(e.x - r, e.y - r - 9, r * 2 * Math.max(0, e.hp / e.max), 2, e.c) }
     }
@@ -1270,8 +1421,9 @@
     function drawFrame() {
         cx.save(); if (finalStarted) World.drawSky(cx, cam, vw, vh, T, prefs().graphics === 'low'); else if (boss?.darkness) Dark?.drawArena(cx, cam, vw, vh, T, prefs().graphics === 'low', boss.body); else if (shipInside && ShipArt) { cx.fillStyle = '#090d18'; cx.fillRect(0,0,vw,vh); ShipArt.drawInterior(cx, {x:-cam.x-RIFT_RADIUS,y:-cam.y-RIFT_RADIUS,w:RIFT_RADIUS*2,h:RIFT_RADIUS*2}, shipInside, T); } else if (riftMode) drawRiftField(); else World.drawWorld(cx, cam, vw, vh, seed, T);
         if (shake && prefs().shake !== false) cx.translate((R() - .5) * shake, (R() - .5) * shake);
-        cx.translate(-Math.round(cam.x), -Math.round(cam.y)); if (!riftMode && !finalStarted) world?.draw(cx, cam, vw, vh, seed, T); drawPortal(); drawLeapWarning(boss?.leap); drawFinalAttack(boss?.special); for (const e of E) if (e.leap) drawLeapWarning(e.leap, true); drawShipWarning(boss?.warning); drawShipWarning(boss?.afterBeam, true); if (boss?.darkness) Dark?.drawHazard(cx, boss, T);
+        cx.translate(-Math.round(cam.x), -Math.round(cam.y)); if (!riftMode && !finalStarted) world?.draw(cx, cam, vw, vh, seed, T); drawPortal(); drawLeapWarning(boss?.leap); drawFinalAttack(boss?.special); for (const e of E) if (e.leap) drawLeapWarning(e.leap, true); drawShipWarning(boss?.warning); drawShipWarning(boss?.afterBeam, true); drawDeckReinforcements(); if (boss?.darkness) Dark?.drawHazard(cx, boss, T);
         if (!riftMode && !finalStarted && ShipArt) for (const s of areaShips(cam.x + vw/2, cam.y + vh/2, Math.hypot(vw,vh)/2 + 120)) { if (!vis(s.x,s.y)) continue; ShipArt.drawShip(cx,s.x,s.y+Math.sin(T*1.6+s.x*.005)*4,s.r,s.variant,T); cx.fillStyle = '#e2fffd'; cx.font = 'bold 12px monospace'; cx.textAlign = 'center'; cx.fillText(Ships.variants[s.variant].name.toUpperCase(),s.x,s.y-s.r-8); }
+        if (!riftMode && !finalStarted && WaveRift && (waveRift.phase === 'warning' || mainTime-waveRift.at < 14) && vis(waveRift.x,waveRift.y,140)) WaveRift.drawGate(cx,waveRift,T,prefs().graphics==='low');
         for (const item of G) if (vis(item.x, item.y)) { const g = { ...item, y: item.y + Math.sin(T * 3 + item.x * .035) * 3 }; if (g.core) {
             const p = 7 + (Math.sin(T * 6) * 3 | 0);
             block(g.x - 12, g.y - 3, 24, 6, '#af6cfb'); block(g.x - 3, g.y - 12, 6, 24, '#af6cfb');
@@ -1298,6 +1450,7 @@
             block(b.x - 2, b.y - 2, 4, 4, '#ffdae9');
         }
         for (const e of E) {
+            if (WaveRift?.spec(e.t)) { if (vis(e.x,e.y,275)) WaveRift.drawBoss(cx,e,T,Art,vis(e.x,e.y,52)); continue; }
             const brood = Foes.echoBroods[e.brood];
             if (brood && e.broodWind) for (const mark of e.broodWind.marks) {
                 if (!vis(mark.x, mark.y, 18)) continue;
@@ -1744,7 +1897,7 @@
     function sendSnapshot(w) {
         if (!net?.isHost) return;
         const entities = wirePacker ? wirePacker.pack({ E,B,EB,G,PK,FX,FT,RG },players) : { E,B,EB,G,PK,FX,FT,RG };
-        net.send({ type: 'state', seed, st, w: typeof w === 'boolean' ? w : st === 'ended' ? $('endEyebrow').textContent === 'SEÑAL RESTABLECIDA' : null, abandoned: abandonedRun, paused, T, wave, kills, score, riftMode, finalStarted, portal, mainTime, riftWins, riftPhase, world: world?.snapshot(), rewarding, pickSerial, upgradeFor, choices: packChoices(), shipInside, shipCleared: [...shipCleared].slice(-256), arenaLeft: arena ? Math.max(0, Math.ceil((arena.ship ? 140 : RIFT_TIME) - (T - arena.at))) : 0, players, ...entities, boss, opts: opts.map(o => o.i) }, st === 'ended');
+        net.send({ type: 'state', seed, st, w: typeof w === 'boolean' ? w : st === 'ended' ? $('endEyebrow').textContent === 'SEÑAL RESTABLECIDA' : null, abandoned: abandonedRun, paused, T, wave, kills, score, riftMode, finalStarted, portal, mainTime, riftWins, riftPhase, waveRift, waveRiftRemaining:WaveRift?.count(E), world: world?.snapshot(), rewarding, pickSerial, upgradeFor, choices: packChoices(), shipInside, shipCleared: [...shipCleared].slice(-256), arenaLeft: arena ? Math.max(0, Math.ceil((arena.ship ? 140 : RIFT_TIME) - (T - arena.at))) : 0, players, ...entities, boss, opts: opts.map(o => o.i) }, st === 'ended');
     }
     function guestUpgrade(ids, choices) {
         if (Array.isArray(choices)) {
@@ -1807,6 +1960,8 @@
         wireMotion?.take(s, arrived, jumped);
         guestFrameAt = arrived; guestFrameTime = s.T;
         seed = s.seed; T = s.T; wave = s.wave; kills = s.kills; score = s.score; riftMode = !!s.riftMode; finalStarted = !!(s.finalStarted || s.boss?.final); portal = s.portal; mainTime = s.mainTime; riftWins = s.riftWins || 0; riftPhase = s.riftPhase || ''; world?.restore(s.world); rewarding = !!s.rewarding; pickSerial = s.pickSerial || 0; upgradeFor = s.upgradeFor || 0; shipInside = s.shipInside || ''; shipCleared = new Set(s.shipCleared || []); arenaLeft = s.arenaLeft || 0;
+        waveRift = WaveRift?.restore(s.waveRift);
+        waveRiftRemaining = Number.isInteger(s.waveRiftRemaining) ? cl(s.waveRiftRemaining,0,3) : (WaveRift?.count(s.E)||0);
         players = s.players; P = players[0]; E = s.E; B = s.B; EB = s.EB; G = s.G; PK = s.PK; FX = s.FX; FT = s.FT; RG = s.RG; boss = s.boss;
         if (initial || old?.rift !== riftMode || old?.final !== finalStarted) centerCam(true);
         if (old?.rift !== riftMode && riftMode) bn('ENTRANDO EN LA RUPTURA'); else if (old?.rift && !riftMode && s.st !== 'levelup') bn(riftWins > old.wins ? 'RUPTURA SUPERADA · VUELTA A LA RUN' : 'VUELTA A LA RUN · SIN RECOMPENSA');
@@ -1816,6 +1971,10 @@
         if (boss?.final && boss.special && old?.special !== boss.special.kind) bn({ ray: 'RAYO GIRATORIO', wave: 'ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR', meteors: 'LLUVIA DE METEOROS' }[boss.special.kind]);
         if (boss?.exposed && !old?.exposed) bn(exposedBanner);
         if (!old?.portal && portal) bn('AGUJERO NEGRO DETECTADO · SIGUE LA FLECHA');
+        if (!riftMode && !finalStarted && waveRift?.phase !== old?.waveRift) {
+            const cue = {warning:'warning',active:'spawn',cleared:'reward'}[waveRift?.phase];
+            if(cue)bn(incursionCues[cue]);
+        }
         if (old && old.hp > actor().hp) { hurtF = .8; shake = 7; sfx('hurt') }
         if (!old || old.paused !== s.paused) { if (s.paused) bn('EL ANFITRIÓN HA PAUSADO LA PARTIDA'); else if (old?.paused) bn('PARTIDA REANUDADA') }
         if (s.st === 'ended') { finish(!!s.w, s.abandoned === true); return }
@@ -1826,7 +1985,7 @@
             if (old?.st === 'levelup') { resetUpgradeChoices(); cv.focus?.({ preventScroll: true }); }
             $('lvlMenu').classList.add('hidden');
         }
-        remoteBrief = { wave, paused: s.paused, hp: actor().hp, pickSerial, rift: riftMode, final: finalStarted, exposed: !!boss?.exposed, special: boss?.special?.kind, portal: !!portal, wins: riftWins, st };
+        remoteBrief = { wave, paused: s.paused, hp: actor().hp, pickSerial, rift: riftMode, final: finalStarted, exposed: !!boss?.exposed, special: boss?.special?.kind, portal: !!portal, wins: riftWins, waveRift:waveRift?.phase, st };
         hurtF = Math.max(0, hurtF - .11); shake = Math.max(0, shake - 1.6);
     }
     window.addEventListener('keydown', e => {

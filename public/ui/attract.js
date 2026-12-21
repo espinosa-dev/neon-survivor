@@ -6,7 +6,6 @@
   if (!art || !menu || !ctx) return;
   const layer = document.createElement('canvas'), bg = layer.getContext('2d');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)'), seed = 527244;
-  const rgb = (r,g,b) => 'rgb('+r+','+g+','+b+')';
   let w = 450, h = 300, raf = 0, last = 0, time = 0, sc;
   const visible = () => !document.hidden && !menu.classList.contains('hidden');
   const hash = (a,b) => art.hash(a,b,seed) >>> 0;
@@ -78,18 +77,62 @@
     bg.fillStyle=shade;bg.fillRect(0,0,w,h);
     sc={portrait, stars:Array.from({length:13},(_,i)=>{const a=hash(i,650);return {x:a%w,y:(a>>>15)%h,phase:(a%107)/17};}).filter(o=>Math.abs(o.x/w-.5)>.22||Math.abs(o.y/h-.5)>.23)};
   }
-  function scout(x,y,k,t,flip=false){
-    ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(flip?-k:k,k);
-    const details=[
-      ['#040b19',-15,-2,31,6],['#071222',-10,-9,19,21],['#101d2e',-5,-8,11,18],
-      ['#254158',-14,-1,28,5],['#455f70',-8,-4,19,8],['#719095',-10,-1,18,3],
-      ['#112134',-5,-6,9,10],['#bde6d1',1,-2,8,2],['#61c4b8',-2,-3,6,3],
-      ['#d09a68',-7,-7,4,1],['#d09a68',-7,7,4,1],['#7197aa',-12,-1,4,3],
-      ['#4e9eaf',-17,1,7,2],['#8be2c8',-20,1,7,1]
-    ];
-    for(const [color,x0,y0,sw,sh] of details)px(ctx,color,x0,y0,sw,sh);
-    const tail=Math.round(7+Math.sin(t*5)*3);px(ctx,'#36697a',-20-tail,1,tail,1);
+  function glow(x,y,r,color) {
+    const light=ctx.createRadialGradient(x,y,0,x,y,r);
+    light.addColorStop(0,color+'59');light.addColorStop(1,color+'00');
+    ctx.fillStyle=light;ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  function ray(ax,ay,bx,by,v,color,thickness) {
+    const x=ax+(bx-ax)*v,y=ay+(by-ay)*v;
+    const dx=bx-ax,dy=by-ay,d=Math.hypot(dx,dy)||1;
+    ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.rotate(Math.atan2(dy,dx));
+    const trail=Math.min(17,d*.19);
+    px(ctx,color,-trail,-thickness/2,trail+3,thickness);
+    px(ctx,'#eafffe',-2,-.5,4,1);
     ctx.restore();
+  }
+  function sparks(x,y,v,color) {
+    for(let i=0;i<8;i++){
+      const angle=i*Math.PI/4+.37, r=(4+i%3*3)*v;
+      px(ctx,color,x+Math.cos(angle)*r,y+Math.sin(angle)*r,i%4===0?2:1,1);
+    }
+  }
+  function battle(t,portrait) {
+    const sprites=window.NeonSpriteArt;
+    if(!sprites)return;
+    const size=Math.max(31,Math.min(portrait?47:72,w*(portrait?.21:.109),h*.20));
+    const fly=(u,v,i)=>({x:w*u+Math.sin(t*.92+i)*size*.19,y:h*v+Math.cos(t*1.14+i*1.9)*size*.20});
+    const crew=[
+      {...fly(portrait?.19:.16,portrait?.32:.58,0),id:'explorer',art:'ion',color:'#67bafa',flip:false},
+      {...fly(portrait?.77:.81,portrait?.91:.66,1),id:'bastion',art:'default',color:'#fabb79',flip:true}
+    ];
+    const foes=[
+      {...fly(portrait?.39:.30,portrait?.23:.42,2),id:'warden',scale:.70},
+      {...fly(portrait?.48:.70,portrait?.96:.84,3),id:'shooter',scale:.61},
+      {...fly(portrait?.84:.83,portrait?.40:.33,4),id:'twister',scale:.76},
+      {...fly(portrait?.17:.11,portrait?.69:.79,5),id:'runner',scale:.51},
+      {...fly(portrait?.64:.92,portrait?.28:.49,6),id:'drone',scale:.50}
+    ];
+    crew.forEach((p,i)=>{
+      const target=foes[i], s=(t*.86+.28+i*.38)%1;
+      glow(p.x,p.y,size*.7,p.color);
+      for(let j=0;j<2;j++){
+        const v=(s+j*.41)%1;
+        if(v<.93) ray(p.x+(p.flip?-1:1)*size*.20,p.y+size*.12,target.x,target.y,v,p.color,3);
+        else sparks(target.x,target.y,(v-.92)*11,p.color);
+      }
+    });
+    foes.forEach((e,i)=>{
+      const pilot=crew[i%2],s=(t*.51+.1+i*.188)%1;
+      if(s<.9)ray(e.x,e.y,pilot.x,pilot.y,s,i%2?'#ed6591':'#f28880',2);
+      if(i<2)glow(e.x,e.y,size*.45,'#e55990');
+      sprites.drawMob(ctx,e.id,e.x,e.y,size*e.scale,{flash:i<2&&(t*.86+.28+i*.38)%1>.94});
+    });
+    crew.forEach(p=>{
+      const exhaust=p.flip?1:-1, boost=Math.round(4+Math.sin(t*7+p.x)*2);
+      for(let j=0;j<4;j++)px(ctx,j<2?p.color:'#505e87',p.x+exhaust*(size*.20+j*3+boost),p.y+size*.23+j*1.5,2,2);
+      sprites.drawPilot(ctx,p.x,p.y,p.art,t,{pilotClass:p.id,flip:p.flip,moving:false,size});
+    });
   }
   function paint(t) {
     if(!sc)return;
@@ -99,9 +142,7 @@
       const phase=t*.53+star.phase;
       if(Math.sin(phase)>.76)px(ctx,'#89b7b9',star.x,star.y,2);
     }
-    // A survey pair quietly drifts on the outer edges, kept outside the wordmark and controls.
-    scout(w*(portrait?.12:.16)+Math.sin(t*.29)*w*.028,h*(portrait?.79:.69)+Math.sin(t*.61)*h*.014,1, t);
-    scout(w*.89-Math.sin(t*.26+.6)*w*.018,h*(portrait?.75:.77)+Math.sin(t*.42+1)*h*.014,portrait?.68:.72,t+1,true);
+    battle(t,portrait);
   }
   function resize(){
     const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;

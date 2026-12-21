@@ -103,7 +103,7 @@
         }))] : [];
     }
     const shotBase = 2.2;
-    const starterIds = Object.freeze(['dash','nova','missiles','mend','blink','cryo','rail','aegis','surge','vortex','barrage','warp']);
+    const starterIds = Object.freeze(['dash','nova','missiles','mend','blink','cryo','rail','aegis','surge','vortex','barrage','warp','solar','starfall','mirror','rescue','jammer','compass','overclock','harpoon']);
     const starterPrices = Object.freeze([3000,6000]);
     function normalizeStarter(value, slots = 2) {
         const first = slots >= 1 && starterIds.includes(value?.[0]) ? value[0] : null;

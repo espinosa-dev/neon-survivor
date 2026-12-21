@@ -150,3 +150,8 @@
 .skill-loadout-protected { font-size:8px; line-height:1; color:#ffe2b7; }
 .skill-loadout-icon { display:block; width:28px; height:28px; object-fit:contain; image-rendering:pixelated; }
 .skill-loadout-glyph { display:grid; place-items:center; color:#95e1e2; font-size:20px; }
+
+.specialist-option-title { display:flex; flex-direction:row-reverse; justify-content:flex-end; align-items:center; gap:7px; }
+.specialist-option-swatch { display:inline-block; flex:none; width:15px; height:15px; background:var(--pilot-swatch); border:2px solid #d5eeff88; box-shadow:1px 1px #090f1a; }
+.skill-loadout-exclusive { color:#b6e6ff; font-size:8px; line-height:1; }
+.weapon-choice-icon { filter:drop-shadow(1px 1px #0b1325); }

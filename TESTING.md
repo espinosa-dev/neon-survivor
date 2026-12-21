@@ -114,3 +114,11 @@ En cada publicación, comprueba la galería contra la versión que se va a publi
 - `NEON_DOCS_DIR` apuntando a una carpeta y `npm run test:browser` captura portada, móvil, ranking, mejoras, exclusiones, misiones, ajustes, cuenta y el editor de Explorador.
 - `NEON_PILOTS_TEST=1` y `NEON_PILOTS_PREVIEW` como prefijo generan capturas de cinta, resultados de lote y colección/editor en escritorio y móvil. La prueba comprueba nuevos pilotos, repetidos, devoluciones, saldo y movimientos de la cinta.
 - Usa las variantes `NEON_FLIGHT_TEST`, `NEON_STELLAR_TEST` y `NEON_ETERNITY_TEST` para validar escenas de juego, y vuelve a tomar las capturas de encuentros en partidas de prueba controladas si cambia su arte o la telemetría.
+
+## Incursión y escoltas de abordaje
+
+- `NEON_BATTLE_COVER_TEST=1`: portada animada en Chrome, 390/1440 px y fotograma fijo con movimiento reducido. `NEON_BATTLE_COVER_SHOT` guarda las dos capturas.
+- `NEON_SKILL_LOADOUT_TEST=1`: selección por iconos y teclado, habilidades propias de Explorador, exclusiones y armas. `NEON_WEAPON_SHOT` guarda el nuevo selector.
+- `NEON_WAVE_RIFT_TEST=1`: aviso a 10:00, tres jefes junto a una oleada activa, botín y aplicación única. `NEON_WAVE_RIFT_SHOT` guarda aviso, combate y botín. El reloj acelerado vive solo en la copia temporal de la prueba.
+- `npm test`: los siete subjefes, su reparto por naves, los límites de escoltas y el arma original por cada abordaje; fases y ataques de la grieta.
+- `tests/supabase-explorer-starters.sql`: las ocho habilidades adicionales del Explorador se equipan por ambas rutas de la API; exclusiones, duplicados y habilidades ajenas se rechazan. Ejecutar solo en una base desechable.
