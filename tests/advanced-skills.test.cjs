@@ -166,9 +166,12 @@ test('class signatures act like their roles rather than renaming the starter ski
     h.c.boss=hunted;const x=hunted.x;h.run('harpoon_tether',4);assert.equal(hunted.x,x);
 });
 
-test('the first three XP thresholds are unchanged, then the curve requires about 12% more',()=>{
-    for(let n=0;n<50;n++) {
-        const prior=4+Math.floor(n*1.65)+Math.max(0,n-29)*2;
-        assert.equal(skills.xpForLevel(n+1),n<3?prior:Math.round(prior*1.12));
+test('each XP threshold costs one third more than the previous one, rounded up',()=>{
+    assert.deepEqual(Array.from({length:10},(_,i)=>skills.xpForLevel(i+1)),[10,14,19,26,35,47,63,84,112,150]);
+    for(let level=2;level<=100;level++) {
+        const previous=skills.xpForLevel(level-1);
+        assert.equal(skills.xpForLevel(level), previous+Math.ceil(previous/3));
     }
+    assert.equal(skills.xpForLevel(1e10),Number.MAX_SAFE_INTEGER);
+    assert.equal(skills.xpForLevel(NaN),10);
 });

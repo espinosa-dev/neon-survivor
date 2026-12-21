@@ -124,7 +124,7 @@ test('the four class wardrobes own distinct silhouettes, colors, shapes and patc
         assert.equal(bases.has(mask(base)),false,id+' must have a unique baseline');
         bases.add(mask(base));
         const dims = [Object.keys(colors).length,Object.keys(patterns).length,Object.keys(shapes).length];
-        assert.deepEqual(dims,[4,4,8]);
+        assert.deepEqual(dims,[12,4,8]);
         for(const [group, entries, signature] of [['color',colors,pixels],['pattern',patterns,pixels],['shape',shapes,mask]]) {
             const results=[];
             for(const val of Object.keys(entries)) {
@@ -138,8 +138,8 @@ test('the four class wardrobes own distinct silhouettes, colors, shapes and patc
         assert.notEqual(portrait(id,{}, {moving:true,t:.17}), base);
     }
     const aurora=S.normalizePilotLook('aurora',{color:'sakura',pattern:'bloom',shape:'halo'});
-    assert.deepEqual(aurora,{color:'sakura',helmet:'sakura',body:'sakura',boots:'sakura',visor:'sakura',pattern:'bloom',shape:'halo'});
-    const empty={color:'base',helmet:'base',body:'base',boots:'base',visor:'base',pattern:'base',shape:'base'};
+    assert.deepEqual(aurora,{color:'sakura',helmet:'sakura',body:'sakura',boots:'sakura',visor:'sakura',pattern:'bloom',shape:'halo',outfit:'none'});
+    const empty={color:'base',helmet:'base',body:'base',boots:'base',visor:'base',pattern:'base',shape:'base',outfit:'none'};
     for(const id of ['explorer','vector',undefined]) assert.deepEqual(S.normalizePilotLook(id,aurora),empty);
     assert.deepEqual(S.normalizePilotLook('aurora',{color:'sakura',helmet:'base',body:'tidal',boots:'void',visor:'__proto__'}),
         {...aurora,helmet:'base',body:'tidal',pattern:'base',shape:'base'});
@@ -237,5 +237,58 @@ test('specialist pigment covers helmet, torso and boots without touching the vis
             footprints.add(diff.map(([i])=>i).sort().join(','));
         }
         assert.equal(footprints.size,Object.keys(sets.patterns).length-1);
+    }
+});
+
+test('both costumes preserve class frames and return to the saved custom finish',()=>{
+    const {art,draws,ctx}=setup(), S=require('../public/game/suits.js');
+    const chosen={aurora:'seraph',bastion:'colossus',vector:'razor',harpoon:'longscope'};
+    const signature=new Set();
+    function stamp(pilotClass,shape,outfit,pieces='base'){
+        const keys=Object.keys(S.pilotLooks[pilotClass]?.patterns||{}), pattern=keys[1]||'stars';
+        const raw=pilotClass==='explorer'?{...S.fullSet(outfit==='none'?'default':outfit),shape,pattern}:'default';
+        assert.equal(art.drawPilot(ctx,30,30,raw,0,{pilotClass,pilotLook:{shape,outfit,pattern,color:pieces},size:45}),true);
+        return draws.at(-1)[0];
+    }
+    const coords=s=>new Set([...s.colors.keys()].map(k=>[(k%s.width)-s.width/2,Math.floor(k/s.width)-s.height/2].join(',')));
+    for(const id of ['explorer',...Object.keys(chosen)]){
+        const shape=chosen[id]||'sentinel', bare=stamp(id,shape,'none'), festive=stamp(id,shape,'holiday'), dark=stamp(id,shape,'ton-darkness');
+        const holiday=new Set(festive.colors.values()), horizon=new Set(dark.colors.values());
+        assert.ok(holiday.has(id==='explorer'?'#cf3e4c':'#b43143'),id+' festive red');
+        assert.ok(holiday.has(id==='explorer'?'#fff6da':'#fff0d6'),id+' festive lining');
+        assert.ok(horizon.has(id==='explorer'?'#ef91ff':'#e4a0f4'),id+' violet accretion');
+        const head = s=>Math.min(...[...s.colors.keys()].map(k=>Math.floor(k/s.width)-s.height/2));
+        assert.ok(head(festive)<head(bare),id+' tailored Christmas headpiece');
+        for(const [name,img] of [['holiday',festive],['ton-darkness',dark]]) {
+            const normal=coords(bare), change=coords(img), alt=coords(stamp(id,id==='explorer'?'standard':'base',name));
+            const identity=[...normal].filter(point=>change.has(point)).length/normal.size;
+            assert.ok(identity>.90,id+'/'+name+' structural identity: '+identity);
+            assert.ok([...change].filter(k=>!alt.has(k)).length>25,id+'/'+name+' keeps the selected new shape under the theme');
+            signature.add([...change].sort().join(';'));
+        }
+        assert.equal(stamp(id,shape,'none'),bare,id+' original custom parts return from cache');
+        if(id!=='explorer'){
+            const other=Object.keys(S.pilotLooks[id].colors)[1];
+            assert.notEqual(stamp(id,shape,'none',other),bare);
+            assert.equal(stamp(id,shape,'holiday',other),festive);
+            assert.equal(stamp(id,shape,'ton-darkness',other),dark);
+        }
+    }
+    assert.equal(signature.size,10,'the applied outfits still form ten distinct silhouettes');
+});
+
+test('all eight new Explorer color entries use catalog paint and are selectable per piece',()=>{
+    const {art,draws,ctx}=setup(), S=require('../public/game/suits.js');
+    const additions=Object.entries(S.colours).filter(([,v])=>v.suitVersion===5);
+    assert.equal(additions.length,8);
+    for(const [key,palette] of additions) {
+        art.drawPilot(ctx,30,30,'default');
+        const before=draws.at(-1)[0];
+        art.drawPilot(ctx,30,30,{body:key});
+        const sprite=draws.at(-1)[0], colors=new Set(sprite.colors.values());
+        assert.ok(colors.has(palette.hex),key+' includes catalog body paint');
+        assert.ok(colors.has(palette.accent),key+' includes catalog accent');
+        assert.notEqual(sprite,before);
+        assert.equal(sprite.colors.size,before.colors.size);
     }
 });

@@ -169,3 +169,17 @@
   .suit-option-art .suit-actions { gap:3px; }
   .suit-option-art .suit-actions button { min-height:31px; padding-inline:4px; font-size:9px; }
 }
+
+/* Expanded suit palettes stay legible in the shared wardrobe. */
+.suit-options[data-suit-category=palette] .suit-chip {
+    width:17px;height:17px;flex:none;margin-inline-end:6px;vertical-align:-4px;
+    background:var(--wardrobe-swatch,#a9c5d9);border:1px solid #d5eeff88;box-shadow:1px 1px #090f1a;
+}
+.suit-options[data-suit-category=palette] .specialist-option-title .suit-chip { margin-inline-end:0; }
+@media (min-width:950px) {
+    .suit-options[data-suit-category=palette] { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:4px; }
+    .suit-options[data-suit-category=palette] > .module-caption { grid-column:1/-1; }
+    .suit-options[data-suit-category=palette] > .shop-item { margin-block:0;min-width:0;gap:4px; }
+    .suit-options[data-suit-category=palette] .suit-actions { gap:3px; }
+    .suit-options[data-suit-category=palette] .suit-actions button { padding-inline:4px; }
+}

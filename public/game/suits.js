@@ -10,7 +10,15 @@
         aurora: { name: 'Aurora', hex: '#6ed8b2' },
         eclipse: { name: 'Eclipse', hex: '#7988b7' },
         holiday: { name: 'Nochebuena', hex: '#df524f' },
-        'ton-darkness': { name: 'Horizonte Oscuro', hex: '#7d57a4' }
+        'ton-darkness': { name: 'Horizonte Oscuro', hex: '#7d57a4' },
+        cobalt: { name: 'Cobalto', hex: '#3f70ce', accent: '#a0c9ff', price: 105, suitVersion: 5 },
+        coral: { name: 'Coral radiante', hex: '#e97674', accent: '#ffd1ae', price: 110, suitVersion: 5 },
+        moss: { name: 'Musgo estelar', hex: '#618468', accent: '#cdf09e', price: 115, suitVersion: 5 },
+        sand: { name: 'Duna antigua', hex: '#b58f63', accent: '#f9da9c', price: 120, suitVersion: 5 },
+        glacier: { name: 'Hielo azul', hex: '#97cedf', accent: '#dffaff', price: 125, suitVersion: 5 },
+        orchid: { name: 'Orquídea', hex: '#aa67bb', accent: '#f2bff1', price: 130, suitVersion: 5 },
+        obsidian: { name: 'Obsidiana', hex: '#5d6174', accent: '#bbb9d4', price: 135, suitVersion: 5 },
+        citrine: { name: 'Citrino', hex: '#d6ae47', accent: '#fff3a2', price: 140, suitVersion: 5 }
     });
     const patterns = Object.freeze({
         none: { name: 'Liso', price: 0 },
@@ -40,21 +48,26 @@
     function wardrobe(colors, stamps, frames) {
         return Object.freeze({ colors: options(colors), patterns: options(stamps), shapes: options(frames) });
     }
+    const specialistOutfits = Object.freeze({
+        none: Object.freeze({ name: 'Traje personalizado' }),
+        holiday: Object.freeze({ name: 'Nochebuena', suitVersion: 5 }),
+        'ton-darkness': Object.freeze({ name: 'Horizonte Oscuro', suitVersion: 5 })
+    });
     const pilotLooks = Object.freeze({
         aurora: wardrobe(
-            [['base','Menta clínica','#80ead1','#b6fff1'],['sakura','Sakura','#e58cb1','#ffd7ea'],['sunlit','Polen solar','#e6bb65','#fff2ab'],['tidal','Turquesa lunar','#53bde0','#b6efff']],
+            [['base','Menta clínica','#80ead1','#b6fff1'],['sakura','Sakura','#e58cb1','#ffd7ea'],['sunlit','Polen solar','#e6bb65','#fff2ab'],['tidal','Turquesa lunar','#53bde0','#b6efff'],['lavender','Lavanda clínica','#aaa0df','#f2e8ff',5],['apricot','Albaricoque','#e69462','#ffe0b9',5],['pearl','Nácar','#d6dad9','#fffcf2',5],['fern','Helecho','#6fbb8a','#c5f6b6',5],['berry','Frambuesa','#cb567d','#ffc6d9',5],['aqua','Agua marina','#53b9b1','#c4f6ea',5],['topaz','Topacio','#c9934b','#ffeaad',5],['iris','Iris nocturno','#6978c1','#c9d6ff',5]],
             [['base','Sin estampado'],['bloom','Flor médica'],['pulsewave','Electrocardiograma'],['droplets','Gotas de suero']],
             [['base','Cúpula médica'],['halo','Aro de rescate'],['wings','Alas de evacuación'],['triage','Unidad de triaje',null,null,4],['seraph','Serafín',null,null,4],['sanctuary','Santuario',null,null,4],['dronebay','Módulo de drones',null,null,4],['lighthouse','Faro clínico',null,null,4]]),
         bastion: wardrobe(
-            [['base','Cobre de asedio','#d88d66','#ffcd91'],['granite','Granito blindado','#889cae','#d1e4ff'],['acid','Lima industrial','#a3ac52','#e8f58f'],['emergency','Alerta roja','#c45b64','#ffb18e']],
+            [['base','Cobre de asedio','#d88d66','#ffcd91'],['granite','Granito blindado','#889cae','#d1e4ff'],['acid','Lima industrial','#a3ac52','#e8f58f'],['emergency','Alerta roja','#c45b64','#ffb18e'],['iron','Hierro pavonado','#697384','#c6d5e0',5],['brass','Latón de campaña','#b99143','#ffe294',5],['clay','Arcilla blindada','#ac654b','#efac86',5],['olive','Oliva de combate','#747d45','#d4dd8a',5],['arctic','Blanco ártico','#bbc8d5','#eafaff',5],['carbon','Carbón industrial','#515465','#a2adc9',5],['rust','Óxido vivo','#bd5441','#ffb17a',5],['sapphire','Zafiro táctico','#48658f','#a3ccf2',5]],
             [['base','Sin estampado'],['checker','Damero de blindaje'],['stripes','Bandas de asedio'],['plate','Escudo remachado']],
             [['base','Armadura de choque'],['tower','Escudos torre'],['crawler','Botas de anclaje'],['citadel','Ciudadela',null,null,4],['rampart','Baluarte',null,null,4],['siege','Máquina de asedio',null,null,4],['colossus','Coloso',null,null,4],['fortress','Fortaleza',null,null,4]]),
         vector: wardrobe(
-            [['base','Azul iónico','#7ba8ef','#ceedff'],['thermal','Calor de escape','#f08953','#fff1a7'],['neon','Rosa fotónico','#d77bd6','#ffc6ed'],['jade','Jade orbital','#55c4a4','#b9fff0']],
+            [['base','Azul iónico','#7ba8ef','#ceedff'],['thermal','Calor de escape','#f08953','#fff1a7'],['neon','Rosa fotónico','#d77bd6','#ffc6ed'],['jade','Jade orbital','#55c4a4','#b9fff0'],['volt','Voltio amarillo','#c3cb39','#fcff9a',5],['ultramarine','Ultramar','#4b65d8','#aebeff',5],['emberjet','Chispa roja','#cf5663','#ffadb3',5],['iceblue','Azul criogénico','#55bed9','#c9faff',5],['magenta','Magenta láser','#c756a3','#ffb5ef',5],['silver','Plata pulida','#a4afc5','#f8fbff',5],['lime','Lima supersónica','#68c76e','#d1ffa5',5],['violet','Violeta pulsante','#8658cb','#d2afff',5]],
             [['base','Sin estampado'],['racer','Líneas de carrera'],['arrow','Flecha cinética'],['signal','Señal de ión']],
             [['base','Ala delta'],['fin','Timón de carrera'],['needles','Puntas de salto'],['dart','Dardo',null,null,4],['swept','Flecha',null,null,4],['stinger','Aguijón',null,null,4],['razor','Navaja',null,null,4],['afterburner','Poscombustión',null,null,4]]),
         harpoon: wardrobe(
-            [['base','Lila de francotirador','#ab83e7','#f2d5ff'],['dusk','Bronce del ocaso','#c59473','#fed4ab'],['polar','Polar profundo','#69b7d6','#ccf8ff'],['phantom','Granate fantasma','#b66a8a','#ffbfd6']],
+            [['base','Lila de francotirador','#ab83e7','#f2d5ff'],['dusk','Bronce del ocaso','#c59473','#fed4ab'],['polar','Polar profundo','#69b7d6','#ccf8ff'],['phantom','Granate fantasma','#b66a8a','#ffbfd6'],['obsidian','Obsidiana de acecho','#54516d','#b5adc9',5],['copper','Cobre de riel','#b47a5f','#ffca9b',5],['seafoam','Espuma abisal','#6da698','#bbe5ce',5],['plum','Ciruela táctica','#89517d','#e3acd2',5],['bone','Hueso lunar','#c6bea1','#fff4d8',5],['smoke','Humo frío','#718495','#c7dcea',5],['scarlet','Escarlata de rastreo','#ad4d57','#fda6a0',5],['amethyst','Amatista de largo alcance','#775da9','#caaffe',5]],
             [['base','Sin estampado'],['reticle','Retícula de mira'],['runes','Runas de alcance'],['bandolier','Banda de cartuchos']],
             [['base','Cañón de riel'],['antenna','Mástil de precisión'],['bayonet','Bayoneta orbital'],['marksman','Tirador de élite',null,null,4],['lancer','Lancero',null,null,4],['warden','Guardián de riel',null,null,4],['crossrail','Riel cruzado',null,null,4],['longscope','Larga mira',null,null,4]])
     });
@@ -67,7 +80,7 @@
         return { color,
             helmet: choose(look?.colors, value?.helmet, color), body: choose(look?.colors, value?.body, color),
             boots: choose(look?.colors, value?.boots, color), visor: choose(look?.colors, value?.visor, color),
-            pattern: choose(look?.patterns, value?.pattern), shape: choose(look?.shapes, value?.shape) };
+            pattern: choose(look?.patterns, value?.pattern), shape: choose(look?.shapes, value?.shape), outfit: choose(look && specialistOutfits, value?.outfit, 'none') };
     }
     const catalogFor = slot => slot === 'shape' ? shapes : slot === 'pattern' ? patterns : colours;
     const colourPrices = { default: 0, ember: 35, ion: 60, void: 80, aurora: 90, eclipse: 100 };
@@ -90,7 +103,7 @@
         if (!Object.hasOwn(slots, slot)) return null;
         const catalog = catalogFor(slot);
         if (!Object.hasOwn(catalog, id)) return null;
-        return slot === 'pattern' || slot === 'shape' ? catalog[id].price : colourPrices[id] ?? null;
+        return slot === 'pattern' || slot === 'shape' ? catalog[id].price : catalog[id].price ?? colourPrices[id] ?? null;
     }
     const token = (slot, id) => slot + ':' + id;
     function owns(profile, slot, id) {
@@ -121,7 +134,7 @@
             regen: .3 * lv('regen'), armor: .04 * lv('armor'), cooldownMod: 1 - .05 * lv('ability'),
             xpGain: 1 + .08 * lv('xp'), mag: 95 + 14 * lv('mag') };
     }
-    const api = Object.freeze({ slots, colours, patterns, shapes, catalogFor, fullSet, normalize, price, owns, cleanParts, token, shotBase, startingStats, starterIds, starterPrices, normalizeStarter, pilotLooks, normalizePilotLook });
+    const api = Object.freeze({ slots, colours, patterns, shapes, catalogFor, fullSet, normalize, price, owns, cleanParts, token, shotBase, startingStats, starterIds, starterPrices, normalizeStarter, pilotLooks, specialistOutfits, normalizePilotLook });
     if (typeof module === 'object' && module.exports) module.exports = api;
     else window.NeonSuits = api;
 })();

@@ -80,7 +80,7 @@ const record = (updates = {}) => ({time:300,score:400,kills:0,rifts:0,mode:'solo
 const checkpoint = {magic:42};
 const flush = () => new Promise(resolve=>setImmediate(resolve));
 
-test('guest continuation persists after reload, updates one row, and never pays the same stretch twice',async()=>{
+test('guest continuation survives reload, but a second withdrawal cannot be resumed',async()=>{
   const values = new Map(), restored=[];
   let view = boot(values,undefined,testResume(restored));
   await view.api.recordRun(record({abandoned:true}), {checkpoint});
@@ -95,16 +95,14 @@ test('guest continuation persists after reload, updates one row, and never pays 
   assert.equal(JSON.parse(values.get(key)).profile.neons,125);
   assert.match(view.reward.textContent,/\+0 NEONES/);
   assert.equal(JSON.parse(values.get(key)).history.length,1);
-  assert.ok(resumeButton(view)); resumeButton(view).onclick(); await flush();
-  await view.api.recordRun(record(), {continuation:restored[1].continuation});
-  let saved = JSON.parse(values.get(key));
-  assert.equal(saved.profile.neons,250); assert.equal(saved.history.length,1);
-  assert.equal(saved.history[0].abandoned,false); assert.equal(saved.history[0].resumed,true);
-  assert.equal(saved.rows.length,0);
+  view=boot(values,undefined,testResume(restored));
   view.tabs.partidas.onclick();
   assert.equal(resumeButton(view),undefined);
-  await view.api.recordRun(record(), {continuation:restored[1].continuation});
-  saved = JSON.parse(values.get(key)); assert.equal(saved.profile.neons,250);
+  const saved = JSON.parse(values.get(key));
+  assert.equal(saved.history[0].abandoned,true); assert.equal(saved.history[0].resumed,true);
+  assert.equal(saved.rows.length,0); assert.equal(restored.length,1);
+  await view.api.recordRun(record({abandoned:true}), {checkpoint});
+  assert.ok(resumeButton(view));
 });
 
 test('older retirements, network retirements and incompatible checkpoints cannot be reactivated',async()=>{
@@ -133,13 +131,37 @@ test('signed-in resumption restores one exact newest withdrawal, and does not se
   await view.api.recordRun(record({abandoned:true}),{checkpoint});
   view=boot(values,cloud,testResume(restored));
   view.tabs.partidas.onclick(); await flush();
-  assert.match(view.body.text,/navegador, sin ranking ni más neones/);
+  assert.match(view.body.text,/Una sola vez en este navegador. Sin ranking ni más neones/);
   resumeButton(view).onclick(); await flush();
   assert.equal(restored.length,1);
-  await view.api.recordRun(record({time:421}), { continuation:restored[0].continuation });
+  await view.api.recordRun(record({time:421,abandoned:true}), {checkpoint, continuation:restored[0].continuation });
+  view=boot(values,cloud,testResume(restored));
   assert.equal(rows[0].time,300); assert.equal(rows[0].abandoned,true); assert.equal(submissions,1);
   view.tabs.partidas.onclick(); await flush();
-  assert.match(view.body.text,/DERROTA.*7:01.*Partida reanudada/); assert.equal(resumeButton(view),undefined);
+  assert.match(view.body.text,/RETIRADA.*7:01.*Partida reanudada/); assert.equal(resumeButton(view),undefined);
   id='second'; view.events['neon:account'](); await flush();
   assert.doesNotMatch(view.body.text,/Partida reanudada/); assert.equal(resumeButton(view),undefined);
+});
+
+test('a legacy guest save cannot resume a run that already used its continuation',async()=>{
+  const restored=[], view=boot(undefined,undefined,testResume(restored));
+  await view.api.recordRun(record({abandoned:true}),{checkpoint});
+  const data=JSON.parse(view.values.get(key));
+  data.history[0].resumed=true;
+  view.values.set(key,JSON.stringify(data));
+  const loaded=boot(view.values,undefined,testResume(restored));
+  loaded.tabs.partidas.onclick();
+  assert.equal(resumeButton(loaded),undefined);
+});
+
+test('finishing after the single resume still credits only the balance of the original reward',async()=>{
+  const restored=[], view=boot(undefined,undefined,testResume(restored));
+  await view.api.recordRun(record({abandoned:true}),{checkpoint});
+  view.tabs.partidas.onclick(); resumeButton(view).onclick(); await flush();
+  await view.api.recordRun(record(),{continuation:restored[0].continuation});
+  await view.api.recordRun(record(),{continuation:restored[0].continuation});
+  const saved=JSON.parse(view.values.get(key));
+  assert.equal(saved.profile.neons,250); assert.equal(saved.history.length,1);
+  assert.equal(saved.history[0].abandoned,false); assert.equal(saved.history[0].resumed,true);
+  assert.equal(saved.rows.length,0);
 });

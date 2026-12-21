@@ -39,7 +39,7 @@ begin
   if public.neon_suit_buy('visor','ion') is distinct from receipt or public.neon_suit_buy('pattern','circuit') is distinct from receipt
     then raise exception 'Full set should own its colours and pattern'; end if;
   if public.neon_suit_equip('helmet','ember')->'suit'->>'helmet' is distinct from 'ember' then raise exception 'Former piece ownership was lost'; end if;
-  if public.neon_profile()->>'suitVersion' is distinct from '4' then raise exception 'Missing catalog version'; end if;
+  if public.neon_profile()->>'suitVersion' is distinct from '5' then raise exception 'Missing catalog version'; end if;
   if jsonb_array_length(public.neon_profile()->'recurring') <> 8 then raise exception 'Recurring missions lost'; end if;
   before_change := public.neon_profile();
   begin

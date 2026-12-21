@@ -29,12 +29,12 @@ function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile
     const doc = { createElement: k => new Element(k), createTextNode: t => Object.assign(new Element(), { textContent: t }),
         getElementById: id, querySelectorAll: () => Object.values(triggers), addEventListener() {},
         createElementNS: (namespaceURI, tag) => Object.assign(new Element(tag), { namespaceURI }) };
-    const portraits=[]; id('pilotPortrait').getContext=()=>({clearRect(){}});
-    const window = { NeonSpriteArt: {drawPilot: (_ctx,_x,_y,suit)=>portraits.push(suit)}, NeonCloud: cloud, dispatchEvent() {}, addEventListener() {} };
+    const portraits=[], portraitLooks=[]; id('pilotPortrait').getContext=()=>({clearRect(){}});
+    const window = { NeonSpriteArt: {drawPilot: (_ctx,_x,_y,suit,_t,options)=>{portraits.push(suit);portraitLooks.push(options?.pilotLook)}}, NeonCloud: cloud, dispatchEvent() {}, addEventListener() {} };
     const context = createContext({ window, document: doc, CustomEvent: class {}, ...timers,
         localStorage: { getItem: k => values.get(k), setItem: (k, v) => values.set(k, v) } });
     for(const f of ['game/suits.js','game/pilots.js','game/ship-encounters.js','game/skills.js','game/ability-art.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
-    return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), wallet: id('wallet'), status: id('hangarMessage'), name:id('pilotName'), portraits, triggers, values };
+    return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), wallet: id('wallet'), status: id('hangarMessage'), name:id('pilotName'), portraits, portraitLooks, triggers, values };
 }
 const enterExplorerEditor = view => {
     const find = name => view.body.find(e=>e.tag==='button' && (e.textContent===name || e['aria-label']===name));
@@ -478,6 +478,7 @@ test('pilot detail previews locks, selects independent seats and applies class l
     assert.equal(view.api.loadout().pilotClass,'aurora');
     assert.equal(b('Sakura'),undefined);
     b('Personalizar').click();
+    b('Casco').click();
     b('Probar Casco: Sakura').click();
     assert.match(view.body.text,/VISTA PREVIA · SIN EQUIPAR/);
     assert.equal(view.api.loadout().pilotLook.helmet,'base');
@@ -589,4 +590,47 @@ test('Taquilla lists the new wardrobe shapes with real sprite canvases and uncha
         assert.ok(view.body.find(e=>e.dataset?.cosmeticSlot==='pattern')?.find(isThumbnail));
         named('← Volver a la colección').click();
     }
+});
+
+test('shared Conjuntos unlock once, keep distinct per-pilot designs, and never equip a locked outfit', async () => {
+    const view=hangar({neons:2050,pilotsUnlocked:['explorer','aurora','vector'],
+        pilotSeats:['aurora','vector'],pilotConfigs:{aurora:{pilotLook:{helmet:'sakura',shape:'seraph',pattern:'bloom',outfit:'ton-darkness'}}}});
+    const b=name=>view.body.find(e=>e.tag==='button' && (e.textContent===name || e['aria-label']===name));
+    const row=id=>view.body.find(e=>e.dataset?.cosmeticSlot==='outfit' && e.dataset?.cosmeticId===id);
+    assert.equal(view.api.loadout().pilotLook.outfit,'none','stored but unearned trophy is discarded');
+    view.triggers.locker.click();
+    b('Ver ficha de Aurora').click(); b('Personalizar').click();
+    assert.match(row('ton-darkness').text,/Vence a La Oscuridad/);
+    assert.equal(row('ton-darkness').find(e=>e.textContent==='Sin desbloquear').disabled,true);
+    b('Probar Conjunto: Horizonte Oscuro').click();
+    assert.match(view.body.text,/VISTA PREVIA · SIN EQUIPAR.*Horizonte Oscuro/);
+    assert.equal(view.api.loadout().pilotLook.outfit,'none');
+    await b('Comprar Nochebuena por 2.000 neones').click();
+    assert.equal(view.wallet.textContent,'50');
+    assert.equal(view.api.loadout().pilotLook.outfit,'none');
+    await b('Equipar Conjunto: Nochebuena').click();
+    assert.equal(view.api.loadout().pilotLook.outfit,'holiday');
+    assert.equal(view.portraitLooks.at(-1).outfit,'holiday');
+    assert.equal(view.wallet.textContent,'50');
+    b('Casco').click();
+    const helmets=view.body.find(e=>e.dataset?.suitCategory==='palette');
+    assert.equal(helmets.children.filter(e=>e.dataset?.cosmeticSlot==='helmet').length,12);
+    b('Probar Casco: Lavanda clínica').click();
+    assert.equal(view.api.loadout().pilotLook.helmet,'sakura');
+    assert.equal(view.api.loadout().pilotLook.outfit,'holiday');
+    await b('Equipar Casco: Lavanda clínica').click();
+    assert.equal(view.api.loadout().pilotLook.helmet,'lavender');
+    assert.equal(view.api.loadout().pilotLook.outfit,'holiday');
+    b('Conjuntos').click(); await b('Equipar Conjunto: Traje personalizado').click();
+    assert.deepEqual(['outfit','helmet','shape','pattern'].map(k=>view.api.loadout().pilotLook[k]),['none','lavender','seraph','bloom']);
+    assert.equal(await view.api.unlockTonSkin(),true);
+    b('← Volver a la colección').click(); b('Segundo jugador local').click(); b('Ver ficha de Vector').click(); b('Personalizar').click();
+    await b('Equipar Conjunto: Horizonte Oscuro').click();
+    assert.equal(view.api.loadout(1).pilotLook.outfit,'ton-darkness');
+    assert.equal(view.api.loadout().pilotLook.outfit,'none');
+    assert.ok(b('Equipar Conjunto: Nochebuena'),'previous global purchase is also unlocked for Vector');
+    const saved=hangar({},null,view.values);
+    assert.equal(saved.api.loadout(1).pilotLook.outfit,'ton-darkness');
+    assert.equal(saved.api.loadout().pilotLook.helmet,'lavender');
+    assert.equal(saved.wallet.textContent,'50');
 });

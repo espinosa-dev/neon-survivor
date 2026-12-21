@@ -129,3 +129,12 @@ En cada publicación, comprueba la galería contra la versión que se va a publi
 - `NEON_PILOTS_TEST=1`: prueba y equipamiento independiente, persistencia, forma, estampado y colores por pieza en Chrome.
 - `NEON_PILOT_ATLAS_DIR`: exporta `taquilla.webp` y `formas-y-estampados.webp` desde el [generador de láminas](docs/media/render-atlas.html). Sustituye ambas imágenes del README cuando cambie el arte.
 - `tests/supabase-pilot-shapes.sql`: comprueba precios, propiedad, compatibilidad del catálogo y persistencia de las formas nuevas. Aplicar solo a una base de desarrollo desechable.
+
+## Paletas de armadura y atuendos de cuenta
+
+- `NEON_UNIVERSAL_OUTFIT_TEST=1`: prueba previa sin coste, compra única de Nochebuena, bloqueo de Horizonte Oscuro antes del trofeo, equipamiento por piloto, restauración de piezas, persistencia y vuelo cooperativo en Chrome. `NEON_UNIVERSAL_OUTFIT_SHOT` guarda las capturas.
+- `NEON_PILOT_ATLAS_DIR`: exporta también `paletas-y-atuendos.webp` desde los renderizadores.
+
+### Reanudación de partidas
+
+`NEON_RESUME_TEST=1` comprueba en Chrome que la última retirada se restaura una sola vez en el mismo navegador, conserva la telemetría y no vuelve a ofrecer reanudar tras una segunda retirada. Una partida posterior sí puede reanudarse; la prueba incluye teclado compartido dentro de TON 618.

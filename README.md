@@ -29,11 +29,11 @@ Capturas de esta versión, tomadas en Chrome con un perfil de prueba aislado. [C
 | [![Corona incandescente de Betelgeuse en el mapa](docs/media/actual/betelgeuse.webp)](docs/media/actual/betelgeuse.webp) | [![El Corazón de la Supernova avisa antes de su llamarada](docs/media/actual/betelgeuse-boss.webp)](docs/media/actual/betelgeuse-boss.webp) |
 | **Sagitario A\*** | **Serpiente del Centro Galáctico** |
 | [![Anillos de acreción de Sagitario A* en el mapa](docs/media/actual/sagitario-a.webp)](docs/media/actual/sagitario-a.webp) | [![La Serpiente del Centro Galáctico prepara su ataque de veneno](docs/media/actual/sagitario-a-boss.webp)](docs/media/actual/sagitario-a-boss.webp) |
-| **Reanudar la última retirada** | **Horizonte Oscuro** |
+| **Reanudar la última retirada (una vez)** | **Horizonte Oscuro** |
 | [![Botón Reanudar partida en la última retirada del historial](docs/media/actual/historial-partidas.webp)](docs/media/actual/historial-partidas.webp) | [![Aspecto Horizonte Oscuro equipado en la Taquilla](docs/media/actual/horizonte-oscuro.webp)](docs/media/actual/horizonte-oscuro.webp) |
 
 
-[Lote de cinco tiradas](docs/media/actual/reclutamiento-lote5.webp) · [Lote de diez en móvil](docs/media/actual/reclutamiento-lote-movil.webp). [Personalización en móvil](docs/media/actual/pilotos-editor-movil.webp) · [Estampados en Taquilla](docs/media/actual/pilotos-estampados.webp).
+[Lote de cinco tiradas](docs/media/actual/reclutamiento-lote5.webp) · [Lote de diez en móvil](docs/media/actual/reclutamiento-lote-movil.webp). [Personalización en móvil](docs/media/actual/pilotos-editor-movil.webp) · [Estampados en Taquilla](docs/media/actual/pilotos-estampados.webp) · [Conjuntos en móvil](docs/media/actual/flota-atuendos-movil.webp).
 
 También: [portada en móvil](docs/media/actual/hangar-movil.webp), [mejoras permanentes](docs/media/actual/mejoras.webp), [selector de habilidades iniciales por icono](docs/media/actual/mejoras-habilidades-iconos.webp), [selector de armas por iconos](docs/media/actual/mejoras-armas-iconos.webp), [ajustes](docs/media/actual/ajustes.webp) y [cuenta](docs/media/actual/cuenta.webp).
 
@@ -50,7 +50,7 @@ También: [portada en móvil](docs/media/actual/hangar-movil.webp), [mejoras per
 
 [![Lámina de la Taquilla: los conjuntos iniciales, las cuatro formas clásicas y el catálogo de estampados del Explorador.](docs/media/taquilla.webp)](docs/media/taquilla.webp)
 
-Prueba sin gastar: mezcla el color de **casco, peto, botas y visor**, añade un estampado y cambia la silueta. Empieza con **Explorador** o desbloquea con neones **Brasa**, **Ion**, **Vacío** o el especial **Nochebuena** (gorro, abeto y visor verde menta). **Horizonte Oscuro** se obtiene al vencer a La Oscuridad dentro de TON 618 en una partida normal. Equípalo en Taquilla → Explorador → Personalizar → Conjuntos. Las piezas cambian el aspecto, no las estadísticas. Los estampados recorren la armadura y se adaptan al casco, peto y botas, con el visor despejado. Cada opción de forma y estampado muestra una miniatura real antes de probarla.
+Prueba sin gastar: combina el color de **casco, peto, botas y visor**, añade un estampado y cambia la silueta. Hay **40 colores nuevos**, ocho por piloto. Los nuevos colores del Explorador cuestan entre **105 y 140 neones por pieza**; los de los especialistas vienen incluidos al reclutarlos. Empieza con **Explorador** o desbloquea con neones **Brasa**, **Ion**, **Vacío** o el especial **Nochebuena** (gorro, abeto y visor verde menta). **Horizonte Oscuro** se obtiene al vencer a La Oscuridad dentro de TON 618 en una partida normal. **Nochebuena y Horizonte Oscuro se desbloquean una sola vez para los cinco pilotos.** Equípalos en **Taquilla → Personalizar → Conjuntos**. Cada especialista conserva su forma y puede volver a su diseño por piezas sin perderlo. Las piezas cambian el aspecto, no las estadísticas. Los estampados recorren la armadura y se adaptan al casco, peto y botas, con el visor despejado. Cada opción de forma y estampado muestra una miniatura real. Las armaduras tienen relieves, juntas, remaches y ventilación distintos según la clase y la forma.
 
 **25 formas nuevas** (cinco por piloto). Se pueden probar gratis en la pestaña **Forma**. Los diseños del Explorador se compran con neones de partida; los de los especialistas vienen incluidos al reclutarlos.
 
@@ -63,6 +63,12 @@ Prueba sin gastar: mezcla el color de **casco, peto, botas y visor**, añade un 
 | Arpón | Tirador de élite, Lancero, Guardián de riel, Riel cruzado, Larga mira |
 
 [![Lámina de formas y estampados de los cinco pilotos](docs/media/formas-y-estampados.webp)](docs/media/formas-y-estampados.webp)
+
+[Ver las paletas y los diez diseños de Nochebuena y Horizonte Oscuro en la flota](docs/media/paletas-y-atuendos.webp).
+
+| Conjunto de Nochebuena | Horizonte Oscuro | Paletas |
+| --- | --- | --- |
+| [![Nochebuena en la Taquilla](docs/media/actual/flota-nochebuena.webp)](docs/media/actual/flota-nochebuena.webp) | [![Horizonte Oscuro en la Taquilla](docs/media/actual/flota-horizonte-oscuro.webp)](docs/media/actual/flota-horizonte-oscuro.webp) | [![Colores de armadura por pieza](docs/media/actual/flota-paletas.webp)](docs/media/actual/flota-paletas.webp) |
 
 ### Pilotos
 
@@ -99,11 +105,11 @@ Abre [la fuente de las láminas](docs/media/render-atlas.html) en tu navegador p
 
 ### Hangar
 
-El fondo del hangar simula una oleada con Explorador y Bastión. Usa el mapa, los asteroides, los enemigos y los proyectiles del juego, pero no inicia ni guarda una partida. Con movimiento reducido se muestra un fotograma fijo. **Jugar** abre la portada centrada con los modos individual, teclado compartido y red. La barra superior izquierda lleva a **Tienda**, **Taquilla**, **Mejoras**, **Misiones**, **Ranking** o **Partidas**. El saldo, **Cuenta** y **Ajustes** quedan arriba a la derecha. Cada módulo usa el espacio central completo y **Esc** vuelve a la portada. Las salas en red siguen abriéndose en un diálogo propio.
+El fondo del hangar simula una oleada con Explorador y Bastión. Usa el mapa, los asteroides, los enemigos y los proyectiles del juego, pero no inicia ni guarda una partida. El combate sigue al cambiar de módulo en el hangar, [también en Taquilla](docs/media/actual/hangar-fondo-taquilla.webp). Con movimiento reducido se muestra un fotograma fijo. **Jugar** abre la portada centrada con los modos individual, teclado compartido y red. La barra superior izquierda lleva a **Tienda**, **Taquilla**, **Mejoras**, **Misiones**, **Ranking** o **Partidas**. El saldo, **Cuenta** y **Ajustes** quedan arriba a la derecha. Cada módulo usa el espacio central completo y **Esc** vuelve a la portada. Las salas en red siguen abriéndose en un diálogo propio.
 
 | Módulo | Qué encontrarás |
 | --- | --- |
-| Tienda | Ruleta de reclutamiento con lotes y devolución por repetidos, y conjuntos de Explorador. Acceso a la taquilla para probártelos. El especial **Nochebuena** se desbloquea por **2.000 neones**. El saldo global de neones se ve arriba junto a la cuenta. |
+| Tienda | Ruleta de reclutamiento con lotes y devolución por repetidos, y conjuntos de Explorador. Acceso a la taquilla para probártelos. El especial **Nochebuena** se desbloquea por **2.000 neones** para toda la flota, una sola vez. El saldo global de neones se ve arriba junto a la cuenta. |
 | Taquilla | Prueba el traje en la vista previa sin comprar ni equipar. Mezcla colores de casco, peto, botas y visor con un estampado y una forma del traje. Los cambios se acumulan en la vista previa; desbloquea con neones y equipa por separado. El traje original viene incluido. El piloto y los selectores quedan visibles mientras desplazas el catálogo. |
 | Mejoras | Consulta el piloto equipado y compra mejoras permanentes. El **Explorador** puede equipar cualquiera de sus **20 habilidades propias** en las ranuras iniciales desbloqueadas. Debajo puedes desbloquear «Elegir arma principal» por 10.000 neones y seleccionar un arma por su icono. También puedes desbloquear «Autohabilidad» por 3.000 neones para lanzar las habilidades al terminar la recarga. Equipamiento e interruptor se aplican a la siguiente partida; cambiar después es gratis. También puedes desbloquear **Exclusión 1** y **Exclusión 2** para quitar habilidades del sorteo de la próxima partida. |
 | Misiones | Cuatro contratos diarios y cuatro semanales, con 19 variantes en total. Además de bajas y rupturas, hay objetivos de daño, habilidades, proyectiles, puntuación, nivel y Ecos de La Eternidad. Reclama sus neones desde el hangar. |
@@ -125,7 +131,7 @@ Las oleadas normales duran 33 segundos. La frecuencia prevista sigue en **×1,75
 
 [Tope de enemigos en las 37 oleadas, por tamaño de tripulación (CSV)](docs/TOPES_OLEADAS.csv).
 
-Los tres primeros ascensos conservan su coste; a partir del nivel 4 se pide aproximadamente un 12 % más de XP, con el redondeo del juego. En oleadas normales, los grupos de refuerzo añadidos dan menos XP desde ese mismo nivel. Las arenas especiales mantienen su propio ritmo.
+Pasar del nivel 1 al 2 cuesta **10 XP**. Cada salto siguiente cuesta **un tercio más que el anterior**, redondeado hacia arriba: **10 → 14 → 19 → 26 → 35 → 47 XP**. Cada piloto tiene su propia barra y conserva la XP sobrante al subir. Los refuerzos siguen dando menos XP desde el nivel 4 en oleadas normales, y las recompensas especiales de arena no cambian.
 
 ### Grieta espacial
 
@@ -269,7 +275,7 @@ El disparo es automático. En cooperativo cada piloto tiene su propia EXP, nivel
 - **Rupturas.** El reloj cuenta tiempo activo en el mapa principal y el combate final, no pausas, elecciones ni arenas de agujero negro. Puede aparecer un portal por el temporizador de 3:05 o antes si alcanzas el nivel requerido, respetando al menos dos minutos entre apariciones. Si queda fuera de cámara, verás una flecha con su distancia. En la arena tienes 90 s para derrotar al jefe: recoge su núcleo de XP, elige tus mejoras y vuelve al punto de entrada. Si tienes al menos dos ranuras compatibles, elige tú qué pareja fusionar. La fusión irreversible conserva sus rangos, libera una ranura y combina hasta cuatro efectos, visibles en una cuadrícula 2×2. Si no vences a tiempo o cae todo el equipo, vuelves al mapa sin el botín y la run continúa.
 - **Encuentros estelares.** Una vez por mapa, TON 618 lleva a La Oscuridad; Betelgeuse, al Corazón de la Supernova; y Sagitario A*, a la Serpiente del Centro Galáctico. Sus focos son mucho mayores que los peligros ordinarios. Acércate a la señal para descubrirlos; en cada duelo hay que vencer para volver al mapa. Si cae toda la tripulación, acaba la partida. El [atlas](docs/ATLAS_DEL_ESPACIO.md#sol-agujero-de-gusano-y-ton-618) explica los ataques.
 - **Telemetría.** Debajo de HP y XP puedes ver el daño del arma, regeneración, armadura, cadencia, velocidad, recarga, ganancia de XP y multidisparo. La pausa añade daño infligido y recibido, tiempo, daño a La Eternidad y el resto de datos del vuelo. Partidas guarda las 10 más recientes y muestra el minuto de victoria sobre La Eternidad cuando la derrotas.
-- **Retirada.** Desde la pausa se pueden consultar las estadísticas y abandonar. Conservas la mitad de los neones redondeada hacia abajo. Si es la **última** partida y la dejaste desde la pausa en solitario o a teclado compartido, puedes reanudarla desde **Partidas** en el mismo navegador. Una continuación no suma al ranking ni a los contratos; no se vuelve a pagar lo ya cobrado. No se pueden reanudar salas de red o derrotas.
+- **Retirada.** Desde la pausa se pueden consultar las estadísticas y abandonar. Conservas la mitad de los neones redondeada hacia abajo. Si es la **última** partida y la dejaste desde la pausa en solitario o a teclado compartido, puedes reanudarla **una sola vez** desde **Partidas** en el mismo navegador. Si vuelves a abandonar esa partida, ya no se podrá recuperar. Una continuación no suma al ranking ni a los contratos; no se vuelve a pagar lo ya cobrado. No se pueden reanudar salas de red o derrotas.
 - **La Eternidad.** A los **20:00** entras en el **Espejo Celeste**. Hasta el **40:00** el jefe es invulnerable, pero tus impactos cuentan para el ranking. A los 40 minutos se abre su núcleo: tiene **4.500.000 PV** y recibe daño ×100 mientras está expuesto. El ranking sigue usando daño base, sin multiplicador ni exceso del golpe final. El enfurecimiento acelera y refuerza sus ataques antes y después de abrirse el núcleo; los Ecos llegan cada vez más rápido y su límite simultáneo sube poco a poco. El daño a los Ecos no suma al récord. La Matriz del Eco despliega perseguidores y el Forjador del Vacío trae tiradores, con marcas antes de que aparezcan. Sal de los círculos de salto y de meteoros, esquiva el rayo que gira y busca la sombra de un pilar cuando anuncie la onda expansiva: ni el impulso ni el escudo te permiten esquivarla sin cobertura.
 - **Neones y contratos.** Ganas neones por tiempo, bajas, rupturas y por alcanzar los minutos 5, 10, 15 y 20. Llegar a La Eternidad ya vale al menos 1.400 neones y su daño no afecta al premio. Las oleadas normales aumentan la presión casi hasta el minuto 20; las arenas especiales conservan sus propios ataques. Hay dos contratos diarios y dos semanales activos: los diarios se renuevan a las 00:00 UTC y los semanales el lunes a las 00:00 UTC. El momento en que termina la run determina a qué periodo suma. Reclama antes de que caduquen. El progreso de invitado se queda en el navegador; el de una cuenta se guarda en Supabase y no se mezcla con el de invitado.
 

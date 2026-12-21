@@ -16,6 +16,8 @@ a{color:#8cffdb} canvas{image-rendering:pixelated}
 <canvas id="suits" role="img" aria-label="Los trajes, colores, estampados y perfiles del piloto"></canvas>
 <a id="pilot-styles-download" download="formas-y-estampados.webp">Descargar formas y estampados de los cinco pilotos</a>
 <canvas id="pilot-styles" role="img" aria-label="Todas las formas y estampados de los cinco pilotos"></canvas>
+<a id="pilot-palettes-download" download="paletas-y-atuendos.webp">Descargar paletas y atuendos de la flota</a>
+<canvas id="pilot-palettes" role="img" aria-label="Colores de armadura, Nochebuena y Horizonte Oscuro en los cinco pilotos"></canvas>
 <script src="../../public/game/mob-art.js"></script>
 <script src="../../public/game/boss-art.js"></script>
 <script src="../../public/game/darkness.js"></script>
@@ -41,7 +43,7 @@ function plate(c,h,index,title,subtitle) {
   c.strokeStyle='#253c59'; c.lineWidth=2; c.strokeRect(17,17,W-34,h-34);
   for(const x of [17,W-31]) { rect(c,x,17,14,3,mint); rect(c,x,h-20,14,3,mint); }
   mono(c,'◈   NEON SURVIVOR   /   ARCHIVOS DE VUELO',M,56,17);
-  mono(c,index+'  /  03',W-M,56,17,mist,'right');
+  mono(c,index+'  /  04',W-M,56,17,mist,'right');
   text(c,title,M,111,52);
   text(c,subtitle,M,146,21,mist,500);
 }
@@ -181,7 +183,7 @@ function coverSuits() {
   }
   separator(c,826,'COLORES POR PIEZA','CASCO   /   PETO   /   BOTAS   /   VISOR');
   {
-    const colors=Object.entries(Cosmetics.colours).filter(([id])=>id!=='holiday'), [w,X]=columns(6);
+    const colors=Object.entries(Cosmetics.colours).filter(([id])=>['default','ember','ion','void','aurora','eclipse'].includes(id)), [w,X]=columns(6);
     colors.forEach(([id,opt],i)=>{
       const x=X(i),y=853,h=78,mid=x+w/2;
       glowCard(c,x,y,w,h,opt.hex);
@@ -235,7 +237,41 @@ function coverPilotStyles() {
   mono(c,'TODAS SON OPCIONES COSMÉTICAS   /   NO CAMBIAN LAS ESTADÍSTICAS',M,1814,13,mist);
   return cvs;
 }
-for(const [id,canvas] of Object.entries({best:coverBest(),suits:coverSuits(),'pilot-styles':coverPilotStyles()})){
+function coverPilotPalettes() {
+  const crews=[
+    ['explorer','Explorador','#86cef0','pathfinder'],
+    ['aurora','Aurora','#70efbd','seraph'],
+    ['bastion','Bastión','#ffbb83','citadel'],
+    ['vector','Vector','#a7c7ff','dart'],
+    ['harpoon','Arpón','#d6afff','lancer']
+  ], {cvs,c}=setup('pilot-palettes',1500);
+  plate(c,cvs.height,'04','Paletas y atuendos','Colores de armadura y dos atuendos compartidos · el aspecto no cambia tus estadísticas.');
+  for(let n=0;n<crews.length;n++) {
+    const [id,name,color,shape]=crews[n], explorer=id==='explorer', y=166+n*258;
+    const colors=Object.entries(explorer?Cosmetics.colours:Cosmetics.pilotLooks[id].colors)
+      .filter(([key])=>key!=='holiday'&&key!=='ton-darkness');
+    separator(c,y,name.toUpperCase(),colors.length+' COLORES   /   DOS ATUENDOS DE CUENTA');
+    colors.forEach(([key,opt],i)=>{
+      const x=M+(i%7)*114, top=y+32+Math.floor(i/7)*99;
+      glowCard(c,x,top,106,91,color,{special:opt.suitVersion===5});
+      const config=explorer?{...Cosmetics.fullSet(key),pattern:'none',shape}:'default';
+      Art.drawPilot(c,x+53,top+38,config,0,{pilotClass:id,pilotLook:{color:key,shape},size:54});
+      if(opt.hex)rect(c,x+8,top+68,10,9,opt.hex);
+      text(c,opt.name,x+57,top+81,opt.name.length>15?9:11,ink,740,'center');
+    });
+    for(const [j,outfit] of ['holiday','ton-darkness'].entries()){
+      const x=W-M-352+j*181, top=y+32, accent=j?'#cb9bf5':'#f1a3a2';
+      glowCard(c,x,top,172,192,accent,{special:true});
+      const look=explorer?Cosmetics.fullSet(outfit):'default';
+      Art.drawPilot(c,x+86,top+87,look,0,{pilotClass:id,pilotLook:{shape,outfit},size:118});
+      text(c,j?'Horizonte Oscuro':'Nochebuena',x+86,top+163,17,ink,750,'center');
+      mono(c,j?'LA OSCURIDAD':'2.000 NEONES · CUENTA',x+86,top+181,10,accent,'center');
+    }
+  }
+  mono(c,'LOS ESPECIALISTAS CONSERVAN SU FORMA BAJO EL ATUENDO',M,1473,13,mist);
+  return cvs;
+}
+for(const [id,canvas] of Object.entries({best:coverBest(),suits:coverSuits(),'pilot-styles':coverPilotStyles(),'pilot-palettes':coverPilotPalettes()})){
   $(id+'-download').href=canvas.toDataURL('image/webp',.98);
 }
 </script>

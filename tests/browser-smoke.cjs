@@ -97,7 +97,7 @@ async function main() {
         await fs.cp(path.join(original, 'public'), path.join(fixture, 'public'), { recursive: true });
         await fs.cp(path.join(original, 'server'), path.join(fixture, 'server'), { recursive: true });
         const gameFile = path.join(fixture, 'public', 'game', 'game.js');
-        const game = (await fs.readFile(gameFile,'utf8')).replace(/\}\)\(\);\s*$/, "window.__smokeWaveRift = action => {\n    const p=players[0], drawNow=()=>{paused=true;centerCam(true);draw();fr=0;hud()};\n    if(action==='warning'){ mainTime=600;tickWaveRift();drawNow(); }\n    if(action==='active'){ mainTime=605;tickWaveRift();drawNow(); }\n    if(action==='clear'){ for(let i=E.length-1;i>=0;i--)if(WaveRift.spec(E[i].t)){dmg(E[i],1e6,p);killE(i);} tickWaveRift(); }\n    return {phase:waveRift.phase, remaining:WaveRift.count(E), ordinary:E.filter(e=>!WaveRift.spec(e.t)&&e.hp>0).length,\n        choices:[...pendingChoices.values()].map(q=>q.options.length), damage:p.dmg, baseDamage:p.baseStats.dmg, pierce:p.pierce };\n};" + '})();');
+        const game = (await fs.readFile(gameFile,'utf8')).replace(/\}\)\(\);\s*$/, "window.__smokeWaveRift = action => {\n    const p=players[0], drawNow=()=>{paused=true;centerCam(true);draw();fr=0;hud()};\n    if(action==='warning'){ mainTime=600;tickWaveRift();drawNow(); }\n    if(action==='active'){ mainTime=605;tickWaveRift();drawNow(); }\n    if(action==='clear'){ for(let i=E.length-1;i>=0;i--)if(WaveRift.spec(E[i].t)){dmg(E[i],1e6,p);killE(i);} tickWaveRift(); }\n    return {phase:waveRift.phase, remaining:WaveRift.count(E), ordinary:E.filter(e=>!WaveRift.spec(e.t)&&e.hp>0).length,\n        choices:[...pendingChoices.values()].map(q=>q.options.length), crewLooks:players.map(a=>[a.pilotClass,a.pilotLook?.outfit]), damage:p.dmg, baseDamage:p.baseStats.dmg, pierce:p.pierce };\n};" + '})();');
         assert.match(game, /\}\)\(\);\s*$/);
         await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokePilots = () => { players.forEach(p => {p.hp=35;}); const medic=players[0]; const pick=medic.slots.findIndex(q=>q?.ids.includes('mend')); const used=activate(medic,pick); return {used,values:players.map(p=>({id:p.pilotClass,hp:p.hp,max:p.max,slots:p.slots.map(q=>q?.ids||[])}))}; }; window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeFlight = op => { const p=actor()||P; if(op==='filter'){ return p.skillExclusions; } if(op==='injure'){mainTime=300;dmg({hp:80},100,p);p.inv=0;p.armor=0;hurt(p,14);return;} if(op==='ton'){const hole=Array.from({length:19*19},(_,i)=>World.objectAt(i%19-9,Math.floor(i/19)-9,seed)).find(o=>o?.type==='ton618');p.x=hole.x;p.y=hole.y;update(1/60);return { st, paused, dark: !!Dark, boss: boss?.nm, area: riftMode, coords:[p.x,p.y,hole.x,hole.y], hp:p.hp, pick:opts.map(o=>o.n) };} if(op==='win'){dmg(boss,boss.hp,p);update(1/60);return;} }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeKit = op => { const p = actor() || P; if (op === 'setup') { Skills.acquire(p.slots,'dash',0); Skills.acquire(p.slots,'nova',1); Skills.acquire(p.slots,'aegis',2); Skills.acquire(p.slots,'rail',3); openLvl(true,p); return; } if (op === 'second') { openLvl(true,p); return; } if (op === 'score') { mainTime = finalStart + 13; startFinal(); boss.x = -122; boss.y = -62; boss.t = 4; p.x = 75; p.y = 95; p.weapon = Object.values(Ships.variants)[0].weapon; dmg(boss,1842,p); boss.flash=0; bn('ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR'); makeEternityEcho('herald',boss); const wave = boss.special = beginFinalAttack(boss,p,{index:0},'wave'); wave.left=0; wave.r=235; paused=true; centerCam(true); draw(); fr=0; hud(); return; } if (op === 'expose') { mainTime = Foes.vulnerableAt; boss.recovery = 90; boss.summon = 90; boss.special = null; update(0); dmg(boss,22500,p); fr=0; hud(); return; } if (op === 'win') { dmg(boss,30000,p); return; } if (op === 'finish') { finish(false); return; } return p.slots.map(x => x?.ids ?? []); }; window.__smokeUpgradeArt = goingMax => { const p = actor() || P; Skills.acquire(p.slots,'vortex',0); const slot = p.slots.find(s => s?.ids.includes('vortex')); slot.ranks.vortex = goingMax ? 3 : 1; p.lvl = goingMax ? 12 : 4; mainTime = goingMax ? 142 : 49; paintClock(); st = 'levelup'; showUpgrade([skillRewards.vortex.rank, UPS[4], UPS[0]],false,() => {},p); }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
         server = spawn(process.execPath, ['server/lan.cjs'], { cwd: fixture, env: { ...process.env, PORT: '0', HOST: '127.0.0.1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -171,18 +171,86 @@ async function main() {
             return;
         }
 
+        if (process.env.NEON_UNIVERSAL_OUTFIT_TEST) {
+            const base='http://127.0.0.1:'+serverPort+'/';
+            const select=sel=>h.js('document.querySelector('+JSON.stringify(sel)+').click()');
+            const wallet=()=>text(h,'wallet');
+            const portrait=()=>h.js("document.querySelector('.locker-preview canvas').toDataURL()");
+            const kit=()=>h.js("NeonHangar.loadout().pilotLook");
+            const rosterIds=['explorer','aurora','bastion','vector','harpoon'];
+            const opts={neons:5200,pilotsUnlocked:rosterIds,pilotConfigs:{aurora:{pilotLook:{helmet:'sakura',shape:'seraph',pattern:'bloom'}}}};
+            const slot='[data-suit-tab=set]';
+            const row=id=>'[data-cosmetic-slot=outfit][data-cosmetic-id='+id+']';
+            const act=(id,what)=>h.js("Array.from(document.querySelectorAll("+JSON.stringify(row(id)+' button')+")).find(b=>!b.disabled&&(b.getAttribute('aria-label')||b.textContent).startsWith("+JSON.stringify(what)+")).click()");
+            const open=id=>select('[data-roster-pilot='+id+']').then(()=>select('.roster-customize'));
+            const exit=()=>select('.locker-back');
+            const shot=async label=>{if(process.env.NEON_UNIVERSAL_OUTFIT_SHOT)await h.shot(process.env.NEON_UNIVERSAL_OUTFIT_SHOT+'-'+label+'.png')};
+            await h.viewport(1360,900);
+            await h.visit(base);
+            await h.js("localStorage.setItem('neon-survivor.hangar.local.v1',"+JSON.stringify(JSON.stringify({profile:opts}))+")");
+            await h.visit(base);await select('[data-panel=locker]');
+            await select('[data-roster-pilot=aurora]');await select('.roster-equip');await select('.roster-customize');await select(slot);
+            const before=await portrait();
+            await act('holiday','Probar');
+            assert.notEqual(await portrait(),before);
+            assert.equal((await kit()).outfit,'none');
+            assert.equal(await wallet(),'5.200');
+            assert.ok(await h.js("document.querySelector("+JSON.stringify(row('ton-darkness'))+").textContent.includes('La Oscuridad')"));
+            assert.equal(await h.js("Array.from(document.querySelectorAll("+JSON.stringify(row('ton-darkness')+' button')+")).some(x=>(x.getAttribute('aria-label')||x.textContent).startsWith('Equipar')&&!x.disabled)"),false);
+            await select(row('holiday')+' .neon-price');
+            await until(async()=>await wallet()==='3.200','un único cargo de Nochebuena');
+            await act('holiday','Equipar');
+            assert.deepEqual(await kit(),{...await kit(),outfit:'holiday',shape:'seraph',helmet:'sakura',pattern:'bloom'});
+            await shot('navidad');
+            await h.js('NeonHangar.unlockTonSkin()');
+            await exit();await open('aurora');await select(slot);
+            await act('ton-darkness','Equipar');
+            assert.equal((await kit()).outfit,'ton-darkness');
+            await shot('oscuridad');
+            await act('none','Equipar');
+            assert.equal((await kit()).outfit,'none');
+            assert.equal(await portrait(),before,'vuelve a la combinación original por piezas');
+            await act('holiday','Equipar');
+            for(const id of ['bastion','vector','harpoon']){
+                await exit();await open(id);await select(slot);
+                assert.equal(await h.js("!!document.querySelector("+JSON.stringify(row('holiday')+' .neon-price')+")"),false);
+                const standard=await portrait();
+                await act('holiday','Equipar');const festive=await portrait();assert.notEqual(standard,festive);
+                await act('ton-darkness','Equipar');assert.notEqual(await portrait(),festive);
+            }
+            assert.equal(await wallet(),'3.200');
+            await exit();await open('harpoon');await select('[data-suit-tab=helmet]');
+            assert.equal(await h.js("document.querySelectorAll('[data-cosmetic-slot=helmet]').length"),12);
+            await shot('colores');
+            await h.viewport(390,844);await select(slot);
+            assert.ok(await h.js("document.querySelector('.suit-options').getBoundingClientRect().right<=innerWidth"));
+            await shot('movil');await h.viewport(1360,900);
+            await h.visit(base);
+            await select('[data-panel=locker]');
+            await h.js("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Segundo jugador local').click()");
+            await select('[data-roster-pilot=bastion]');await select('.roster-equip');
+            assert.deepEqual(await h.js("[NeonHangar.loadout().pilotLook.outfit,NeonHangar.loadout(1).pilotLook.outfit]"),['holiday','ton-darkness']);
+            await h.click('playHomeBtn');await h.click('localBtn');
+            await until(()=>h.js("window.__smokeWaveRift('status')?.crewLooks?.length===2"),'looks incorporados al vuelo');
+            assert.deepEqual(await h.js("window.__smokeWaveRift('status').crewLooks"),[['aurora','holiday'],['bastion','ton-darkness']]);
+            assert.deepEqual(errors,[]);
+            console.log('OK: atuendos por piloto, desbloqueo único, 12 colores, edición móvil, guardado y cooperativo.');
+            return;
+        }
+
         if (process.env.NEON_PILOT_ATLAS_DIR) {
             const out=path.resolve(process.env.NEON_PILOT_ATLAS_DIR);await fs.mkdir(out,{recursive:true});
             await h.visit(pathToFileURL(path.join(original,'docs','media','render-atlas.html')).href,
-                "document.readyState==='complete' && document.querySelector('#pilot-styles-download')?.href.startsWith('data:image/webp')");
+                "document.readyState==='complete' && document.querySelector('#pilot-palettes-download')?.href.startsWith('data:image/webp')");
             assert.deepEqual(await h.js("[Object.keys(NeonSuits.shapes).length,...Object.values(NeonSuits.pilotLooks).map(v=>Object.keys(v.shapes).length)]"),[9,8,8,8,8]);
-            for(const [id,file] of [['suits','taquilla.webp'],['pilot-styles','formas-y-estampados.webp']]){
+            assert.deepEqual(await h.js("[Object.keys(NeonSuits.colours).length,...Object.values(NeonSuits.pilotLooks).map(v=>Object.keys(v.colors).length)]"),[16,12,12,12,12]);
+            for(const [id,file] of [['suits','taquilla.webp'],['pilot-styles','formas-y-estampados.webp'],['pilot-palettes','paletas-y-atuendos.webp']]){
                 const result=await h.js("document.querySelector('#"+id+"-download').href");
                 assert.ok(result.startsWith('data:image/webp;base64,'));
                 await fs.writeFile(path.join(out,file),Buffer.from(result.split(',')[1],'base64'));
             }
             assert.deepEqual(errors,[]);
-            console.log('OK: catálogos de los cinco pilotos y dos láminas exportadas desde el juego.');
+            console.log('OK: catálogos de los cinco pilotos y tres láminas exportadas desde el juego.');
             return;
         }
 
@@ -238,15 +306,25 @@ async function main() {
                 }
                 await h.motion('no-preference');
             }
-            await h.js("document.querySelector('[data-panel=upgrades]').click()");
-            await delay(120);
-            const parked=await image();await delay(170);assert.equal(await image(),parked,'sin animación detrás de Mejoras');
-            await h.click('playHomeBtn');
-            await until(async()=>await image()!==parked,'el combate continúa al volver al menú');
+            for(const [width,height] of [[1440,900],[390,844]]){
+                await h.viewport(width,height);
+                for(const panel of ['shop','locker','upgrades','missions','ranking','partidas','account','settings']){
+                    await h.js("document.querySelector('[data-panel="+panel+"]').click()");
+                    assert.equal(await h.js("document.querySelector('#playHome').hidden"),true);
+                    await delay(80);
+                    const still=await image();
+                    await until(async()=>await image()!==still,'el combate sigue de fondo en '+panel);
+                    if (process.env.NEON_BATTLE_COVER_SHOT && panel==='locker' && width>500) {
+                        await h.shot(process.env.NEON_BATTLE_COVER_SHOT+'-taquilla.png');
+                    }
+                }
+                await h.click('playHomeBtn');
+                assert.equal(await h.js("document.querySelector('#playHome').hidden"),false);
+            }
             await h.click('startBtn');
             const started=await image();await delay(200);assert.equal(await image(),started,'la partida no ejecuta la escena del menú');
             assert.deepEqual(errors,[]);
-            console.log('OK: fondo animado, movimiento reducido y adaptación de 390 a 1440 px.');
+            console.log('OK: fondo en todos los módulos, pausa en partida y movimiento reducido, a 390 y 1440 px.');
             return;
         }
 
@@ -363,6 +441,10 @@ async function main() {
             assert.match(await h.js("document.querySelector('#rewardSummary').textContent"),/125/);
             await h.visit(url); await history();
             assert.ok(await findResume());
+            assert.match(await h.js("document.querySelector('.flight-resume').textContent"),/Una sola vez/);
+            if (process.env.NEON_RESUME_SHOT) {
+                await h.viewport(1440,900); await delay(350); await h.shot(process.env.NEON_RESUME_SHOT); await h.viewport(380,700);
+            }
             await h.js("document.querySelector('.flight-resume button').click()");
             await until(()=>h.js("!document.querySelector('#game').classList.contains('hidden')"),'reanudar desde el historial');
             assert.ok(await h.js("!document.querySelector('#pauseMenu').classList.contains('hidden')"));
@@ -370,15 +452,11 @@ async function main() {
             await h.click('quitBtn');
             assert.match(await h.js("document.querySelector('#rewardSummary').textContent"),/\+0 NEONES/);
             await h.click('menuBtn'); await history();
-            assert.ok(await findResume());
-            await h.js("document.querySelector('.flight-resume button').click()");
-            await until(()=>h.js("!document.querySelector('#game').classList.contains('hidden')"),'reanudar por segunda vez');
-            await h.js('window.__smokeKit("finish")');
-            assert.match(await h.js("document.querySelector('#rewardSummary').textContent"),/125/);
-            await h.click('menuBtn'); await history();
+            assert.equal(await findResume(),false);
+            await h.visit(url); await history();
             assert.equal(await h.js("document.querySelectorAll('.flight-card').length"),1);
             assert.equal(await findResume(),false);
-            assert.equal(await h.js("document.querySelector('#wallet').textContent"),'250');
+            assert.equal(await h.js("document.querySelector('#wallet').textContent"),'125');
             await h.click('localBtn');
             const ton=await h.js('window.__smokeFlight("ton")');
             assert.equal(ton?.boss,'LA OSCURIDAD');
@@ -390,7 +468,7 @@ async function main() {
             assert.match(await h.js("document.querySelector('#bossName').textContent"),/LA OSCURIDAD/);
             assert.ok(await h.js("!document.querySelector('#pauseMenu').classList.contains('hidden')"));
             assert.deepEqual(errors,[]);
-            console.log('OK: reload, solo/coop arena restored, identical telemetry, no extra reward or duplicate history.');
+            console.log('OK: reload, solo/coop arena restored, identical telemetry, a single resume per flight and no duplicate rewards or history.');
             return;
         }
         if (process.env.NEON_STELLAR_TEST) {
@@ -594,7 +672,7 @@ async function main() {
                 return c.width>170&&c.right<o.left;
             })()`),'piloto grande a la izquierda y controles a la derecha');
             const portrait=await h.js("document.querySelector('.locker-preview canvas').toDataURL()");
-            await click('Probar Casco: Sakura');
+            await click('Casco'); await click('Probar Casco: Sakura');
             assert.equal(await h.js('NeonHangar.loadout().pilotLook.helmet'),'base');
             await click('Equipar Casco: Sakura');
             await until(()=>h.js("NeonHangar.loadout().pilotLook.helmet==='sakura'"),'color de casco guardado');
@@ -962,7 +1040,7 @@ async function main() {
         assert.equal(await h.js("document.querySelectorAll('#mini,#tTime,.game-screen>.side').length"), 0);
         await until(() => h.js("!!document.querySelector('#clockGlyphs').getAttribute('d')"), 'reloj de píxeles');
         assert.equal(await text(h, 'sHp'), '100/100');
-        assert.equal(await text(h, 'sXp'), '0/4');
+        assert.equal(await text(h, 'sXp'), '0/10');
         assert.ok(await h.js(`(() => {
             const bar=document.querySelector('.bars .bar'), b=bar.getBoundingClientRect();
             const face=getComputedStyle(document.querySelector('#hpFill')).backgroundImage;

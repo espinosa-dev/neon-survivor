@@ -235,7 +235,7 @@ test('skill cards never crowd out passives; four slots can reach max rank by lev
         if (level===30) assert.equal(pick,-1);
     }
 });
-test('a modeled minute-20 route with partial crystal pickup can arrive nearly maxed or maxed', () => {
+test('a modeled minute-20 route with partial pickup reaches level 12 without maxing the build', () => {
     const {g, skills, foes} = setup(); g.start('solo',17);
     g.set({spawnT:Infinity});
     const p=g.get().P;
@@ -258,7 +258,8 @@ test('a modeled minute-20 route with partial crystal pickup can arrive nearly ma
         finishChoices();
     }
     const buildRanks=p.slots.map(slot=>slot?skills.rank(slot,slot.ids[0]):0);
-    assert.ok(buildRanks.every(rank=>rank>=3), 'level '+p.lvl+', ranks '+buildRanks.join(','));
+    assert.equal(p.lvl,12);
+    assert.deepEqual(Array.from(buildRanks).sort((a,b)=>a-b),[1,2,2,2]);
     assert.ok(p.multi>=2);
     g.set({mainTime:1200}); g.update(1/60);
     assert.equal(g.get().finalStarted,true);
@@ -837,4 +838,17 @@ test('all weapon zones telegraph bounded boarding guards, rotate leaders and pre
         assert.ok(!g.get().riftMode);
         assert.ok(g.get().players.every(p=>p.weapon===weapon),variant+' gives its original primary');
     }
+});
+
+test('XP carries over and the third-more curve applies independently to each pilot', () => {
+    const {g} = setup(); g.start('local', 41); g.set({spawnT: Infinity});
+    const [a,b] = g.get().players;
+    assert.deepEqual([a.next,b.next],[10,10]);
+    a.xp=11; b.xp=2; g.choicesAfter();
+    assert.deepEqual([a.lvl,a.xp,a.next],[2,1,14]);
+    assert.deepEqual([b.lvl,b.xp,b.next],[1,2,10]);
+    g.pickLv(0,a.id);
+    a.xp=15; b.xp=10; g.choicesAfter();
+    assert.deepEqual([a.lvl,a.xp,a.next],[3,1,19]);
+    assert.deepEqual([b.lvl,b.xp,b.next],[2,0,14]);
 });

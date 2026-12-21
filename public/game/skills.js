@@ -430,12 +430,15 @@
         const rankPool = upgrades.filter(x => x.rank === minRank);
         return { id: rankPool[Math.floor(random() * rankPool.length)].id, type: 'rank' };
     }
+    const xpCosts = [10];
     function xpForLevel(level) {
-        const n = Math.max(0, Math.floor(level) - 1);
-        const cost = 4 + Math.floor(n * 1.65) + Math.max(0, n - 29) * 2;
-        // The first three rewards still introduce the build quickly; after that
-        // require about 12% more XP rather than making enemy rewards feel weaker.
-        return n < 3 ? cost : Math.round(cost * 1.12);
+        const n = Number.isFinite(level) ? Math.max(0, Math.floor(level) - 1) : 0;
+        // XP comes in whole points: always round the extra third up, and stay in the safe integer range.
+        while (xpCosts.length <= n && xpCosts.at(-1) < Number.MAX_SAFE_INTEGER) {
+            const previous = xpCosts.at(-1);
+            xpCosts.push(Math.min(Number.MAX_SAFE_INTEGER, previous + Math.ceil(previous / 3)));
+        }
+        return xpCosts[Math.min(n, xpCosts.length - 1)];
     }
     const rankName = n => n >= MAX ? 'MÁX.' : 'NV. ' + n;
     const label = slot => slot?.ids.map(id => catalog[id].name + ' · ' + rankName(rank(slot,id))).join(' + ') || 'Hueco vacío';

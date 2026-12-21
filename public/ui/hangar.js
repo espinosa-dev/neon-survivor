@@ -51,7 +51,7 @@
     const ids=cleanOwned(owned); return Array.from({length:4},(_,i)=>ids.includes(raw?.[i])?raw[i]:'explorer');
   }
   function customSkillIds(id) { return (Pilots?.pool(id) || []).filter(skill=>skill!==Pilots?.get(id).skill); }
-  function cleanPilotConfigs(raw,owned) {
+  function cleanPilotConfigs(raw,owned,skins) {
     const out = {};
     for(const id of cleanOwned(owned).slice(1)) {
       const cfg=raw?.[id] || {}, allowed=customSkillIds(id);
@@ -65,11 +65,13 @@
         });
       };
       const starter=slots(cfg.starter,starterSlots);
+      const look=window.NeonSuits.normalizePilotLook?.(id,cfg.pilotLook) || {color:'base',pattern:'base',shape:'base',outfit:'none'};
+      if(look.outfit && look.outfit!=='none' && !skins.includes(look.outfit)) look.outfit='none';
       out[id]={ ...Object.fromEntries(Object.keys(STATS).map(k=>[k,cap(cfg[k],5)])),
         starterSlots, starter, skillExclusionUnlocked, skillExclusions:slots(cfg.skillExclusions,skillExclusionUnlocked,starter),
         primaryUnlocked:cfg.primaryUnlocked===true, primaryWeapon:cfg.primaryUnlocked===true ? Ships.normalizeWeapon(cfg.primaryWeapon) : 'standard',
         autoSkillUnlocked:cfg.autoSkillUnlocked===true, autoSkill:cfg.autoSkillUnlocked===true && cfg.autoSkill===true,
-        pilotLook:window.NeonSuits.normalizePilotLook?.(id,cfg.pilotLook) || {color:'base',pattern:'base',shape:'base'}
+        pilotLook:look
       };
     }
     return out;
@@ -84,9 +86,9 @@
       skillExclusionUnlocked, skillExclusions, hasSkillExclusions: Number.isInteger(x.skillExclusionUnlocked),
       primaryUnlocked: x.primaryUnlocked === true, primaryWeapon: x.primaryUnlocked === true ? Ships.normalizeWeapon(x.primaryWeapon) : 'standard',
       autoSkillUnlocked: x.autoSkillUnlocked === true, autoSkill: x.autoSkillUnlocked === true && x.autoSkill === true,
-      hasAutoSkill: typeof x.autoSkillUnlocked === 'boolean', hasPrimaryWeapon: typeof x.primaryUnlocked === 'boolean', hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 4), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 8) : null, hasPilotRoster:typeof x.hasPilotRoster === 'boolean' ? x.hasPilotRoster : Array.isArray(x.pilotsUnlocked),
+      hasAutoSkill: typeof x.autoSkillUnlocked === 'boolean', hasPrimaryWeapon: typeof x.primaryUnlocked === 'boolean', hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 5), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 8) : null, hasPilotRoster:typeof x.hasPilotRoster === 'boolean' ? x.hasPilotRoster : Array.isArray(x.pilotsUnlocked),
       pilotsUnlocked: cleanOwned(x.pilotsUnlocked), pilotSeats: Array.isArray(x.pilotSeats) ? cleanSeats(x.pilotSeats,x.pilotsUnlocked) : null,
-      pilotConfigs: cleanPilotConfigs(x.pilotConfigs,x.pilotsUnlocked) }
+      pilotConfigs: cleanPilotConfigs(x.pilotConfigs,x.pilotsUnlocked,skins) }
   }
   function cleanResult(x = {}) {
     const time = cap(x.time, 86400), eternityDamage = time >= 1200 && Number.isFinite(x.eternityDamage) ? cap(x.eternityDamage, 1e8) : 0;
@@ -186,11 +188,14 @@
   }
   function setPilotLook(id,field,value) {
     return doAction(async()=>{
-      if(id==='explorer'||!ownedPilots().includes(id)||!['color','helmet','body','boots','visor','pattern','shape'].includes(field)) throw Error('Aspecto no disponible.');
+      if(id==='explorer'||!ownedPilots().includes(id)||!['color','helmet','body','boots','visor','pattern','shape','outfit'].includes(field)) throw Error('Aspecto no disponible.');
       if(Cosmetics.normalizePilotLook?.(id, { [field]:value })?.[field]!==value) throw Error('Aspecto no disponible.');
+      const requireUnlock=field==='outfit' && value!=='none';
+      if(requireUnlock && !profile().skins.includes(value)) throw Error('Desbloquea primero este conjunto.');
       if(isCloud()) await applyReceipt(()=>cloud().configurePilot(id,'look',field,value));
       else await guestPilotAction(base=>{
         if(!base.pilotConfigs[id]) throw Error('Piloto no disponible.');
+        if(requireUnlock && !base.skins.includes(value)) throw Error('Desbloquea primero este conjunto.');
         const cfg=base.pilotConfigs[id]; cfg.pilotLook={...cfg.pilotLook,[field]:value};
         commitPilotGuest(base);
       });
@@ -255,11 +260,11 @@
   }
   async function resumeLatest(row) {
     const owner = resumeOwner(), key = rowKey(row, owner), api = resumer();
-    if (!key || !api?.canStart() || !row.abandoned || busy) return;
+    if (!key || !api?.canStart() || !row.abandoned || row.resumed || busy) return;
     busy = true;
     const start = () => {
       const current = readResume(owner);
-      if (resumeOwner() !== owner || current.key !== key || !validCheckpoint(current.checkpoint) || !api.canStart())
+      if (resumeOwner() !== owner || current.key !== key || current.result?.resumed || !validCheckpoint(current.checkpoint) || !api.canStart())
         return message('La partida ya no está disponible para reanudar.');
       if (!writeResume(owner, { ...current, checkpoint: null }))
         return message('No se pudo acceder al guardado de este navegador.');
@@ -272,13 +277,13 @@
     try {
       if (owner !== 'guest') {
         const rows = historyList(await cloud().history());
-        if (rowKey(rows[0], owner) !== key || !rows[0]?.abandoned) {
+        if (rowKey(rows[0], owner) !== key || !rows[0]?.abandoned || rows[0]?.resumed) {
           if (resumeOwner() === owner) { cloudHistory = rows; historyFailed = false; if (panel === 'partidas') render(); }
           return message('Solo puedes reanudar la última retirada.');
         }
       } else {
         const recent = historyList(read(LOCAL_KEY)?.history);
-        if (rowKey(recent[0],owner) !== key || !recent[0]?.abandoned) {
+        if (rowKey(recent[0],owner) !== key || !recent[0]?.abandoned || recent[0]?.resumed) {
           localHistory = recent; if (panel === 'partidas') render(); return message('Solo puedes reanudar la última retirada.');
         }
       }
@@ -649,7 +654,7 @@
   function paintAvatar(c, suit, size, pilotClass='explorer',pilotLook) {
     const ctx = c?.getContext?.('2d'); if (!ctx) return;
     ctx.clearRect(0, 0, c.width, c.height);
-    const portraitSize = suit.helmet === 'holiday' ? Math.min(size, Math.floor(c.height * .84)) : size;
+    const portraitSize = suit.helmet === 'holiday' || pilotLook?.outfit === 'holiday' ? Math.min(size, Math.floor(c.height * .84)) : size;
     window.NeonSpriteArt?.drawPilot(ctx, c.width / 2, c.height / 2, suit, 0, { size: portraitSize, pilotClass, pilotLook });
   }
   function sameSuit(a, b) { return Object.keys(Cosmetics.slots).every(k => a[k] === b[k]); }
@@ -734,6 +739,13 @@
     return [put(card,tabs,items),items];
   }
   const portraitSlots = new Set(['shape','pattern']);
+  const paletteSlots = new Set(['helmet','body','boots','visor']);
+  function wardrobeSwatch(item,id,slot) {
+    const swatch=elem('span','suit-chip');swatch.dataset.colour=id;swatch.setAttribute('aria-hidden','true');
+    const color=item.hex || item[slot] || item.color;
+    if(typeof color==='string' && /^#[0-9a-f]{3,8}$/i.test(color)) swatch.style?.setProperty('--wardrobe-swatch',color);
+    return swatch;
+  }
   function suitOptionThumbnail(suit,pilot='explorer',look) {
     const thumb=elem('canvas','suit-option-thumb'); thumb.width=thumb.height=72;
     thumb.setAttribute('aria-hidden','true');
@@ -767,11 +779,12 @@
     } else {
       const slot = suitSlot, catalog = Cosmetics.catalogFor(slot), hasPortrait=portraitSlots.has(slot);
       if(hasPortrait) portraitChoicesCaption(items,slot,catalog);
+      if(paletteSlots.has(slot))items.dataset.suitCategory='palette';
       if (isCloud() && p.suitVersion < 2) items.append(elem('p','module-caption',p.hasSuit ? 'Puedes probar las novedades. Sus compras aún no están disponibles en este servidor.' : 'Puedes probar los diseños. Este servidor aún no permite guardar piezas sueltas.'));
       for (const [id, item] of Object.entries(catalog)) {
         const own = Cosmetics.owns(p,slot,id), cost = Cosmetics.price(slot,id), equipped = p.suit[slot] === id;
         const next = { ...(suitPreview || p.suit), [slot]: id };
-        const chip = elem('span','suit-chip');chip.dataset.colour=id;chip.setAttribute('aria-hidden','true');
+        const chip = wardrobeSwatch(item,id,slot);
         const title = put(elem('b'),chip,document.createTextNode(item.name));
         const description=item.text ? put(elem('div'),title,elem('p','',item.text)) : title;
         const thumbnail=hasPortrait?suitOptionThumbnail(next):null;
@@ -817,7 +830,7 @@
   function showLockerEditor(id) {
     if (!ownedPilots().includes(id)) return;
     lockerEditing = id;
-    suitSlot=id==='explorer'?'set':'helmet';
+    suitSlot='set';
     suitPreview = specialistPreview = null;
     render(true);
     $('hangarBody').querySelector?.('.locker-back')?.focus?.({preventScroll:true});
@@ -834,7 +847,7 @@
     const back=button('← Volver a la colección',closeLockerEditor,'tile-btn locker-back');
     const header=put(elem('div','pilot-roster-link locker-editor-header'),back,elem('span','','PERSONALIZAR · '+Pilots.get(id).name));
     const p=profile();
-    if(id!=='explorer' && !SPECIALIST_SLOTS.some(([key])=>key===suitSlot)) suitSlot='helmet';
+    if(id!=='explorer' && suitSlot!=='set' && !SPECIALIST_SLOTS.some(([key])=>key===suitSlot)) suitSlot='set';
     return [header,put(elem('div','locker-layout'),id==='explorer'?lockerPreview(p):specialistPortrait(id),id==='explorer'?lockerEditor(p):renderSpecialistEditor(id))];
   }
   function specialistPortrait(id) {
@@ -842,29 +855,63 @@
     const c=elem('canvas','suit-canvas'); c.width=c.height=256;
     c.setAttribute('role','img');c.setAttribute('aria-label',specialistPreview?'Piloto con el traje de prueba':'Piloto con el traje equipado');
     const variant=Cosmetics.pilotLooks[id], colors=new Set(['helmet','body','boots','visor'].map(field=>variant.colors[look[field]]?.name));
-    const label=[colors.size===1?[...colors][0]:'Colores combinados',variant.shapes[look.shape]?.name,variant.patterns[look.pattern]?.name].filter(Boolean).join(' · ');
+    const label=look.outfit && look.outfit!=='none' ? (Cosmetics.specialistOutfits?.[look.outfit]?.name || SKINS[look.outfit]?.name) :
+      [colors.size===1?[...colors][0]:'Colores combinados',variant.shapes[look.shape]?.name,variant.patterns[look.pattern]?.name].filter(Boolean).join(' · ');
     const caption=put(elem('figcaption'),elem('b',specialistPreview?'suit-try':'',specialistPreview?'VISTA PREVIA · SIN EQUIPAR':'TRAJE EQUIPADO'),elem('small','',label));
     caption.setAttribute('aria-live','polite');
     if(specialistPreview)caption.append(button('Volver al equipado',()=>{specialistPreview=null;render()}));
     paintAvatar(c,Pilots.appearance(Cosmetics.fullSet('default'),id),226,id,look);
     return put(elem('figure','locker-preview'),c,caption);
   }
+  function renderSpecialistOutfits(items,id,look) {
+    const p=profile(), catalog=Cosmetics.specialistOutfits || {none:{name:'Diseño propio'}};
+    items.append(elem('p','module-caption','Los conjuntos desbloqueados sirven para todos los pilotos. Equiparlos no borra tus colores, forma ni estampado.'));
+    if(Object.values(catalog).some(needsNewSuitServer)) items.append(elem('p','module-caption','Puedes probar los conjuntos. Para guardarlos en este piloto hace falta actualizar el servidor.'));
+    for(const [key,item] of Object.entries(catalog)){
+      const name=item.name || SKINS[key]?.name || 'Diseño propio', owned=key==='none' || p.skins.includes(key);
+      const equipped=(look.outfit || 'none')===key, shown=(specialistPreview?.outfit || look.outfit || 'none')===key;
+      const outdated=needsNewSuitServer(item);
+      const description=key==='none' ? 'Recupera tu personalización por piezas.' : owned ? 'Desbloqueado para todos tus pilotos.' :
+        key==='holiday' ? 'Cómpralo una vez para toda la colección.' : 'Vence a La Oscuridad en TON 618 para desbloquearlo.';
+      const nextLook={...look,...specialistPreview,outfit:key};
+      const thumbnail=suitOptionThumbnail(Pilots.appearance(Cosmetics.fullSet('default'),id),id,nextLook);
+      const label=put(elem('div','suit-art-caption'),thumbnail,put(elem('div'),elem('b','',name),elem('p','',description)));
+      const tryOn=button('Probar',()=>{
+        const next={...specialistPreview};
+        if(equipped) delete next.outfit; else next.outfit=key;
+        specialistPreview=Object.keys(next).length ? next : null;
+        render(); $('hangarBody').querySelector?.('[data-try-look="'+key+'"]')?.focus?.({preventScroll:true});
+      },'tile-btn');
+      tryOn.dataset.tryLook=key;tryOn.setAttribute('aria-label','Probar Conjunto: '+name);
+      tryOn.setAttribute('aria-pressed',String(shown));
+      let action;
+      if(owned) {
+        action=button(equipped?'Equipado':'Equipar',()=>setPilotLook(id,'outfit',key),'tile-btn',equipped || outdated);
+        action.setAttribute('aria-label',(equipped?'Equipado':'Equipar')+' Conjunto: '+name);
+      } else if(key==='holiday') {
+        action=pricedButton(SKINS.holiday.price,'Comprar',mutate('buy','holiday'),outdated || p.neons<SKINS.holiday.price);
+        action.setAttribute('aria-label','Comprar '+name+' por '+num(SKINS.holiday.price)+' neones');
+      } else action=button('Sin desbloquear',()=>{},'tile-btn',true);
+      if(outdated) action.title='Actualiza el servidor para guardar este conjunto.';
+      items.append(suitOptionRow('outfit',key,label,put(elem('div','suit-actions'),tryOn,action),thumbnail));
+    }
+  }
   function renderSpecialistEditor(id) {
-    const [editor,items]=suitWorkbench(SPECIALIST_SLOTS), look=pilotLook(id);
+    const [editor,items]=suitWorkbench([['set','Conjuntos'],...SPECIALIST_SLOTS]), look=pilotLook(id);
+    if(suitSlot==='set') { renderSpecialistOutfits(items,id,look); return editor; }
+    if(paletteSlots.has(suitSlot))items.dataset.suitCategory='palette';
     const variant=Cosmetics.pilotLooks[id], field=suitSlot, options=variant[field==='pattern'?'patterns':field==='shape'?'shapes':'colors'];
     const label=SPECIALIST_SLOTS.find(([key])=>key===field)[1], hasPortrait=portraitSlots.has(field);
     if(hasPortrait)portraitChoicesCaption(items,field,options);
-    items.append(elem('p','module-caption','Prueba el aspecto en el retrato antes de equiparlo. Los diseños de este piloto no cuestan neones.'));
+    items.append(elem('p','module-caption',look.outfit && look.outfit!=='none' ? 'Probar muestra tus piezas debajo del conjunto equipado, sin retirarlo.' : 'Prueba el aspecto en el retrato antes de equiparlo. Los diseños de este piloto no cuestan neones.'));
     for(const [value,item] of Object.entries(options)) {
       const name=item?.name || value, equipped=look[field]===value, previewing=(specialistPreview?.[field] || look[field])===value;
       const title=elem('b','specialist-option-title',name);
-      if(item?.hex) {
-        const swatch=elem('span','specialist-option-swatch'); swatch.style?.setProperty('--pilot-swatch',item.hex);
-        swatch.setAttribute('aria-hidden','true'); title.append(swatch);
-      }
+      if(paletteSlots.has(field)) title.append(wardrobeSwatch(item,value,field));
       const tryOn=button('Probar',()=>{
         const next={...specialistPreview};
         if(equipped) delete next[field]; else next[field]=value;
+        if(look.outfit && look.outfit!=='none')next.outfit='none';
         specialistPreview=Object.keys(next).length ? next : null;
         render(); $('hangarBody').querySelector?.('[data-try-look="'+value+'"]')?.focus?.({preventScroll:true});
       },'tile-btn');
@@ -875,7 +922,7 @@
       equip.dataset.lookSlot=field;equip.dataset.lookValue=value;
       equip.setAttribute('aria-label',(equipped?'Equipado ':'Equipar ')+label+': '+name);
       equip.setAttribute('aria-pressed',String(equipped));
-      const thumbnail=hasPortrait?suitOptionThumbnail(Pilots.appearance(Cosmetics.fullSet('default'),id),id,{...look,...specialistPreview,[field]:value}):null;
+      const thumbnail=hasPortrait?suitOptionThumbnail(Pilots.appearance(Cosmetics.fullSet('default'),id),id,{...look,...specialistPreview,outfit:'none',[field]:value}):null;
       const labelWithArt=thumbnail?put(elem('div','suit-art-caption'),thumbnail,title):title;
       items.append(suitOptionRow(field,value,labelWithArt,put(elem('div','suit-actions'),tryOn,equip),thumbnail));
     }
@@ -1292,11 +1339,11 @@
       ];
       put(card, title, put(elem('dl', 'flight-stat-grid'), ...cells.map(([label, value]) => put(elem('div', 'flight-stat'),
         elem('dt', '', label), elem('dd', '', value == null ? '—' : typeof value === 'number' ? num(value) : value)))));
-      if (i === 0 && row.abandoned && key && saved.key === key && validCheckpoint(saved.checkpoint)) {
+      if (i === 0 && row.abandoned && !row.resumed && key && saved.key === key && validCheckpoint(saved.checkpoint)) {
         const controls = put(elem('div', 'flight-resume'),
           button('Reanudar partida', () => void resumeLatest(base)),
-          elem('span', '', signedIn ? 'En este navegador, sin ranking ni más neones de cuenta.' :
-            'Sin ranking. Al terminar solo recibes la diferencia de neones.'));
+          elem('span', '', signedIn ? 'Una sola vez en este navegador. Sin ranking ni más neones de cuenta.' :
+            'Una sola vez. Sin ranking; solo recibes la diferencia de neones.'));
         put(card, controls);
       } else if (row.resumed) put(card, elem('p', 'flight-resumed-note', 'Partida reanudada · sin clasificación'));
       return card;
@@ -1490,18 +1537,20 @@
   async function recordRun(result, { checkpoint = null, continuation = null } = {}) {
     const x = cleanResult(result), fullReward = Missions.runReward(x), reward = x.abandoned ? Math.floor(fullReward / 2) : fullReward;
     const output = $('rewardSummary'), owner = resumeOwner(), state = readResume(owner), localMode = ['solo','local'].includes(x.mode);
-    const canSave = localMode && x.abandoned && validCheckpoint(checkpoint);
+    const canSave = !continuation && localMode && x.abandoned && validCheckpoint(checkpoint);
     if (!continuation && !x.abandoned && !x.time && !x.score && !x.kills && !x.rifts) { output.textContent = 'RUN SIN RECOMPENSA'; return }
     if (continuation && (continuation.owner !== owner || !continuation.key || continuation.key !== state.key)) {
       output.textContent = 'NO SE PUDO VINCULAR EL RESULTADO CON LA RETIRADA ORIGINAL'; return;
     }
     if (isCloud()) {
       if (continuation) {
+        if (state.result?.resumed) return;
         const original = state.result || cloudHistory?.find?.(row => rowKey(row,owner) === continuation.key);
         const row = { ...x, endedAt: new Date().toISOString(), runReward: original?.runReward ?? null, resumed: true };
-        const written = writeResume(owner, newerResume(state, continuation.key, canSave ? checkpoint : null, row));
+        const written = writeResume(owner, newerResume(state, continuation.key, null, row));
         $('endText').textContent = written
-          ? 'Continuación local guardada en este navegador. No se sube al ranking ni otorga más neones de cuenta.'
+          ? (x.abandoned ? 'Esta partida ya se reanudó una vez y no se puede recuperar de nuevo.' :
+            'Continuación local guardada en este navegador. No se sube al ranking ni otorga más neones de cuenta.')
           : 'No se pudo guardar la continuación en este navegador.';
         output.textContent = written ? 'PARTIDA REANUDADA · SIN CLASIFICACIÓN' : 'ERROR AL GUARDAR LA CONTINUACIÓN';
         if (panel === 'partidas') render();
@@ -1523,7 +1572,7 @@
             const candidates = after.filter(row => !oldKeys.has(rowKey(row,owner)) && row.runReward === credited &&
               JSON.stringify(cleanResult(row)) === JSON.stringify(x));
             if (key && candidates.length === 1 && candidates[0] === top && writeResume(owner,newerResume(state,key,checkpoint,top)))
-              $('endText').textContent = 'Has cobrado la mitad de los neones. Puedes reanudar desde Partidas en este navegador, sin clasificación.';
+              $('endText').textContent = 'Has cobrado la mitad de los neones. Puedes reanudar una sola vez desde Partidas en este navegador, sin clasificación.';
           }
         }
         await refresh();
@@ -1532,7 +1581,7 @@
       return
     }
     const original = continuation ? historyList(read(LOCAL_KEY)?.history)[0] : null;
-    if (continuation && (!original?.abandoned || rowKey(original,owner) !== continuation.key)) {
+    if (continuation && (!original?.abandoned || original.resumed || rowKey(original,owner) !== continuation.key)) {
       output.textContent = 'LA RETIRADA ORIGINAL YA NO ES LA ÚLTIMA PARTIDA'; return;
     }
     const oldReward = original?.runReward || 0, delta = Math.max(0, reward - oldReward), localId = original?.localId || localRunId();
@@ -1549,8 +1598,11 @@
     }
     localSave();
     const checkpointSaved = saveOK && canSave && writeResume(owner,newerResume({},localId,checkpoint));
-    if (checkpointSaved) $('endText').textContent = 'Puedes reanudar desde Partidas. Al terminar solo cobrarás los neones que falten.';
-    else if (continuation) writeResume(owner,{});
+    if (checkpointSaved) $('endText').textContent = 'Puedes reanudar una sola vez desde Partidas. Al terminar solo cobrarás los neones que falten.';
+    else if (continuation) {
+      writeResume(owner,{});
+      if (x.abandoned) $('endText').textContent = 'Esta partida ya se reanudó una vez y no se puede recuperar de nuevo.';
+    }
     drawHeader();
     if (panel === 'partidas' || panel === 'ranking') render();
     output.textContent = '+' + num(delta) + ' NEONES' + (x.abandoned ? ' · RETIRADA (50 %)' : '') + (continuation ? ' · PARTIDA REANUDADA' : '');

@@ -4,14 +4,14 @@
   const world = window.NeonWorld, foes = window.NeonEnemies, combat = window.NeonCombatArt;
   const sprites = window.NeonSpriteArt, art = window.NeonArt;
   const canvas = document.getElementById('coverCanvas'), ctx = canvas?.getContext('2d');
-  const menu = document.getElementById('menu'), home = document.getElementById('playHome');
+  const menu = document.getElementById('menu');
   if (!ctx || !menu || !world || !foes || !combat || !sprites || !art) return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)'), seed = 527244, tau = Math.PI * 2;
   const playfield = world.createRun(), cycle = ['drone','runner','shooter','tank','splitter','drone','charger','twister','runner','bomber'];
   let w, h, vw, vh, portrait, time, actors, enemies, bolts, gems, sparks, wave, raf = 0, last = 0;
   let rng = seed;
   const random = () => ((rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0) / 4294967296);
-  const visible = () => !document.hidden && !menu.classList.contains('hidden') && !home?.hidden;
+  const visible = () => !document.hidden && !menu.classList.contains('hidden');
   const round = Math.round;
   function rect(color,x,y,ww,hh) {
     ctx.fillStyle = color; ctx.fillRect(round(x), round(y),Math.max(1,round(ww)),Math.max(1,round(hh)));
@@ -153,7 +153,9 @@
   function resize() {
     const bounds=canvas.getBoundingClientRect();
     if(!bounds.width||!bounds.height)return;
-    vw=round(bounds.width);vh=round(bounds.height);portrait=vw/vh<1.12;
+    const width=round(bounds.width),height=round(bounds.height);
+    if (w && width===vw && height===vh) return;
+    vw=width;vh=height;portrait=vw/vh<1.12;
     const fit=Math.min(1,1440/vw,900/vh);
     canvas.width=w=round(vw*fit);canvas.height=h=round(vh*fit);
     reset();
@@ -174,7 +176,6 @@
   art.cover=target=>{if(target===canvas){resize();sync();}};
   new ResizeObserver(resize).observe(canvas);
   new MutationObserver(sync).observe(menu,{attributes:true,attributeFilter:['class']});
-  if(home)new MutationObserver(sync).observe(home,{attributes:true,attributeFilter:['hidden']});
   reduced.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);
   resize();sync();
 })();
