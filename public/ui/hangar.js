@@ -84,7 +84,7 @@
       skillExclusionUnlocked, skillExclusions, hasSkillExclusions: Number.isInteger(x.skillExclusionUnlocked),
       primaryUnlocked: x.primaryUnlocked === true, primaryWeapon: x.primaryUnlocked === true ? Ships.normalizeWeapon(x.primaryWeapon) : 'standard',
       autoSkillUnlocked: x.autoSkillUnlocked === true, autoSkill: x.autoSkillUnlocked === true && x.autoSkill === true,
-      hasAutoSkill: typeof x.autoSkillUnlocked === 'boolean', hasPrimaryWeapon: typeof x.primaryUnlocked === 'boolean', hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 3), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 8) : null, hasPilotRoster:typeof x.hasPilotRoster === 'boolean' ? x.hasPilotRoster : Array.isArray(x.pilotsUnlocked),
+      hasAutoSkill: typeof x.autoSkillUnlocked === 'boolean', hasPrimaryWeapon: typeof x.primaryUnlocked === 'boolean', hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 4), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 8) : null, hasPilotRoster:typeof x.hasPilotRoster === 'boolean' ? x.hasPilotRoster : Array.isArray(x.pilotsUnlocked),
       pilotsUnlocked: cleanOwned(x.pilotsUnlocked), pilotSeats: Array.isArray(x.pilotSeats) ? cleanSeats(x.pilotSeats,x.pilotsUnlocked) : null,
       pilotConfigs: cleanPilotConfigs(x.pilotConfigs,x.pilotsUnlocked) }
   }
@@ -733,6 +733,27 @@
     items.tabIndex=0;items.setAttribute('role','region');items.setAttribute('aria-label','Opciones de traje');
     return [put(card,tabs,items),items];
   }
+  const portraitSlots = new Set(['shape','pattern']);
+  function suitOptionThumbnail(suit,pilot='explorer',look) {
+    const thumb=elem('canvas','suit-option-thumb'); thumb.width=thumb.height=72;
+    thumb.setAttribute('aria-hidden','true');
+    paintAvatar(thumb,suit,62,pilot,look);
+    return thumb;
+  }
+  function suitOptionRow(slot,key,label,actions,thumbnail) {
+    const row=put(elem('article','shop-item'+(thumbnail?' suit-option-art':'')),label,actions);
+    row.dataset.cosmeticSlot=slot;row.dataset.cosmeticId=key;
+    if(thumbnail) row.dataset.cosmeticArt='true';
+    return row;
+  }
+  function needsNewSuitServer(option) {
+    return isCloud() && (option.suitVersion || 0) > profile().suitVersion;
+  }
+  function portraitChoicesCaption(items,slot,options) {
+    const count=Object.keys(options).length;
+    items.append(elem('p','module-caption',count+' '+(slot==='shape'?'formas':'estampados')+' · Desplázate para verlos todos.'));
+    if(Object.values(options).some(needsNewSuitServer)) items.append(elem('p','module-caption','Puedes probar los diseños nuevos. Para guardarlos o comprarlos hace falta actualizar el servidor.'));
+  }
   function lockerEditor(p) {
     const [card,items]=suitWorkbench([['set','Conjuntos'],...Object.entries(Cosmetics.slots)]);
     if (suitSlot === 'set') {
@@ -744,19 +765,33 @@
         items.append(skinItem(id,skin,put(elem('div','suit-actions'),button('Probar', () => previewSuit(p,next),'tile-btn',equipped),equip)));
       }
     } else {
-      const slot = suitSlot, catalog = Cosmetics.catalogFor(slot);
+      const slot = suitSlot, catalog = Cosmetics.catalogFor(slot), hasPortrait=portraitSlots.has(slot);
+      if(hasPortrait) portraitChoicesCaption(items,slot,catalog);
       if (isCloud() && p.suitVersion < 2) items.append(elem('p','module-caption',p.hasSuit ? 'Puedes probar las novedades. Sus compras aún no están disponibles en este servidor.' : 'Puedes probar los diseños. Este servidor aún no permite guardar piezas sueltas.'));
       for (const [id, item] of Object.entries(catalog)) {
         const own = Cosmetics.owns(p,slot,id), cost = Cosmetics.price(slot,id), equipped = p.suit[slot] === id;
         const next = { ...(suitPreview || p.suit), [slot]: id };
         const chip = elem('span','suit-chip');chip.dataset.colour=id;chip.setAttribute('aria-hidden','true');
         const title = put(elem('b'),chip,document.createTextNode(item.name));
-        const finishedTitle = item.text ? put(elem('div'), title, elem('p','',item.text)) : title;
+        const description=item.text ? put(elem('div'),title,elem('p','',item.text)) : title;
+        const thumbnail=hasPortrait?suitOptionThumbnail(next):null;
+        const finishedTitle=thumbnail?put(elem('div','suit-art-caption'),thumbnail,description):description;
         const needsNewCatalog = slot === 'shape' || ['aurora','eclipse','chevron','nebula','hazard'].includes(id) || (!own && id === 'void');
-        const disabled = isCloud() && (!p.hasSuit || (needsNewCatalog && p.suitVersion < 2) || (id === 'holiday' && p.suitVersion < 3));
+        const disabled = needsNewSuitServer(item) || isCloud() && (!p.hasSuit || (needsNewCatalog && p.suitVersion < 2) || (id === 'holiday' && p.suitVersion < 3));
         const action = own ? button(equipped ? 'Equipado' : 'Equipar', suitMutation('equip',slot,id),'tile-btn',equipped || disabled)
           : pricedButton(cost, 'Conjunto', suitMutation('buy',slot,id), cost === null || p.neons < cost || disabled);
-        items.append(put(elem('article','shop-item'),finishedTitle,put(elem('div','suit-actions'),button('Probar', () => previewSuit(p,next),'tile-btn',sameSuit(next,suitPreview || p.suit)),action)));
+        const selected=sameSuit(next,suitPreview || p.suit);
+        const tryOn=button('Probar',()=>{
+          if(selected)return;
+          previewSuit(p,next);
+          $('hangarBody').querySelector?.('[data-try-suit="'+id+'"]')?.focus?.({preventScroll:true});
+        },'tile-btn',selected&&!hasPortrait);
+        if(hasPortrait) {
+          tryOn.dataset.trySuit=id;
+          tryOn.setAttribute('aria-label','Probar '+Cosmetics.slots[slot]+': '+item.name);
+          tryOn.setAttribute('aria-pressed',String(selected));
+        }
+        items.append(suitOptionRow(slot,id,finishedTitle,put(elem('div','suit-actions'),tryOn,action),thumbnail));
       }
     }
     return card
@@ -817,7 +852,8 @@
   function renderSpecialistEditor(id) {
     const [editor,items]=suitWorkbench(SPECIALIST_SLOTS), look=pilotLook(id);
     const variant=Cosmetics.pilotLooks[id], field=suitSlot, options=variant[field==='pattern'?'patterns':field==='shape'?'shapes':'colors'];
-    const label=SPECIALIST_SLOTS.find(([key])=>key===field)[1];
+    const label=SPECIALIST_SLOTS.find(([key])=>key===field)[1], hasPortrait=portraitSlots.has(field);
+    if(hasPortrait)portraitChoicesCaption(items,field,options);
     items.append(elem('p','module-caption','Prueba el aspecto en el retrato antes de equiparlo. Los diseños de este piloto no cuestan neones.'));
     for(const [value,item] of Object.entries(options)) {
       const name=item?.name || value, equipped=look[field]===value, previewing=(specialistPreview?.[field] || look[field])===value;
@@ -835,11 +871,13 @@
       tryOn.setAttribute('aria-label','Probar '+label+': '+name);
       tryOn.setAttribute('aria-pressed',String(previewing));
       tryOn.dataset.tryLook=value;
-      const equip=button(equipped?'Equipado':'Equipar',()=>setPilotLook(id,field,value),'tile-btn',equipped);
+      const equip=button(equipped?'Equipado':'Equipar',()=>setPilotLook(id,field,value),'tile-btn',equipped || needsNewSuitServer(item));
       equip.dataset.lookSlot=field;equip.dataset.lookValue=value;
       equip.setAttribute('aria-label',(equipped?'Equipado ':'Equipar ')+label+': '+name);
       equip.setAttribute('aria-pressed',String(equipped));
-      items.append(put(elem('article','shop-item'),title,put(elem('div','suit-actions'),tryOn,equip)));
+      const thumbnail=hasPortrait?suitOptionThumbnail(Pilots.appearance(Cosmetics.fullSet('default'),id),id,{...look,...specialistPreview,[field]:value}):null;
+      const labelWithArt=thumbnail?put(elem('div','suit-art-caption'),thumbnail,title):title;
+      items.append(suitOptionRow(field,value,labelWithArt,put(elem('div','suit-actions'),tryOn,equip),thumbnail));
     }
     return editor;
   }

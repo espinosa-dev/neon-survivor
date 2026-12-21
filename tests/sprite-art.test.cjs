@@ -124,7 +124,7 @@ test('the four class wardrobes own distinct silhouettes, colors, shapes and patc
         assert.equal(bases.has(mask(base)),false,id+' must have a unique baseline');
         bases.add(mask(base));
         const dims = [Object.keys(colors).length,Object.keys(patterns).length,Object.keys(shapes).length];
-        assert.deepEqual(dims,[4,4,3]);
+        assert.deepEqual(dims,[4,4,8]);
         for(const [group, entries, signature] of [['color',colors,pixels],['pattern',patterns,pixels],['shape',shapes,mask]]) {
             const results=[];
             for(const val of Object.keys(entries)) {
@@ -178,5 +178,64 @@ test('class colors are independent and older one-color loadouts render identical
         }
         const all=portrait(id,{helmet:color,body:color,boots:color,visor:color});
         assert.equal(all,plain,id+' all pieces match the original full outfit');
+    }
+});
+
+test('25 armor forms have distinct silhouettes in each class at flight size',()=>{
+    const {art,draws,ctx}=setup();
+    const S=require('../public/game/suits.js');
+    const fresh={
+        explorer:['pathfinder','sentinel','diver','nomad','comet'],
+        aurora:['triage','seraph','sanctuary','dronebay','lighthouse'],
+        bastion:['citadel','rampart','siege','colossus','fortress'],
+        vector:['dart','swept','stinger','razor','afterburner'],
+        harpoon:['marksman','lancer','warden','crossrail','longscope']
+    };
+    const seen=new Set(), coordinates=s=>new Set([...s.colors.keys()].map(k=>[(k%s.width)-s.width/2,Math.floor(k/s.width)-s.height/2].join(',')));
+    for(const [id,forms] of Object.entries(fresh)){
+        const catalog=id==='explorer'?S.shapes:S.pilotLooks[id].shapes;
+        assert.equal(Object.keys(catalog).length,id==='explorer'?9:8);
+        const portrait=shape=>{
+            assert.equal(art.drawPilot(ctx,30,30,id==='explorer'?{shape}:'default',0,{pilotClass:id,pilotLook:{shape},size:45}),true);
+            return coordinates(draws.at(-1)[0]);
+        };
+        const before=portrait(id==='explorer'?'standard':'base');
+        const masks=[];
+        for(const shape of forms){
+            assert.ok(catalog[shape],id+'/'+shape);
+            const feature=portrait(shape);
+            assert.ok([...feature].filter(key=>!before.has(key)).length>=58,id+'/'+shape+' visibly extends the original flight outline');
+            for(const other of masks) assert.ok([...feature].filter(key=>!other.has(key)).length+[...other].filter(key=>!feature.has(key)).length>=48,id+'/'+shape+' distinct at flight size');
+            const hash=[...feature].sort().join(';');
+            assert.ok(!seen.has(hash),id+'/'+shape+' unique across all 25 forms');
+            masks.push(feature);seen.add(hash);
+        }
+    }
+    assert.equal(seen.size,25);
+});
+test('specialist pigment covers helmet, torso and boots without touching the visor or silhouette',()=>{
+    const {art,draws,ctx}=setup();
+    const S=require('../public/game/suits.js');
+    for(const [pilotClass,sets] of Object.entries(S.pilotLooks)){
+        const [c0,c1,c2,c3]=Object.keys(sets.colors);
+        const fit={helmet:c1,body:c2,boots:c3,visor:c0};
+        const portrait=pattern=>{
+            assert.equal(art.drawPilot(ctx,20,20,'default',0,{pilotClass,pilotLook:{...fit,pattern}}),true);
+            return draws.at(-1)[0];
+        };
+        const bare=portrait('base'), footprints=new Set();
+        for(const pattern of Object.keys(sets.patterns).slice(1)){
+            const painted=portrait(pattern);
+            assert.deepEqual([...painted.colors.keys()].sort(),[...bare.colors.keys()].sort(),pilotClass+'/'+pattern+' keeps exact shape');
+            const diff=[...painted.colors].filter(([i,value])=>bare.colors.get(i)!==value);
+            const logical=([i])=>[i%painted.width-painted.width/2,Math.floor(i/painted.width)-painted.height/2];
+            const head=diff.filter(row=>logical(row)[1]<-10);
+            const chest=diff.filter(row=>{const [x,y]=logical(row);return y>=-10&&y<=12&&Math.abs(x)>=7});
+            const greaves=diff.filter(row=>logical(row)[1]>12);
+            assert.ok(head.length>=15&&chest.length>=25&&greaves.length>=18,pilotClass+'/'+pattern+' reaches whole armor: '+[head.length,chest.length,greaves.length]);
+            assert.ok(diff.every(row=>{const [x,y]=logical(row);return y<-16||y>-8||Math.abs(x)>10}),pilotClass+'/'+pattern+' does not paint the visor');
+            footprints.add(diff.map(([i])=>i).sort().join(','));
+        }
+        assert.equal(footprints.size,Object.keys(sets.patterns).length-1);
     }
 });

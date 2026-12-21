@@ -155,3 +155,17 @@
 .specialist-option-swatch { display:inline-block; flex:none; width:15px; height:15px; background:var(--pilot-swatch); border:2px solid #d5eeff88; box-shadow:1px 1px #090f1a; }
 .skill-loadout-exclusive { color:#b6e6ff; font-size:8px; line-height:1; }
 .weapon-choice-icon { filter:drop-shadow(1px 1px #0b1325); }
+
+/* Actual artwork in the swatches, separate from the equipped full portrait. */
+.suit-options > .suit-option-art { grid-template-columns:minmax(0,1fr) auto; align-items:center; min-height:54px; }
+.suit-art-caption { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:7px; min-width:0; }
+.suit-art-caption > :not(canvas) { min-width:0; overflow-wrap:anywhere; }
+.suit-art-caption .suit-chip { display:none; }
+.suit-option-thumb { display:block; width:44px; height:44px; image-rendering:pixelated; background:radial-gradient(ellipse at center,#1d3853,#0b1429 70%); border:1px solid #446785; }
+@media (max-width:390px) {
+  .suit-options > .suit-option-art { gap:3px; padding-inline:4px; }
+  .suit-art-caption { grid-template-columns:36px minmax(0,1fr); gap:4px; }
+  .suit-option-thumb { width:36px; height:36px; }
+  .suit-option-art .suit-actions { gap:3px; }
+  .suit-option-art .suit-actions button { min-height:31px; padding-inline:4px; font-size:9px; }
+}

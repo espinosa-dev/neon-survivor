@@ -33,7 +33,7 @@ async function tab(port) {
     await call('Page.enable'); await call('Runtime.enable');
     return {
         close: () => ws.close(),
-        async visit(url) { await call('Page.navigate', { url }); await until(() => js("document.readyState==='complete' && !!window.NeonArt && !!document.querySelector('#localBtn')"), 'cargar juego') },
+        async visit(url, ready="document.readyState==='complete' && !!window.NeonArt && !!document.querySelector('#localBtn')") { await call('Page.navigate', { url }); await until(() => js(ready), 'cargar vista') },
         async click(id) { await js("document.getElementById(" + JSON.stringify(id) + ").click()") },
         js,
         async motion(value) { await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value}]}) },
@@ -171,6 +171,21 @@ async function main() {
             return;
         }
 
+        if (process.env.NEON_PILOT_ATLAS_DIR) {
+            const out=path.resolve(process.env.NEON_PILOT_ATLAS_DIR);await fs.mkdir(out,{recursive:true});
+            await h.visit(pathToFileURL(path.join(original,'docs','media','render-atlas.html')).href,
+                "document.readyState==='complete' && document.querySelector('#pilot-styles-download')?.href.startsWith('data:image/webp')");
+            assert.deepEqual(await h.js("[Object.keys(NeonSuits.shapes).length,...Object.values(NeonSuits.pilotLooks).map(v=>Object.keys(v.shapes).length)]"),[9,8,8,8,8]);
+            for(const [id,file] of [['suits','taquilla.webp'],['pilot-styles','formas-y-estampados.webp']]){
+                const result=await h.js("document.querySelector('#"+id+"-download').href");
+                assert.ok(result.startsWith('data:image/webp;base64,'));
+                await fs.writeFile(path.join(out,file),Buffer.from(result.split(',')[1],'base64'));
+            }
+            assert.deepEqual(errors,[]);
+            console.log('OK: catálogos de los cinco pilotos y dos láminas exportadas desde el juego.');
+            return;
+        }
+
         if (process.env.NEON_WAVE_RIFT_TEST) {
             await h.viewport(1440,900);
             await h.visit('http://127.0.0.1:'+serverPort+'/');
@@ -223,6 +238,13 @@ async function main() {
                 }
                 await h.motion('no-preference');
             }
+            await h.js("document.querySelector('[data-panel=upgrades]').click()");
+            await delay(120);
+            const parked=await image();await delay(170);assert.equal(await image(),parked,'sin animación detrás de Mejoras');
+            await h.click('playHomeBtn');
+            await until(async()=>await image()!==parked,'el combate continúa al volver al menú');
+            await h.click('startBtn');
+            const started=await image();await delay(200);assert.equal(await image(),started,'la partida no ejecuta la escena del menú');
             assert.deepEqual(errors,[]);
             console.log('OK: fondo animado, movimiento reducido y adaptación de 390 a 1440 px.');
             return;
@@ -580,6 +602,16 @@ async function main() {
             await click('Peto'); await click('Equipar Peto: Polen solar'); await until(()=>h.js("NeonHangar.loadout().pilotLook.body==='sunlit'"),'color del peto guardado');
             await click('Botas'); await click('Equipar Botas: Turquesa lunar'); await until(()=>h.js("NeonHangar.loadout().pilotLook.boots==='tidal'"),'color de botas guardado');
             await click('Visor'); await click('Equipar Visor: Sakura'); await until(()=>h.js("NeonHangar.loadout().pilotLook.visor==='sakura'"),'color del visor guardado');
+            await click('Estampado'); await click('Equipar Estampado: Flor médica');
+            await until(()=>h.js("NeonHangar.loadout().pilotLook.pattern==='bloom'"),'estampado equipado');
+            if(process.env.NEON_PILOTS_PREVIEW) await h.shot(process.env.NEON_PILOTS_PREVIEW+'-estampados.png');
+            await click('Forma');
+            assert.equal(await h.js("document.querySelectorAll('.suit-options .suit-option-thumb').length"),8);
+            await click('Probar Forma: Serafín');
+            assert.equal(await h.js('NeonHangar.loadout().pilotLook.shape'),'base');
+            await click('Equipar Forma: Serafín');
+            await until(()=>h.js("NeonHangar.loadout().pilotLook.shape==='seraph'"),'forma equipada');
+            await h.js("document.querySelector('.suit-options [data-look-value=seraph]').scrollIntoView({block:'nearest'})");
             if(process.env.NEON_PILOTS_PREVIEW) await h.shot(process.env.NEON_PILOTS_PREVIEW+'-editor.png');
             await h.viewport(380,700); await delay(120);
             if(process.env.NEON_PILOTS_PREVIEW) await h.shot(process.env.NEON_PILOTS_PREVIEW+'-editor-mobile.png');
@@ -597,7 +629,7 @@ async function main() {
             await click('Tu piloto'); await click('Ver ficha de Aurora');
             if(process.env.NEON_PILOTS_PREVIEW) await h.shot(process.env.NEON_PILOTS_PREVIEW+'-roster.png');
             await h.visit(base);
-            assert.deepEqual(await h.js("[NeonHangar.loadout().pilotClass,...['helmet','body','boots','visor'].map(key=>NeonHangar.loadout().pilotLook[key]),NeonHangar.loadout(1).pilotClass]"),['aurora','sakura','sunlit','tidal','sakura','bastion']);
+            assert.deepEqual(await h.js("[NeonHangar.loadout().pilotClass,...['helmet','body','boots','visor','shape','pattern'].map(key=>NeonHangar.loadout().pilotLook[key]),NeonHangar.loadout(1).pilotClass]"),['aurora','sakura','sunlit','tidal','sakura','seraph','bloom','bastion']);
             assert.deepEqual(errors,[]);
             console.log('OK: reclutamiento con probabilidades, precio y revelación; pilotos bloqueados no equipables y apariencias que persisten.');
             return;

@@ -122,3 +122,10 @@ En cada publicación, comprueba la galería contra la versión que se va a publi
 - `NEON_WAVE_RIFT_TEST=1`: aviso a 10:00, tres jefes junto a una oleada activa, botín y aplicación única. `NEON_WAVE_RIFT_SHOT` guarda aviso, combate y botín. El reloj acelerado vive solo en la copia temporal de la prueba.
 - `npm test`: los siete subjefes, su reparto por naves, los límites de escoltas y el arma original por cada abordaje; fases y ataques de la grieta.
 - `tests/supabase-explorer-starters.sql`: las ocho habilidades adicionales del Explorador se equipan por ambas rutas de la API; exclusiones, duplicados y habilidades ajenas se rechazan. Ejecutar solo en una base desechable.
+
+## Formas y estampados de los cinco pilotos
+
+- `npm test`: nuevas siluetas, motivos de armadura, catalogación por piloto y miniaturas de la Taquilla.
+- `NEON_PILOTS_TEST=1`: prueba y equipamiento independiente, persistencia, forma, estampado y colores por pieza en Chrome.
+- `NEON_PILOT_ATLAS_DIR`: exporta `taquilla.webp` y `formas-y-estampados.webp` desde el [generador de láminas](docs/media/render-atlas.html). Sustituye ambas imágenes del README cuando cambie el arte.
+- `tests/supabase-pilot-shapes.sql`: comprueba precios, propiedad, compatibilidad del catálogo y persistencia de las formas nuevas. Aplicar solo a una base de desarrollo desechable.

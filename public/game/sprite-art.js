@@ -3,11 +3,29 @@
     'use strict';
     const cache = new Map(), flashCache = new WeakMap();
     const snapped = Math.round;
-    function artPainter(ctx, size) {
-        const half = size / 2;
+    function artPainter(ctx, size, trackArmor = false) {
+        const half = size / 2, paint = trackArmor ? new Array(size * size) : null;
         const rect = (x, y, w, h, color) => {
             if (!(w > 0 && h > 0)) return;
-            ctx.fillStyle = color; ctx.fillRect(snapped(x + half), snapped(y + half), Math.max(1, snapped(w)), Math.max(1, snapped(h)));
+            const px=snapped(x+half), py=snapped(y+half), ww=Math.max(1,snapped(w)), hh=Math.max(1,snapped(h));
+            ctx.fillStyle=color; ctx.fillRect(px,py,ww,hh);
+            if(paint) for(let j=Math.max(0,py);j<Math.min(size,py+hh);j++)
+                for(let i=Math.max(0,px);i<Math.min(size,px+ww);i++) paint[j*size+i]=color;
+        };
+        // Work from the already-rasterized armor, so transparent cutouts and
+        // lighting never get painted over and every silhouette is unchanged.
+        const armor=(stroke)=>{
+            if(!paint)return;
+            for(let y=0;y<size;y++) {
+                let x=0;
+                while(x<size) {
+                    const get=i=>paint[y*size+i]&&stroke(i-half,y-half,paint[y*size+i]);
+                    const shade=get(x);
+                    if(!shade){x++;continue;}
+                    let end=x+1;while(end<size&&get(end)===shade)end++;
+                    ctx.fillStyle=shade;ctx.fillRect(x,y,end-x,1);x=end;
+                }
+            }
         };
         const dot = (x,y,color) => rect(x,y,1,1,color);
         const poly = (pts,color) => {
@@ -44,7 +62,7 @@
                 rect(x-v,y+off,v*2+1,1,color);
             }
         };
-        return {rect,dot,poly,line,ellipse};
+        return {rect,dot,poly,line,ellipse,armor};
     }
     const suits = Object.freeze({
         default: { shade:'#22344b', deep:'#101a31', inset:'#375570', mid:'#6e91ad', metal:'#a9c5d9', bright:'#e9f4f9', glow:'#65f6ee', light:'#e6fff8', edge:'#298ba0', warm:'#f2b485' },
@@ -267,44 +285,106 @@
             p.line(x,y,xx,yy,ink);
         }
     }
-    function paintBadge(p, pattern, c, x=0, y=4) {
-        if(pattern==='base') return;
-        const {rect,poly,line,dot}=p, a=c.glow, l=c.white, d=c.ink;
-        const trace = (points,color=a,width=1) => {
-            for(let i=1;i<points.length;i++) line(x+points[i-1][0],y+points[i-1][1],x+points[i][0],y+points[i][1],color,width);
-        };
-        rect(x-6,y-4,13,9,d); rect(x-5,y-3,11,7,c.shadow);
-        if(pattern==='bloom') {
-            p.ellipse(x,y,2,3,a); p.ellipse(x,y,4,1,a); dot(x,y,l);
-            for(const q of [-1,1]) dot(x+q*3,y+1,c.light);
-        } else if(pattern==='pulsewave') trace([[-5,0],[-2,0],[-1,-3],[0,2],[2,-1],[5,-1]],l);
-        else if(pattern==='droplets') {
-            for(const q of [-3,0,3]) poly([[x+q,y-3],[x+q+1,y],[x+q+1,y+2],[x+q-1,y+2],[x+q-1,y]],q? a:l);
-        } else if(pattern==='checker') {
-            for(let row=0;row<2;row++) for(let col=0;col<4;col++) rect(x-4+col*2,y-2+2*row,2,2,(row+col)%2 ? d:l);
-        } else if(pattern==='stripes') {
-            for(const q of [-4,0,4]) trace([[q-1,2],[q+1,-2]],a,2);
-        } else if(pattern==='plate') {
-            poly([[x-4,y-2],[x+4,y-2],[x+3,y+1],[x,y+3],[x-3,y+1]],a);
-            rect(x-1,y-1,3,2,l); dot(x-3,y-1,d); dot(x+3,y-1,d);
-        } else if(pattern==='racer') {
-            for(const q of [-1,1]) trace([[-4,q-1],[0,q-2],[4,q+1]],q>0 ? l:a);
-        } else if(pattern==='arrow') {
-            trace([[-4,2],[0,-3],[4,2]],a,2); dot(x,y-2,l);
-        } else if(pattern==='signal') {
-            for (const [q,h] of [[-4,1],[-1,3],[2,5],[4,6]]) rect(x+q,y+2-h,1,h,q===4 ? l:a);
-        } else if(pattern==='reticle') {
-            p.ellipse(x,y,3,2,a); rect(x-1,y-1,3,3,d); dot(x,y,l);
-            trace([[-5,0],[-2,0]]); trace([[2,0],[5,0]]); dot(x,y-3,l); dot(x,y+3,l);
-        } else if(pattern==='runes') {
-            trace([[-4,2],[-4,-2],[-2,0],[-1,-2],[-1,2]],l);
-            trace([[1,2],[2,-2],[4,2]],a);
-        } else if(pattern==='bandolier') {
-            trace([[-5,2],[5,-2]],c.shell,2);
-            for(const q of [-3,0,3]) rect(x+q,y-Math.sign(q)-2,2,3,l);
+    // New silhouettes are structural silhouettes, not recolors. Shoulder and
+    // boot sets are mirrored unless the piece is equipment on one side.
+    const extraForms=Object.freeze({
+        pathfinder:{helmet:[[[6,-24],[13,-25],[17,-20],[14,-12],[10,-15]]],body:[[[9,-8],[20,-13],[24,-7],[22,4],[12,10]]],boots:[[[3,12],[9,12],[14,20],[13,24],[4,24]]]},
+        sentinel:{helmet:[[[7,-22],[14,-27],[19,-22],[16,-6],[10,-7]]],body:[[[10,-9],[21,-8],[25,-3],[25,10],[14,13],[10,7]]],boots:[[[2,15],[11,14],[16,18],[15,24],[3,24]]]},
+        diver:{helmet:[[[5,-24],[13,-24],[18,-18],[18,-9],[13,-4],[8,-9]]],body:[[[12,-9],[19,-13],[23,-10],[24,3],[21,12],[15,9]]],boots:[[[2,15],[9,14],[18,23],[16,26],[4,23]]]},
+        nomad:{helmet:[[[3,-22],[5,-28],[10,-28],[15,-24],[11,-17]]],body:[[[10,-8],[20,-5],[22,3],[25,14],[13,19],[8,11]]],boots:[[[4,14],[10,15],[13,19],[14,26],[8,23],[4,24]]]},
+        comet:{helmet:[[[8,-20],[19,-27],[22,-26],[17,-15],[12,-9]]],body:[[[8,-7],[18,-13],[26,-20],[24,-7],[18,8],[12,9]]],boots:[[[3,14],[9,13],[13,18],[11,26],[7,22]]]},
+        triage:{helmet:[[[9,-21],[16,-21],[19,-17],[19,-9],[15,-6],[10,-8]]],body:[[[11,-7],[19,-10],[25,-4],[25,5],[19,12],[11,9]]],boots:[[[4,15],[9,15],[15,20],[14,23],[5,24]]]},
+        seraph:{helmet:[[[8,-20],[14,-27],[18,-25],[16,-19],[12,-16]]],body:[[[9,1],[21,-12],[27,-19],[26,-8],[22,1],[15,9],[10,11]]],boots:[[[4,15],[10,15],[15,21],[14,23],[8,25]]]},
+        sanctuary:{helmet:[[[8,-23],[15,-24],[21,-17],[23,-8],[20,-5],[16,-13],[13,-16],[9,-19]]],body:[[[14,-4],[25,-5],[27,2],[24,14],[18,19],[12,11]]],boots:[[[4,17],[12,16],[15,21],[13,25],[4,24]]]},
+        dronebay:{helmet:[[[7,-19],[11,-26],[14,-27],[17,-25],[12,-17]]],body:[[[13,-4],[20,-10],[24,-11],[27,-6],[27,9],[23,13],[19,9],[19,3],[12,10]]],boots:[[[4,14],[9,15],[12,21],[10,27],[7,24]]]},
+        lighthouse:{helmet:[[[3,-19],[3,-26],[7,-28],[11,-26],[10,-21],[13,-17]]],body:[[[11,-4],[18,-13],[24,-13],[26,-11],[24,-7],[20,-7],[17,0],[21,3],[20,12],[14,10]]],boots:[[[5,15],[12,18],[13,23],[8,27],[5,24]]]},
+        citadel:{helmet:[[[8,-20],[11,-26],[17,-26],[17,-20],[13,-16]]],body:[[[13,-11],[23,-15],[26,-10],[26,7],[20,14],[14,10]]],boots:[[[3,16],[13,15],[19,18],[19,24],[5,25]]]},
+        rampart:{helmet:[[[7,-19],[10,-23],[17,-23],[20,-17],[17,-9],[11,-9]]],body:[[[15,-6],[22,-9],[27,-4],[26,12],[20,21],[13,15]]],boots:[[[4,17],[14,17],[18,23],[14,26],[5,24]]]},
+        siege:{helmet:[[[11,-20],[15,-26],[18,-24],[16,-18],[13,-14]]],body:[[[13,-8],[15,-17],[22,-21],[27,-18],[27,-14],[24,-10],[23,5],[16,13]]],boots:[[[4,16],[15,15],[19,20],[19,26],[6,26]]]},
+        colossus:{helmet:[[[5,-20],[12,-27],[16,-27],[18,-22],[15,-18]]],body:[[[10,-7],[18,-15],[24,-13],[28,-7],[27,3],[21,10],[17,14],[11,8]]],boots:[[[3,13],[14,13],[19,17],[22,22],[22,27],[5,27]]]},
+        fortress:{helmet:[[[7,-20],[9,-28],[14,-28],[17,-21],[14,-16]]],body:[[[13,-8],[17,-19],[25,-18],[27,-12],[26,13],[20,18],[16,14]]],boots:[[[4,14],[15,16],[22,22],[22,26],[13,26],[8,24],[3,25]]]},
+        dart:{helmet:[[[4,-19],[7,-24],[12,-26],[13,-22],[9,-16]]],body:[[[13,-6],[22,-8],[27,-5],[27,-2],[25,5],[17,9],[13,3]]],boots:[[[5,13],[9,13],[12,17],[13,25],[8,23]]]},
+        swept:{helmet:[[[5,-19],[11,-26],[14,-26],[15,-21],[11,-16]]],body:[[[11,-4],[19,-8],[27,-17],[27,-5],[24,2],[26,9],[17,12],[10,7]]],boots:[[[4,14],[11,14],[13,18],[12,22],[8,25]]]},
+        stinger:{helmet:[[[4,-21],[3,-27],[6,-28],[9,-23],[10,-17]]],body:[[[9,-2],[16,-3],[22,0],[26,7],[23,10],[15,8]]],boots:[[[2,14],[7,13],[13,18],[11,26],[8,28],[7,22]]]},
+        razor:{helmet:[[[7,-18],[14,-25],[17,-24],[16,-20],[10,-13]]],body:[[[12,-6],[21,-11],[28,-12],[27,-3],[20,3],[26,8],[21,13],[13,6]]],boots:[[[4,14],[10,14],[16,21],[13,24],[8,21]]]},
+        afterburner:{helmet:[[[5,-19],[11,-23],[15,-23],[18,-19],[11,-16]]],body:[[[12,-8],[17,-13],[24,-12],[27,-6],[25,5],[25,11],[21,15],[16,10],[14,6]]],boots:[[[4,12],[10,12],[14,15],[13,24],[10,27],[6,23]]]},
+        marksman:{single:true,helmet:[[[7,-21],[12,-27],[16,-27],[19,-24],[11,-18]]],body:[[[13,-11],[23,-11],[24,-6],[24,14],[17,17],[11,10]],[[-13,-11],[-22,-12],[-24,-8],[-23,3],[-17,8],[-12,6]]],boots:[[[5,13],[12,15],[14,22],[11,24],[6,22]]]},
+        lancer:{single:true,helmet:[[[4,-21],[12,-27],[17,-27],[14,-22],[10,-18]]],body:[[[15,-9],[22,-24],[25,-28],[26,-24],[26,-10],[24,11],[17,14],[13,8]],[[-10,-6],[-22,-6],[-25,3],[-22,10],[-14,13]]],boots:[[[4,15],[12,17],[15,24],[10,24],[5,21]]]},
+        warden:{single:true,helmet:[[[7,-20],[13,-25],[20,-25],[20,-19],[15,-16],[9,-17]]],body:[[[-10,-7],[-15,-16],[-24,-17],[-27,-10],[-26,13],[-20,18],[-13,12]],[[15,-10],[24,-15],[26,-7],[24,11],[18,17],[14,11]]],boots:[[[3,15],[11,14],[15,20],[13,25],[4,24]],[[-4,15],[-12,13],[-17,20],[-14,25],[-5,24]]]},
+        crossrail:{single:true,helmet:[[[5,-20],[9,-26],[15,-27],[19,-24],[15,-20],[11,-16]]],body:[[[12,-12],[24,-14],[26,-9],[24,-4],[18,2],[22,12],[16,17],[13,12]],[[ -11,-11],[-21,-16],[-24,-12],[-19,-6],[-24,0],[-23,8],[-16,11],[-9,7]]],boots:[[[4,16],[11,14],[17,21],[15,25],[6,24]]]},
+        longscope:{single:true,helmet:[[[5,-21],[8,-25],[17,-25],[22,-21],[22,-16],[16,-14],[8,-16]]],body:[[[13,-14],[19,-21],[25,-20],[27,-16],[27,13],[24,20],[17,20],[15,9]],[[ -11,-7],[-21,-7],[-23,-3],[-19,7],[-12,8]]],boots:[[[4,16],[13,16],[16,21],[14,26],[5,25]]]}
+    });
+    function drawExtraForm(p,parts,shape) {
+        const frame=extraForms[shape];
+        if(!frame)return;
+        for(const piece of ['body','boots','helmet']) {
+            const c=parts[piece], dark=c.ink || '#080e1d', main=c.shell||c.metal, light=c.light||c.bright;
+            const panels=frame[piece]||[];
+            for(const outline of panels) for(const side of (frame.single?[1]:[-1,1])) {
+                const coords=outline.map(([x,y])=>[x*side,y]);
+                const cx=coords.reduce((n,[x])=>n+x,0)/coords.length,cy=coords.reduce((n,[,y])=>n+y,0)/coords.length;
+                classPlate(p,coords,c.shadow||c.deep,dark);
+                const inset=coords.map(([x,y])=>[Math.round(cx+(x-cx)*.72),Math.round(cy+(y-cy)*.73)]);
+                p.poly(inset,c.shade);
+                for(let i=0;i<inset.length-1;i++){
+                    const [x,y]=inset[i],[toX,toY]=inset[i+1];
+                    if(i===0||i===1)p.line(x,y,toX,toY,main,2);
+                    if(i===3)p.line(x,y,toX,toY,c.glow);
+                }
+                const x=Math.round(cx),y=Math.round(cy);
+                p.rect(x-1,y-2,3,4,dark);p.rect(x,y-1,2,2,c.glow);p.dot(x,y-1,light);
+            }
         }
     }
-    function auroraModel(p,parts,phase,shape,pattern) {
+    const midPattern = (x,m) => (x%m+m)%m;
+    // 0 keeps the material, 1 deposits pigment, 2 adds an engraved/light edge.
+    const armorStrokes=Object.freeze({
+        bloom:(x,y)=>{const a=midPattern(x+Math.floor(y/5)*3,8)-4,b=midPattern(y,8)-4;return Math.abs(a)+Math.abs(b)<=2?2:Math.abs(a-b)<=1?1:0;},
+        pulsewave:(x,y)=>{const q=midPattern(x,14),height=[0,0,0,-1,-3,-5,2,4,0,-2,-1,0,0,0][q];const d=midPattern(y+height,10);return d===3?2:d===2||d===4?1:0;},
+        droplets:(x,y)=>{const a=midPattern(x+Math.floor(y/6)*3,7),b=midPattern(y,7);return b===5&&a===3?2:b>=2&&b<=5&&Math.abs(a-3)<=Math.floor((b-1)/2)?1:0;},
+        checker:(x,y)=>{const a=midPattern(Math.floor(x/4)+Math.floor(y/4),2);return a?(midPattern(x,4)===0&&midPattern(y,4)<2?2:1):0;},
+        stripes:(x,y)=>{const a=midPattern(x+2*y,9);return a===1?2:a<=3?1:0;},
+        plate:(x,y)=>{const a=midPattern(x+(Math.floor(y/6)%2)*4,8),b=midPattern(y,6);return a===1&&b===1?2:a===0||b===0?1:0;},
+        racer:(x,y)=>{const a=midPattern(Math.abs(x)+Math.floor(y/2),8);return a===1?2:a<=2||a===5?1:0;},
+        arrow:(x,y)=>{const a=midPattern(y-Math.abs(x-2),9);return a===1?2:a===2||a===3?1:0;},
+        signal:(x,y)=>{const a=midPattern(x,7),b=midPattern(y,8);return a===2&&b===2?2:a===1||b===2&&a<5?1:0;},
+        reticle:(x,y)=>{const a=midPattern(x+Math.floor(y/9)*3,10)-5,b=midPattern(y,9)-4;return a===0&&b===0?2:Math.abs(a)+Math.abs(b)===4||a===0&&Math.abs(b)>2||b===0&&Math.abs(a)>2?1:0;},
+        runes:(x,y)=>{const a=midPattern(x,8),b=midPattern(y,7);return b===1&&a===2?2:(a===1||a===5)&&b<5||b===midPattern(a-1,6)&&a<6?1:0;},
+        bandolier:(x,y)=>{const a=midPattern(y+Math.floor(x/2),9),b=midPattern(x,5);return a===2&&b<=1?2:a>=1&&a<=4?1:0;},
+        stripe:(x,y)=>{const a=midPattern(y*2+x,13);return a===2?2:a<4?1:0;},
+        circuit:(x,y)=>{const a=midPattern(x,8),b=midPattern(y,7);return a===1&&b===2?2:a===1&&b<5||b===3&&a<5?1:0;},
+        stars:(x,y)=>{const a=midPattern(x+Math.floor(y/9)*4,10)-4,b=midPattern(y,9)-3;return a===0&&b===0?2:Math.abs(a)+Math.abs(b)===2?1:0;},
+        flare:(x,y)=>{const a=midPattern(y+Math.abs(x),10);return a===2?2:a===1||a===3||a===7?1:0;},
+        chevron:(x,y)=>{const a=midPattern(y-Math.floor(Math.abs(x)/2),7);return a===2?2:a===3||a===4?1:0;},
+        nebula:(x,y)=>{const a=midPattern(x*x+Math.floor(y/2)*3+x*y,11);return a===1?2:a===0||a===2||a===3||a===7?1:0;},
+        hazard:(x,y)=>{const a=midPattern(x+Math.floor(y/2)*2,7);return a===1?2:a===2||a===3?1:0;}
+    });
+    function coatPattern(p, name, parts) {
+        const mark=armorStrokes[name];
+        if(!mark)return;
+        const pieces=['helmet','body','boots'];
+        const pigments=Object.fromEntries(pieces.map(key=>{
+            const c=parts[key];
+            return [key,{usable:new Set([c.shade,c.inset,c.mid,c.shell||c.metal,c.shell?c.light:c.bright,...(key==='boots'?[c.shadow,c.glow]:[])].filter(Boolean)),
+                dark:c.shadow||c.deep, tint:c.glow}];
+        }));
+        const thread=threads[name], mixed=new Map();
+        p.armor((x,y,base)=>{
+            // Visor aperture is not armor; avoid marking it even when its
+            // palette happens to be the same as the surrounding helmet.
+            if (y>=-16 && y<=-8 && Math.abs(x)<=10) return null;
+            const part=y<-10?'helmet':y>12?'boots':'body', {usable,dark,tint}=pigments[part];
+            if(!usable.has(base))return null;
+            const n=mark(x,y) || (part==='boots' ? mark(x*2,y+2) || (y===16 || y===17 || y===19 || y===21 ? 1 : 0) : part==='helmet' && (y===-20 || y===-18) ? mark(x,y+3)||1 : 0);
+            if(!n)return null;
+            const hue=n===1?(thread?.[0]||dark):(thread?.[1]||tint);
+            const k=base+':'+hue+':'+n;
+            let col=mixed.get(k);
+            if(!col){col=blend(base,hue,n===1?.63:.79);mixed.set(k,col);}
+            return col;
+        });
+    }
+    function auroraModel(p,parts,phase,shape) {
         const c=parts.body;
         const {ellipse,poly,line,rect,dot}=p, {ink,shadow,shade,shell,light,glow,white}=c;
         const drift=[0,1,0,-1][phase], arm=(s,points,fill)=>classPlate(p,points.map(([x,y])=>[x*s,y]),fill,ink);
@@ -340,7 +420,6 @@
         classPlate(p,[[-9,-7],[10,-7],[12,0],[8,11],[0,14],[-8,10],[-12,0]],shade,ink);
         poly([[-8,-5],[8,-5],[9,0],[7,5],[-5,8],[-9,2]],shell); line(-8,0,-4,4,light);
         rect(-3,4,7,3,shadow); rect(0,2,1,6,white); rect(-2,4,5,1,white);
-        paintBadge(p,pattern,c,0,6);
         {
             const {ink,shadow,shade,shell,light,glow,white}=parts.helmet;
             ellipse(0,-13,13,12,ink); ellipse(0,-13,11,10,shell); ellipse(1,-12,9,8,shade);
@@ -356,7 +435,7 @@
             rect(-12,-9,3,4,ink); rect(9,-9,3,4,ink); dot(-11,-9,glow); dot(10,-9,glow);
         }
     }
-    function bastionModel(p,parts,phase,shape,pattern) {
+    function bastionModel(p,parts,phase,shape) {
         const c=parts.body;
         const {poly,line,rect,dot}=p, {ink,shadow,shade,shell,light,glow,white}=c, shift=[0,1,0,-1][phase];
         for(const s of [-1,1]){
@@ -386,7 +465,6 @@
         classPlate(p,[[-10,-10],[10,-10],[13,-4],[11,6],[7,13],[-7,13],[-11,7],[-13,-5]],shell,ink);
         poly([[-9,-4],[9,-4],[9,4],[5,10],[-5,10],[-9,4]],shade);
         rect(-7,1,14,2,shadow); rect(-4,1,8,1,glow); line(-9,6,-6,8,light);
-        paintBadge(p,pattern,c,0,5);
         {
             const {ink,shadow,shade,shell,light,glow,white}=parts.helmet;
             classPlate(p,[[-10,-23],[10,-23],[14,-19],[14,-8],[9,-3],[-9,-3],[-14,-8],[-14,-19]],shadow,ink);
@@ -402,7 +480,7 @@
             dot(-10,-17,white); dot(10,-17,white);
         }
     }
-    function vectorModel(p,parts,phase,shape,pattern) {
+    function vectorModel(p,parts,phase,shape) {
         const c=parts.body;
         const {poly,line,rect,dot}=p, {ink,shadow,shade,shell,light,glow,white}=c, shift=[0,2,0,-2][phase];
         for(const s of [-1,1]){
@@ -432,7 +510,6 @@
         poly([[-7,-6],[7,-6],[8,-1],[3,9],[-3,9],[-8,-1]],shell);
         line(-6,-3,-1,6,light,2); line(6,-2,2,6,shade,2);
         rect(-2,2,4,3,ink); rect(-1,2,2,2,glow);
-        paintBadge(p,pattern,c,0,4);
         {
             const {ink,shadow,shade,shell,light,glow,white}=parts.helmet;
             classPlate(p,[[0,-23],[6,-19],[10,-12],[9,-7],[4,-3],[-4,-3],[-9,-7],[-10,-12],[-6,-19]],shell,ink);
@@ -448,7 +525,7 @@
             line(0,-20,-4,-16,light,2); dot(-3,-9,white);
         }
     }
-    function harpoonModel(p,parts,phase,shape,pattern) {
+    function harpoonModel(p,parts,phase,shape) {
         const c=parts.body;
         const {poly,line,rect,dot}=p, {ink,shadow,shade,shell,light,glow,white}=c, shift=[0,1,0,-1][phase];
         // Bare left shoulder and exposed asymmetric right rail pack.
@@ -475,7 +552,6 @@
         classPlate(p,[[-8,-7],[8,-8],[11,-4],[8,7],[3,14],[-6,11],[-10,1]],shade,ink);
         poly([[-7,-5],[7,-7],[8,-3],[5,6],[-5,7],[-8,0]],shell);
         line(-6,-3,4,-5,light,2); line(7,0,5,6,shadow,2);
-        paintBadge(p,pattern,c,-1,5);
         {
             const {ink,shadow,shade,shell,light,glow,white}=parts.helmet;
             classPlate(p,[[-7,-23],[6,-22],[10,-18],[10,-7],[6,-4],[-6,-4],[-12,-9],[-11,-18]],shell,ink);
@@ -494,11 +570,11 @@
         canvas.width = canvas.height = size;
         return canvas;
     }
-    function bake(key, size, layout) {
+    function bake(key, size, layout, trackArmor=false) {
         if(cache.has(key)) return cache.get(key);
         const canvas=makeCanvas(size), ctx=canvas.getContext('2d');
         if(!ctx) return null;
-        layout(artPainter(ctx,size));
+        layout(artPainter(ctx,size,trackArmor));
         cache.set(key,canvas);
         if(cache.size>480)cache.delete(cache.keys().next().value);
         return canvas;
@@ -528,14 +604,17 @@
             const colors=catalog.pilotLooks[id].colors, model=modelByClass[id];
             const parts=['helmet','body','boots','visor'];
             const key=['class',id,...parts.map(piece=>fit[piece]),fit.pattern,fit.shape,phase].join(':');
-            const portrait=bake(key,54,p=>{
+            const size=Object.hasOwn(extraForms,fit.shape)?60:54;
+            const portrait=bake(key,size,p=>{
                 const palettes=Object.fromEntries(parts.map(piece=>{
                     const hue=colors[fit[piece]];
                     return [piece,classPalette(hue.hex,hue.accent)];
                 }));
-                model(p,palettes,phase,fit.shape,fit.pattern);
-            });
-            return blit(ctx,portrait,x,y,(opts.size||45)*54/48,opts);
+                drawExtraForm(p,palettes,fit.shape);
+                model(p,palettes,phase,fit.shape);
+                coatPattern(p,fit.pattern,palettes);
+            },fit.pattern!=='base');
+            return blit(ctx,portrait,x,y,(opts.size||45)*size/48,opts);
         }
         const mix=look==='ally'?{helmet:'ally',body:'ally',boots:'ally',visor:'ally',pattern:'none',shape:'standard'}
             :catalog?.normalize(look,typeof look==='string'?look:'default')
@@ -543,7 +622,12 @@
         const {helmet,body,boots,visor,pattern,shape}=mix;
         const key=[helmet,body,boots,visor,pattern,shape,phase].join(':');
         const parts={helmet:suits[helmet],body:suits[body],boots:suits[boots],visor:suits[visor],pattern,shape};
-        return blit(ctx,bake('pilot:'+key,helmet==='holiday'?56:48,p=>pilot(p,parts,phase)),x,y,(opts.size||45)*(helmet==='holiday'?56/48:1),opts);
+        const size=Object.hasOwn(extraForms,shape)?60:helmet==='holiday'?56:48;
+        return blit(ctx,bake('pilot:'+key,size,p=>{
+            drawExtraForm(p,parts,shape);
+            pilot(p,parts,phase);
+            coatPattern(p,pattern,parts);
+        },pattern!=='none'),x,y,(opts.size||45)*size/48,opts);
     }
     function drawMob(ctx,key,x,y,size,opts={}) {
         const fn=window.NeonMobArt?.[key]; if(typeof fn!=='function')return false;

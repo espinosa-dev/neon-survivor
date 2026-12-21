@@ -33,7 +33,7 @@ Capturas de esta versión, tomadas en Chrome con un perfil de prueba aislado. [C
 | [![Botón Reanudar partida en la última retirada del historial](docs/media/actual/historial-partidas.webp)](docs/media/actual/historial-partidas.webp) | [![Aspecto Horizonte Oscuro equipado en la Taquilla](docs/media/actual/horizonte-oscuro.webp)](docs/media/actual/horizonte-oscuro.webp) |
 
 
-[Lote de cinco tiradas](docs/media/actual/reclutamiento-lote5.webp) · [Lote de diez en móvil](docs/media/actual/reclutamiento-lote-movil.webp). [Personalización por piezas en móvil](docs/media/actual/pilotos-editor-movil.webp).
+[Lote de cinco tiradas](docs/media/actual/reclutamiento-lote5.webp) · [Lote de diez en móvil](docs/media/actual/reclutamiento-lote-movil.webp). [Personalización en móvil](docs/media/actual/pilotos-editor-movil.webp) · [Estampados en Taquilla](docs/media/actual/pilotos-estampados.webp).
 
 También: [portada en móvil](docs/media/actual/hangar-movil.webp), [mejoras permanentes](docs/media/actual/mejoras.webp), [selector de habilidades iniciales por icono](docs/media/actual/mejoras-habilidades-iconos.webp), [selector de armas por iconos](docs/media/actual/mejoras-armas-iconos.webp), [ajustes](docs/media/actual/ajustes.webp) y [cuenta](docs/media/actual/cuenta.webp).
 
@@ -48,9 +48,21 @@ También: [portada en móvil](docs/media/actual/hangar-movil.webp), [mejoras per
 
 ### Trajes y personalización
 
-[![Lámina de la Taquilla: cinco trajes, cuatro formas, ocho estampados y seis colores para mezclar por pieza.](docs/media/taquilla.webp)](docs/media/taquilla.webp)
+[![Lámina de la Taquilla: los conjuntos iniciales, las cuatro formas clásicas y el catálogo de estampados del Explorador.](docs/media/taquilla.webp)](docs/media/taquilla.webp)
 
-Prueba sin gastar: mezcla el color de **casco, peto, botas y visor**, añade un estampado y cambia la silueta. Empieza con **Explorador** o desbloquea con neones **Brasa**, **Ion**, **Vacío** o el especial **Nochebuena** (gorro, abeto y visor verde menta). **Horizonte Oscuro** se obtiene al vencer a La Oscuridad dentro de TON 618 en una partida normal. Equípalo en Taquilla → Explorador → Personalizar → Conjuntos. Las piezas cambian el aspecto, no las estadísticas. Los estampados se distinguen en el casco, el pecho o las botas según el motivo, sin cambiar el inventario existente.
+Prueba sin gastar: mezcla el color de **casco, peto, botas y visor**, añade un estampado y cambia la silueta. Empieza con **Explorador** o desbloquea con neones **Brasa**, **Ion**, **Vacío** o el especial **Nochebuena** (gorro, abeto y visor verde menta). **Horizonte Oscuro** se obtiene al vencer a La Oscuridad dentro de TON 618 en una partida normal. Equípalo en Taquilla → Explorador → Personalizar → Conjuntos. Las piezas cambian el aspecto, no las estadísticas. Los estampados recorren la armadura y se adaptan al casco, peto y botas, con el visor despejado. Cada opción de forma y estampado muestra una miniatura real antes de probarla.
+
+**25 formas nuevas** (cinco por piloto). Se pueden probar gratis en la pestaña **Forma**. Los diseños del Explorador se compran con neones de partida; los de los especialistas vienen incluidos al reclutarlos.
+
+| Piloto | Formas nuevas |
+| --- | --- |
+| Explorador | Cartógrafo (210), Centinela (240), Abisal (270), Nómada (300), Cometa (330 neones) |
+| Aurora | Unidad de triaje, Serafín, Santuario, Módulo de drones, Faro clínico |
+| Bastión | Ciudadela, Baluarte, Máquina de asedio, Coloso, Fortaleza |
+| Vector | Dardo, Flecha, Aguijón, Navaja, Poscombustión |
+| Arpón | Tirador de élite, Lancero, Guardián de riel, Riel cruzado, Larga mira |
+
+[![Lámina de formas y estampados de los cinco pilotos](docs/media/formas-y-estampados.webp)](docs/media/formas-y-estampados.webp)
 
 ### Pilotos
 
@@ -79,7 +91,7 @@ En **Taquilla**, selecciona un piloto de la colección. Debajo de su vista previ
 | [![Ocho contratos activos y sus recompensas](docs/media/actual/misiones-contratos.webp)](docs/media/actual/misiones-contratos.webp) | [![Colección y acciones a tamaño móvil](docs/media/actual/pilotos-movil.webp)](docs/media/actual/pilotos-movil.webp) |
 
 
-Opciones de Explorador. Formas: Original, Aerofilo, Bastión y Espectro. Estampados: Liso, Franja solar, Circuito, Constelación, Doble destello, Galones, Nebulosa y Zona de riesgo. Colores por pieza: Explorador, Brasa, Ion, Vacío, Aurora y Eclipse.
+Opciones clásicas de Explorador. Formas: Original, Aerofilo, Bastión y Espectro. Estampados: Liso, Franja solar, Circuito, Constelación, Doble destello, Galones, Nebulosa y Zona de riesgo. Colores por pieza: Explorador, Brasa, Ion, Vacío, Aurora y Eclipse.
 
 Abre [la fuente de las láminas](docs/media/render-atlas.html) en tu navegador para regenerarlas con los sprites del juego.
 
@@ -87,7 +99,7 @@ Abre [la fuente de las láminas](docs/media/render-atlas.html) en tu navegador p
 
 ### Hangar
 
-En el fondo del hangar, Explorador y Bastión combaten juntos contra cinco enemigos entre el eclipse y la nebulosa. Si el sistema pide reducir el movimiento, el fondo se queda en un fotograma fijo. **Jugar** abre la portada centrada con los modos individual, teclado compartido y red. La barra superior izquierda lleva a **Tienda**, **Taquilla**, **Mejoras**, **Misiones**, **Ranking** o **Partidas**. El saldo, **Cuenta** y **Ajustes** quedan arriba a la derecha. Cada módulo usa el espacio central completo y **Esc** vuelve a la portada. Las salas en red siguen abriéndose en un diálogo propio.
+El fondo del hangar simula una oleada con Explorador y Bastión. Usa el mapa, los asteroides, los enemigos y los proyectiles del juego, pero no inicia ni guarda una partida. Con movimiento reducido se muestra un fotograma fijo. **Jugar** abre la portada centrada con los modos individual, teclado compartido y red. La barra superior izquierda lleva a **Tienda**, **Taquilla**, **Mejoras**, **Misiones**, **Ranking** o **Partidas**. El saldo, **Cuenta** y **Ajustes** quedan arriba a la derecha. Cada módulo usa el espacio central completo y **Esc** vuelve a la portada. Las salas en red siguen abriéndose en un diálogo propio.
 
 | Módulo | Qué encontrarás |
 | --- | --- |

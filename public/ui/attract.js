@@ -1,175 +1,180 @@
-/* Hangar attract scene: cached pixel background beneath independent ambient motion. */
+/* A self-contained, silent attract loop using the actual world and combat renderers. */
 (() => {
   'use strict';
-  const art = window.NeonArt, canvas = document.getElementById('coverCanvas');
-  const menu = document.getElementById('menu'), ctx = canvas?.getContext('2d');
-  if (!art || !menu || !ctx) return;
-  const layer = document.createElement('canvas'), bg = layer.getContext('2d');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)'), seed = 527244;
-  let w = 450, h = 300, raf = 0, last = 0, time = 0, sc;
-  const visible = () => !document.hidden && !menu.classList.contains('hidden');
-  const hash = (a,b) => art.hash(a,b,seed) >>> 0;
-  const px = (c,color,x,y,ww=1,hh=1) => {
-    c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),ww,hh);
-  };
-  function eclipse(x,y,r) {
-    // The light source is behind the upper-left limb; the rest of the disk stays in silhouette.
-    const length = Math.hypot(w*.105,h*.11), tiltX=w*.105/length, tiltY=h*.11/length;
-    const glow = bg.createRadialGradient(x-r*.36,y-r*.31,r*.50,x-r*.36,y-r*.31,r*1.80);
-    glow.addColorStop(0,'#e9844a38');glow.addColorStop(.52,'#a04b3538');
-    glow.addColorStop(.77,'#78452a14');glow.addColorStop(1,'#29143300');
-    bg.fillStyle=glow; bg.fillRect(Math.max(0,x-r*3), Math.max(0,y-r*3),r*6,r*6);
-    const step = w > 580 ? 2 : 1;
-    const tones = ['#251826','#38202a','#58312e','#955336','#d67d46','#ffc177','#ffe1a0'];
-    for(let j=-Math.ceil(r+12);j<=r+12;j+=step){
-      for(let i=-Math.ceil(r+12);i<=r+12;i+=step){
-        const d=Math.hypot(i,j), face=-(i*tiltX+j*tiltY)/Math.max(d,1);
-        if(d>r+9 || d<r&&face<-.24){if(d<=r)px(bg,'#0b1120',x+i,y+j,step,step);continue;}
-        const depth=d-r, band=Math.sin((j*.44+i*.21)*.20)+Math.sin(i*.107);
-        if(depth<=0){
-          if(face>.35&&depth>-(3+face*face*7)){
-            const a=Math.max(0,Math.min(6,(2+face*3+depth*.46+band*.33)|0));
-            px(bg,tones[a],x+i,y+j,step,step);
-          } else {
-            const texture=face>.18 && depth>-r*.40 && (band>.42 || !(hash(i,j)%29));
-            px(bg,texture?'#191523':face>.27?'#121423':'#0b1120',x+i,y+j,step,step);
-          }
-        }else if(face>.53&&depth<face*8&&hash(i,j)%11<(face*8-depth)){
-          px(bg,tones[depth<2?5:depth<5?2:1],x+i,y+j,step,step);
+  const world = window.NeonWorld, foes = window.NeonEnemies, combat = window.NeonCombatArt;
+  const sprites = window.NeonSpriteArt, art = window.NeonArt;
+  const canvas = document.getElementById('coverCanvas'), ctx = canvas?.getContext('2d');
+  const menu = document.getElementById('menu'), home = document.getElementById('playHome');
+  if (!ctx || !menu || !world || !foes || !combat || !sprites || !art) return;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)'), seed = 527244, tau = Math.PI * 2;
+  const playfield = world.createRun(), cycle = ['drone','runner','shooter','tank','splitter','drone','charger','twister','runner','bomber'];
+  let w, h, vw, vh, portrait, time, actors, enemies, bolts, gems, sparks, wave, raf = 0, last = 0;
+  let rng = seed;
+  const random = () => ((rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const visible = () => !document.hidden && !menu.classList.contains('hidden') && !home?.hidden;
+  const round = Math.round;
+  function rect(color,x,y,ww,hh) {
+    ctx.fillStyle = color; ctx.fillRect(round(x), round(y),Math.max(1,round(ww)),Math.max(1,round(hh)));
+  }
+  function position(p) {
+    // Stay in the visible margins of the menu, using the same game-unit scale in each lane.
+    const amp = Math.min(vw * (portrait ? .09 : .067), 90), vertical = Math.min(vh * .075, 65);
+    const a = time * (p.i ? 1.05 : 1.36) + p.i * 2;
+    const mx = p.cx + Math.cos(a) * amp, my = p.cy + Math.sin(a * .82) * vertical;
+    return { x:mx, y:my };
+  }
+  function enemy(preload) {
+    const i = wave++, t = cycle[i % cycle.length], data = foes.catalog[t];
+    const p = actors[i % 2], d = preload ? 57 + random()*170 : 190 + random()*135;
+    const towardsEdge = p.i ? (portrait ? 2.8 : 1.0) : (portrait ? -.90 : -2.65);
+    const a = towardsEdge + (random() - .5) * 2.65;
+    return { t, i, x:p.x + Math.cos(a)*d, y:p.y + Math.sin(a)*d, vx:0,vy:0, ph:random()*tau,
+      r:data.r, c:data.c, hp:Math.max(2,data.hp*.58), max:Math.max(2,data.hp*.58),
+      speed:data.sp, shoot:.35+random()*1.8, wind:0 };
+  }
+  function emit(x,y,a,speed,color,extra={}) {
+    if (bolts.length >= 110) return;
+    bolts.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,color,life:1.55,...extra});
+  }
+  function step(dt) {
+    time += dt;
+    for (const p of actors) {
+      const n = position(p); p.vx = (n.x-p.x)/dt; p.vy = (n.y-p.y)/dt; p.x=n.x; p.y=n.y; p.shot-=dt;
+      let target, best=800;
+      for (const e of enemies) {
+        const d=Math.hypot(e.x-p.x,e.y-p.y);
+        if(d<best){best=d;target=e;}
+      }
+      if (!target) continue;
+      p.aim=Math.atan2(target.y-p.y,target.x-p.x);
+      if (p.shot<=0) {
+        p.shot=p.i ? .48 : .22;
+        for(const offset of p.i ? [-.125,.125] : [0]) {
+          const a=p.aim+offset;
+          emit(p.x+Math.cos(a)*20,p.y+Math.sin(a)*20,a,p.i?485:640,p.i?'#ffb273':'#5af4f5',
+            { friendly:true,r:p.i?6:5,damage:p.i?5:3 });
         }
       }
     }
-  }
-  function cacheSky(){
-    layer.width=w;layer.height=h;bg.imageSmoothingEnabled=false;
-    const portrait=w/h<1.18, open=portrait ? .62 : .53;
-    const sky=bg.createLinearGradient(0,0,w,h);
-    sky.addColorStop(0,'#071522');sky.addColorStop(.45,'#0c1123');
-    sky.addColorStop(1,'#1b1426');bg.fillStyle=sky;bg.fillRect(0,0,w,h);
-    // Mottled gas ribbon is built from correlated bands, not randomly dotted rectangles.
-    const n0=portrait ? .12 : .24, n1=portrait ? .70 : .57;
-    const teal=['#143243','#154250','#195764','#1f6270','#246f78'];
-    for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=3){
-      const u=x/w,v=y/h;
-      const edgeU=(u-n0)/(portrait?.32:.44);
-      const braid=n1 + u*.23 + .064*Math.sin(u*19+.7) + .022*Math.cos(u*47);
-      const edgeV=(v-braid)/(.09+.048*Math.cos(u*7));
-      const cloud=Math.exp(-edgeU*edgeU*.75-edgeV*edgeV*.62);
-      const hatch=.56+.24*Math.sin(x*.078+y*.13)+.20*Math.cos(x*.093-y*.15);
-      const dust=(hash(x,y)%1000)/1000;
-      if(dust<cloud*(.38+hatch*.35)){
-        const color=teal[Math.min(teal.length-1,Math.floor(cloud*(hatch+.29)*4))];
-        if(Math.abs(u-open)>.16||Math.abs(v-.48)>.18)px(bg,color,x,y,dust<cloud*.26?6:3,2);
+    for (const e of enemies) {
+      const p=actors[e.i%2], dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1;
+      const a=Math.atan2(dy,dx), ranged=['shooter','twister','bomber'].includes(e.t);
+      let v=e.speed*(ranged && d<115?-.4:d<36?-.72:.88), orbit=d<73?44:0;
+      e.vx=Math.cos(a)*v-Math.sin(a)*orbit; e.vy=Math.sin(a)*v+Math.cos(a)*orbit;
+      e.x+=e.vx*dt; e.y+=e.vy*dt;
+      world.resolve(e,seed);
+      e.ph+=dt; e.hit=Math.max(0,(e.hit||0)-dt);
+      if(ranged || e.t==='charger') {
+        e.shoot-=dt; e.wind=e.shoot>0&&e.shoot<.45 ? e.shoot : 0; e.guideAngle=a;
+        if(e.shoot<=0) {
+          e.shoot=1.3+random()*1.7;
+          for(const off of e.t==='twister'?[-.28,0,.28]:[0]) emit(e.x,e.y,a+off,215,e.c,{r:4,art:e.t});
+        }
       }
     }
-    const stars=Math.round(w*h/1020)+48;
-    for(let i=0;i<stars;i++){
-      const n=hash(i,170),x=n%w,y=(n>>>12)%h;
-      const clear=(x/w>.27&&x/w<.73&&y/h>.27&&y/h<.69);
-      if(clear&&i%3)continue;
-      px(bg,i%17===0?'#b3d4d7':i%4?'#425d78':'#6289a0',x,y,i%17===0?2:1,1);
-      if(i%71===0){px(bg,'#7ba5af',x-2,y,5,1);px(bg,'#7ba5af',x,y-2,1,5);px(bg,'#d7f0e2',x,y);}
+    foes.separateCrowd(enemies,e=>world.resolve(e,seed));
+    for (const b of bolts) {
+      b.x+=b.vx*dt; b.y+=b.vy*dt; b.life-=dt;
+      if(b.life>0 && world.solid(b.x,b.y,b.r,seed)) b.life=0;
+      if(b.life<=0 || !b.friendly) continue;
+      for (const e of enemies) {
+        if(e.hp<=0 || (b.x-e.x)**2+(b.y-e.y)**2 > (e.r+b.r)**2)continue;
+        b.life=0; e.hp-=b.damage; e.hit=.11;
+        for(let i=0;i<5;i++){
+          const a=random()*tau;
+          sparks.push({x:b.x,y:b.y,vx:Math.cos(a)*70,vy:Math.sin(a)*70,life:.17+random()*.2,c:e.c});
+        }
+        if(e.hp<=0)gems.push({x:e.x,y:e.y,life:3.8});
+        break;
+      }
     }
-    const r=Math.round(Math.min(w*(portrait?.35:.24),h*(portrait?.20:.37)));
-    eclipse(Math.round(w*(portrait?.86:.865)),Math.round(h*(portrait?.29:.30)),r);
-    const shade=bg.createRadialGradient(w*.49,h*.46,0,w*.49,h*.46,Math.max(w,h)*.43);
-    shade.addColorStop(0,'#060d1b53');shade.addColorStop(.68,'#07102116');shade.addColorStop(1,'#07102100');
-    bg.fillStyle=shade;bg.fillRect(0,0,w,h);
-    sc={portrait, stars:Array.from({length:13},(_,i)=>{const a=hash(i,650);return {x:a%w,y:(a>>>15)%h,phase:(a%107)/17};}).filter(o=>Math.abs(o.x/w-.5)>.22||Math.abs(o.y/h-.5)>.23)};
+    bolts=bolts.filter(b=>b.life>0); enemies=enemies.filter(e=>e.hp>0);
+    gems=gems.filter(g=>(g.life-=dt)>0).slice(-27);
+    sparks=sparks.filter(p=>(p.life-=dt)>0).slice(-75);
+    for(const p of sparks){p.x+=p.vx*dt;p.y+=p.vy*dt;}
+    while(enemies.length<(portrait?15:24))enemies.push(enemy(false));
   }
-  function glow(x,y,r,color) {
-    const light=ctx.createRadialGradient(x,y,0,x,y,r);
-    light.addColorStop(0,color+'59');light.addColorStop(1,color+'00');
-    ctx.fillStyle=light;ctx.fillRect(x-r,y-r,r*2,r*2);
+  function drawPilot(p) {
+    const angle=Math.atan2(p.vy,p.vx), lean=Math.max(-.25,Math.min(.25,p.vx/270));
+    const bob=Math.round(Math.sin(time*3.8+p.i)*1.5);
+    for(let i=0;i<4;i++){
+      const d=15+i*4+(round(time*28)%3);
+      rect(i<2?p.color:'#244c65',p.x-Math.cos(angle)*d-1,p.y+bob-Math.sin(angle)*d+6,3,2);
+    }
+    const dx=Math.cos(p.aim),dy=Math.sin(p.aim);
+    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(lean);
+    sprites.drawPilot(ctx,0,0,'default',time,{pilotClass:p.id,flip:dx<0,bob});
+    for(let n=10;n<=17;n+=2){
+      rect('#141727',dx*n-2,dy*n+bob+2,4,4);
+      if(n>12)rect(p.color,dx*n-1,dy*n+bob+2,3,2);
+    }
+    ctx.restore();
+    rect('#090c18',p.x-18,p.y-27,36,6);rect(p.color,p.x-17,p.y-26,p.i?21:30,3);
   }
-  function ray(ax,ay,bx,by,v,color,thickness) {
-    const x=ax+(bx-ax)*v,y=ay+(by-ay)*v;
-    const dx=bx-ax,dy=by-ay,d=Math.hypot(dx,dy)||1;
-    ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.rotate(Math.atan2(dy,dx));
-    const trail=Math.min(17,d*.19);
-    px(ctx,color,-trail,-thickness/2,trail+3,thickness);
-    px(ctx,'#eafffe',-2,-.5,4,1);
+  function paint() {
+    const pan = {x:round(Math.sin(time*.49)*18-vw*.40),y:round(Math.cos(time*.44)*13-vh*.40)};
+    ctx.setTransform(w/vw,0,0,h/vh,0,0);ctx.imageSmoothingEnabled=false;
+    world.drawWorld(ctx,pan,vw,vh,seed,time);
+    ctx.save();ctx.translate(-pan.x,-pan.y);
+    playfield.draw(ctx,pan,vw,vh,seed,time);
+    for(const g of gems) {
+      const y=g.y+Math.sin(time*5+g.x)*2;
+      rect('#356f6e',g.x-3,y-3,6,6);rect('#78ffca',g.x-2,y-2,3,3);
+    }
+    for(const b of bolts){
+      if(b.friendly){
+        const d=b.r;rect(b.color,b.x-b.vx*.012-d/2,b.y-b.vy*.012-d/2,d,d);
+        rect('#e6ffff',b.x-d/2,b.y-d/2,d,d);
+      }else combat.drawProjectile(ctx,b,time);
+    }
+    for(const e of enemies){
+      const p=actors[e.i%2];
+      foes.draw(ctx,e,time,{flip:p.x<e.x,flash:e.hit>0,bob:round(Math.sin(time*3.2+e.ph*.17+e.r)*2)});
+      if(e.hp<e.max){
+        rect('#090d19',e.x-e.r,e.y-e.r-9,e.r*2,4);
+        rect(e.c,e.x-e.r,e.y-e.r-9,e.r*2*e.hp/e.max,2);
+      }
+    }
+    for(const particle of sparks)rect(particle.c,particle.x,particle.y,2,2);
+    actors.forEach(drawPilot);
     ctx.restore();
   }
-  function sparks(x,y,v,color) {
-    for(let i=0;i<8;i++){
-      const angle=i*Math.PI/4+.37, r=(4+i%3*3)*v;
-      px(ctx,color,x+Math.cos(angle)*r,y+Math.sin(angle)*r,i%4===0?2:1,1);
-    }
-  }
-  function battle(t,portrait) {
-    const sprites=window.NeonSpriteArt;
-    if(!sprites)return;
-    const size=Math.max(31,Math.min(portrait?47:72,w*(portrait?.21:.109),h*.20));
-    const fly=(u,v,i)=>({x:w*u+Math.sin(t*.92+i)*size*.19,y:h*v+Math.cos(t*1.14+i*1.9)*size*.20});
-    const crew=[
-      {...fly(portrait?.19:.16,portrait?.32:.58,0),id:'explorer',art:'ion',color:'#67bafa',flip:false},
-      {...fly(portrait?.77:.81,portrait?.91:.66,1),id:'bastion',art:'default',color:'#fabb79',flip:true}
+  function reset() {
+    rng=seed; time=0; wave=0; enemies=[]; bolts=[]; gems=[]; sparks=[];
+    actors=[
+      {i:0,id:'explorer', color:'#5af4f5',cx:vw*(portrait?-.20:-.21),cy:vh*(portrait?-.135:.16),aim:0,shot:0},
+      {i:1,id:'bastion',color:'#ff8ab7',cx:vw*(portrait?.32:.38),cy:vh*(portrait?.43:.23),aim:0,shot:.15}
     ];
-    const foes=[
-      {...fly(portrait?.39:.30,portrait?.23:.42,2),id:'warden',scale:.70},
-      {...fly(portrait?.48:.70,portrait?.96:.84,3),id:'shooter',scale:.61},
-      {...fly(portrait?.84:.83,portrait?.40:.33,4),id:'twister',scale:.76},
-      {...fly(portrait?.17:.11,portrait?.69:.79,5),id:'runner',scale:.51},
-      {...fly(portrait?.64:.92,portrait?.28:.49,6),id:'drone',scale:.50}
-    ];
-    crew.forEach((p,i)=>{
-      const target=foes[i], s=(t*.86+.28+i*.38)%1;
-      glow(p.x,p.y,size*.7,p.color);
-      for(let j=0;j<2;j++){
-        const v=(s+j*.41)%1;
-        if(v<.93) ray(p.x+(p.flip?-1:1)*size*.20,p.y+size*.12,target.x,target.y,v,p.color,3);
-        else sparks(target.x,target.y,(v-.92)*11,p.color);
-      }
-    });
-    foes.forEach((e,i)=>{
-      const pilot=crew[i%2],s=(t*.51+.1+i*.188)%1;
-      if(s<.9)ray(e.x,e.y,pilot.x,pilot.y,s,i%2?'#ed6591':'#f28880',2);
-      if(i<2)glow(e.x,e.y,size*.45,'#e55990');
-      sprites.drawMob(ctx,e.id,e.x,e.y,size*e.scale,{flash:i<2&&(t*.86+.28+i*.38)%1>.94});
-    });
-    crew.forEach(p=>{
-      const exhaust=p.flip?1:-1, boost=Math.round(4+Math.sin(t*7+p.x)*2);
-      for(let j=0;j<4;j++)px(ctx,j<2?p.color:'#505e87',p.x+exhaust*(size*.20+j*3+boost),p.y+size*.23+j*1.5,2,2);
-      sprites.drawPilot(ctx,p.x,p.y,p.art,t,{pilotClass:p.id,flip:p.flip,moving:false,size});
-    });
+    for(const p of actors)Object.assign(p,position(p));
+    while(enemies.length<(portrait?15:24))enemies.push(enemy(true));
+    for(let i=0;i<30;i++)step(1/35);
+    paint();
   }
-  function paint(t) {
-    if(!sc)return;
-    const {portrait,stars}=sc;
-    ctx.drawImage(layer,0,0);
-    for(const star of stars){
-      const phase=t*.53+star.phase;
-      if(Math.sin(phase)>.76)px(ctx,'#89b7b9',star.x,star.y,2);
-    }
-    battle(t,portrait);
+  function resize() {
+    const bounds=canvas.getBoundingClientRect();
+    if(!bounds.width||!bounds.height)return;
+    vw=round(bounds.width);vh=round(bounds.height);portrait=vw/vh<1.12;
+    const fit=Math.min(1,1440/vw,900/vh);
+    canvas.width=w=round(vw*fit);canvas.height=h=round(vh*fit);
+    reset();
   }
-  function resize(){
-    const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
-    const scale=Math.min(.57,840/rect.width,540/rect.height);
-    const width=Math.max(176,Math.round(rect.width*scale)),height=Math.max(105,Math.round(rect.height*scale));
-    if(sc&&width===w&&height===h)return;
-    canvas.width=w=width;canvas.height=h=height;ctx.imageSmoothingEnabled=false;
-    cacheSky();paint(reduced.matches?0:time);
-  }
-  function tick(now){
+  function tick(now) {
     raf=0;if(!visible()||reduced.matches){last=0;return;}
-    if(!last||now-last>=46){
-      if(last)time+=Math.min(82,now-last)/1000;
-      last=now;paint(time);
+    if(w && (!last || now-last>=29)){
+      step(last?Math.min(.055,(now-last)/1000):1/35);last=now;paint();
     }
     raf=requestAnimationFrame(tick);
   }
-  function sync(){
+  function sync() {
     if(!visible()||reduced.matches){
       if(raf)cancelAnimationFrame(raf);raf=0;last=0;
-      if(visible())paint(0);
+      if(visible()&&w)reset();
     }else if(!raf)raf=requestAnimationFrame(tick);
   }
-  // The game still calls the shared cover hook on boot.
   art.cover=target=>{if(target===canvas){resize();sync();}};
   new ResizeObserver(resize).observe(canvas);
   new MutationObserver(sync).observe(menu,{attributes:true,attributeFilter:['class']});
+  if(home)new MutationObserver(sync).observe(home,{attributes:true,attributeFilter:['hidden']});
   reduced.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);
   resize();sync();
 })();

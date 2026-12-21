@@ -14,6 +14,8 @@ a{color:#8cffdb} canvas{image-rendering:pixelated}
 <canvas id="best" role="img" aria-label="Seis jefes y veinticuatro enemigos y minijefes de NEON SURVIVOR"></canvas>
 <a id="suits-download" download="taquilla.webp">Descargar lámina de taquilla</a>
 <canvas id="suits" role="img" aria-label="Los trajes, colores, estampados y perfiles del piloto"></canvas>
+<a id="pilot-styles-download" download="formas-y-estampados.webp">Descargar formas y estampados de los cinco pilotos</a>
+<canvas id="pilot-styles" role="img" aria-label="Todas las formas y estampados de los cinco pilotos"></canvas>
 <script src="../../public/game/mob-art.js"></script>
 <script src="../../public/game/boss-art.js"></script>
 <script src="../../public/game/darkness.js"></script>
@@ -39,7 +41,7 @@ function plate(c,h,index,title,subtitle) {
   c.strokeStyle='#253c59'; c.lineWidth=2; c.strokeRect(17,17,W-34,h-34);
   for(const x of [17,W-31]) { rect(c,x,17,14,3,mint); rect(c,x,h-20,14,3,mint); }
   mono(c,'◈   NEON SURVIVOR   /   ARCHIVOS DE VUELO',M,56,17);
-  mono(c,index+'  /  02',W-M,56,17,mist,'right');
+  mono(c,index+'  /  03',W-M,56,17,mist,'right');
   text(c,title,M,111,52);
   text(c,subtitle,M,146,21,mist,500);
 }
@@ -152,7 +154,7 @@ function coverSuits() {
   }
   separator(c,406,'FORMAS','MISMO COLOR   /   DISTINTAS SILUETAS');
   {
-    const forms=Object.entries(Cosmetics.shapes), [w,X]=columns(forms.length);
+    const forms=Object.entries(Cosmetics.shapes).slice(0,4), [w,X]=columns(forms.length);
     forms.forEach(([key,opt],i)=>{
       const x=X(i),y=433,h=162,mid=x+w/2,color=['#8dc6ff','#b3dcff','#bcadfb','#ceb0f2'][i];
       glowCard(c,x,y,w,h,color);
@@ -162,15 +164,15 @@ function coverSuits() {
       mono(c,opt.price?opt.price+' NEONES':'INCLUIDA',mid,y+153,12,color,'center');
     });
   }
-  separator(c,614,'ESTAMPADOS','PETO, CASCO Y BOTAS SEGÚN EL DISEÑO');
+  separator(c,614,'ESTAMPADOS','ESTAMPADOS SOBRE LA ARMADURA');
   {
     const patterns=Object.entries(Cosmetics.patterns), [w,X]=columns(8);
     patterns.forEach(([key,opt],i)=>{
       const x=X(i),y=641,h=166,mid=x+w/2,color=opt.hex||'#8bc5df';
       glowCard(c,x,y,w,h,color);
-      // Zoom the upper body, leaving boot decals visible on risk stripes.
+      // Keep helmet, armor and boots visible in the overview.
       c.save(); c.beginPath(); c.rect(x+2,y+7,w-4,109); c.clip();
-      Art.drawPilot(c,mid,y+(key==='hazard'?63:76),{...Cosmetics.fullSet('default'),pattern:key},0,{size:key==='hazard'?124:140});
+      Art.drawPilot(c,mid,y+60,{...Cosmetics.fullSet('default'),pattern:key},0,{size:112});
       c.restore();
       const long=opt.name.length>14;
       text(c,opt.name,mid,y+135,long?13:15,ink,700,'center');
@@ -197,7 +199,43 @@ function coverSuits() {
   mono(c,'RENDER REAL DE NEON SURVIVOR   /   SIN CAMBIOS EN ESTADÍSTICAS',M,1031,13,mist);
   return cvs;
 }
-for(const [id,canvas] of Object.entries({best:coverBest(),suits:coverSuits()})){
+function coverPilotStyles() {
+  const crews=[
+    ['explorer','Explorador','#86cef0','blueprints'],
+    ['aurora','Aurora','#70efbd','sakura'],
+    ['bastion','Bastión','#ffbb83','granite'],
+    ['vector','Vector','#a7c7ff','jade'],
+    ['harpoon','Arpón','#d6afff','dusk']
+  ];
+  const {cvs,c}=setup('pilot-styles',1834);
+  plate(c,cvs.height,'03','Planos de la flota','Formas y estampados de los cinco pilotos, dibujados por el juego.');
+  for(let n=0;n<crews.length;n++) {
+    const [id,name,color,tint]=crews[n], explorer=id==='explorer', y=164+n*328;
+    const wardrobe=Cosmetics.pilotLooks[id], shapes=explorer?Cosmetics.shapes:wardrobe.shapes;
+    const patterns=explorer?Cosmetics.patterns:wardrobe.patterns, baseline=explorer?'standard':'base', plain=explorer?'none':'base';
+    const portrait=(x,j,d,shape,pattern)=>{
+      const look=explorer?{...Cosmetics.fullSet('ion'),shape,pattern}:'default';
+      return Art.drawPilot(c,x,j,look,0,{pilotClass:id,pilotLook:{color:tint,shape,pattern},size:d});
+    };
+    separator(c,y,name.toUpperCase(),Object.keys(shapes).length+' FORMAS   /   '+Object.keys(patterns).length+' ESTAMPADOS');
+    const cardRow=(items,top,form)=>{
+      const [w,X]=columns(items.length);
+      for(const [i,[key,opt]] of items.entries()){
+        const x=X(i),mid=x+w/2;
+        glowCard(c,x,top,w,134,color,{special:form&&Boolean(opt.suitVersion)});
+        mono(c,form?'FORMA':'ESTAMPADO',x+8,top+17,11,mist);
+        portrait(mid,top+61,81,form?key:baseline,form?plain:key);
+        text(c,opt.name,mid,top+116,opt.name.length>17?12:14,ink,740,'center');
+        if(form&&opt.price)mono(c,opt.price+' NEONES',mid,top+129,10,color,'center');
+      }
+    };
+    cardRow(Object.entries(shapes),y+28,true);
+    cardRow(Object.entries(patterns),y+172,false);
+  }
+  mono(c,'TODAS SON OPCIONES COSMÉTICAS   /   NO CAMBIAN LAS ESTADÍSTICAS',M,1814,13,mist);
+  return cvs;
+}
+for(const [id,canvas] of Object.entries({best:coverBest(),suits:coverSuits(),'pilot-styles':coverPilotStyles()})){
   $(id+'-download').href=canvas.toDataURL('image/webp',.98);
 }
 </script>

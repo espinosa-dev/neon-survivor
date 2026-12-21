@@ -26,12 +26,17 @@
         standard: { name: 'Original', text: 'El perfil del traje de serie.', price: 0 },
         scout: { name: 'Aerofilo', text: 'Casco con aletas y propulsores ligeros.', price: 120 },
         bulwark: { name: 'Bastión', text: 'Hombreras macizas y botas reforzadas.', price: 160 },
-        spectre: { name: 'Espectro', text: 'Capucha angular y manto rasgado.', price: 190 }
+        spectre: { name: 'Espectro', text: 'Capucha angular y manto rasgado.', price: 190 },
+        pathfinder: { name: 'Cartógrafo', text: 'Casco de exploración con una cresta de sensores.', price: 210, suitVersion: 4 },
+        sentinel: { name: 'Centinela', text: 'Blindaje ancho con hombreras de patrulla.', price: 240, suitVersion: 4 },
+        diver: { name: 'Abisal', text: 'Escafandra de perfil redondeado.', price: 270, suitVersion: 4 },
+        nomad: { name: 'Nómada', text: 'Capucha y placas asimétricas de viaje.', price: 300, suitVersion: 4 },
+        comet: { name: 'Cometa', text: 'Silueta afilada con aletas de impulsión.', price: 330, suitVersion: 4 }
     });
     // Class wardrobes are intentionally isolated from Explorer's purchased parts.
     // Once a gameplay pilot is unlocked, every entry in its wardrobe is available.
-    const options = items => Object.freeze(Object.fromEntries(items.map(([id, name, hex, accent]) =>
-        [id, Object.freeze({ name, ...(hex ? { hex, accent } : {}) })])));
+    const options = items => Object.freeze(Object.fromEntries(items.map(([id, name, hex, accent, suitVersion]) =>
+        [id, Object.freeze({ name, ...(hex ? { hex, accent } : {}), ...(suitVersion ? { suitVersion } : {}) })])));
     function wardrobe(colors, stamps, frames) {
         return Object.freeze({ colors: options(colors), patterns: options(stamps), shapes: options(frames) });
     }
@@ -39,19 +44,19 @@
         aurora: wardrobe(
             [['base','Menta clínica','#80ead1','#b6fff1'],['sakura','Sakura','#e58cb1','#ffd7ea'],['sunlit','Polen solar','#e6bb65','#fff2ab'],['tidal','Turquesa lunar','#53bde0','#b6efff']],
             [['base','Sin estampado'],['bloom','Flor médica'],['pulsewave','Electrocardiograma'],['droplets','Gotas de suero']],
-            [['base','Cúpula médica'],['halo','Aro de rescate'],['wings','Alas de evacuación']]),
+            [['base','Cúpula médica'],['halo','Aro de rescate'],['wings','Alas de evacuación'],['triage','Unidad de triaje',null,null,4],['seraph','Serafín',null,null,4],['sanctuary','Santuario',null,null,4],['dronebay','Módulo de drones',null,null,4],['lighthouse','Faro clínico',null,null,4]]),
         bastion: wardrobe(
             [['base','Cobre de asedio','#d88d66','#ffcd91'],['granite','Granito blindado','#889cae','#d1e4ff'],['acid','Lima industrial','#a3ac52','#e8f58f'],['emergency','Alerta roja','#c45b64','#ffb18e']],
             [['base','Sin estampado'],['checker','Damero de blindaje'],['stripes','Bandas de asedio'],['plate','Escudo remachado']],
-            [['base','Armadura de choque'],['tower','Escudos torre'],['crawler','Botas de anclaje']]),
+            [['base','Armadura de choque'],['tower','Escudos torre'],['crawler','Botas de anclaje'],['citadel','Ciudadela',null,null,4],['rampart','Baluarte',null,null,4],['siege','Máquina de asedio',null,null,4],['colossus','Coloso',null,null,4],['fortress','Fortaleza',null,null,4]]),
         vector: wardrobe(
             [['base','Azul iónico','#7ba8ef','#ceedff'],['thermal','Calor de escape','#f08953','#fff1a7'],['neon','Rosa fotónico','#d77bd6','#ffc6ed'],['jade','Jade orbital','#55c4a4','#b9fff0']],
             [['base','Sin estampado'],['racer','Líneas de carrera'],['arrow','Flecha cinética'],['signal','Señal de ión']],
-            [['base','Ala delta'],['fin','Timón de carrera'],['needles','Puntas de salto']]),
+            [['base','Ala delta'],['fin','Timón de carrera'],['needles','Puntas de salto'],['dart','Dardo',null,null,4],['swept','Flecha',null,null,4],['stinger','Aguijón',null,null,4],['razor','Navaja',null,null,4],['afterburner','Poscombustión',null,null,4]]),
         harpoon: wardrobe(
             [['base','Lila de francotirador','#ab83e7','#f2d5ff'],['dusk','Bronce del ocaso','#c59473','#fed4ab'],['polar','Polar profundo','#69b7d6','#ccf8ff'],['phantom','Granate fantasma','#b66a8a','#ffbfd6']],
             [['base','Sin estampado'],['reticle','Retícula de mira'],['runes','Runas de alcance'],['bandolier','Banda de cartuchos']],
-            [['base','Cañón de riel'],['antenna','Mástil de precisión'],['bayonet','Bayoneta orbital']])
+            [['base','Cañón de riel'],['antenna','Mástil de precisión'],['bayonet','Bayoneta orbital'],['marksman','Tirador de élite',null,null,4],['lancer','Lancero',null,null,4],['warden','Guardián de riel',null,null,4],['crossrail','Riel cruzado',null,null,4],['longscope','Larga mira',null,null,4]])
     });
     function normalizePilotLook(id, value) {
         const look = Object.hasOwn(pilotLooks, id) ? pilotLooks[id] : null;

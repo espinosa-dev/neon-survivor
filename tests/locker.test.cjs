@@ -550,3 +550,43 @@ test('specialist rapid purchases update only that pilot and preserve stored acco
     assert.equal(view.api.loadout().hp,3); assert.equal(view.api.loadout(1).hp,2);
     assert.equal(view.wallet.textContent,'10');
 });
+
+test('Taquilla lists the new wardrobe shapes with real sprite canvases and unchanged ownership', async () => {
+    const ids={
+        explorer:['pathfinder','sentinel','diver','nomad','comet'],
+        aurora:['triage','seraph','sanctuary','dronebay','lighthouse'],
+        bastion:['citadel','rampart','siege','colossus','fortress'],
+        vector:['dart','swept','stinger','razor','afterburner'],
+        harpoon:['marksman','lancer','warden','crossrail','longscope']
+    };
+    const view=hangar({neons:500,pilotsUnlocked:Object.keys(ids)});
+    const named=name=>view.body.find(e=>e.tag==='button' && (e.textContent===name || e['aria-label']===name));
+    const row=(slot,id)=>view.body.find(e=>e.dataset?.cosmeticSlot===slot && e.dataset?.cosmeticId===id);
+    const isThumbnail=e=>e.tag==='canvas' && e.className==='suit-option-thumb' && e['aria-hidden']==='true';
+    view.triggers.locker.click();
+    for(const [pilot,label] of [['explorer','Explorador'],['aurora','Aurora'],['bastion','Bastión'],['vector','Vector'],['harpoon','Arpón']]) {
+        named('Ver ficha de '+label).click();
+        if(pilot!=='explorer') await named('Equipar '+label).click();
+        named('Personalizar').click();
+        named('Forma').click();
+        for(const id of ids[pilot]) assert.ok(row('shape',id)?.find(isThumbnail),pilot+' '+id);
+        const first=row('shape',ids[pilot][0]), tryOn=first.find(e=>e.tag==='button'&&e.textContent==='Probar');
+        tryOn.click();
+        if(pilot==='explorer') {
+            assert.equal(view.api.loadout().suit.shape,'standard');
+            assert.equal(view.wallet.textContent,'500');
+            await first.find(e=>e.tag==='button'&&e.textContent==='210').click();
+            assert.equal(view.wallet.textContent,'290');
+            await row('shape','pathfinder').find(e=>e.tag==='button'&&e.textContent==='Equipar').click();
+            assert.equal(view.api.loadout().suit.shape,'pathfinder');
+        } else {
+            assert.equal(view.api.loadout().pilotLook.shape,'base');
+            await first.find(e=>e.tag==='button'&&e.textContent==='Equipar').click();
+            assert.equal(view.api.loadout().pilotLook.shape,ids[pilot][0]);
+            assert.equal(view.wallet.textContent,'290');
+        }
+        named('Estampado').click();
+        assert.ok(view.body.find(e=>e.dataset?.cosmeticSlot==='pattern')?.find(isThumbnail));
+        named('← Volver a la colección').click();
+    }
+});

@@ -39,8 +39,8 @@
 }
 .menu-screen .menu-art { width: 100%; height: 100%; }
 .menu-screen .menu-art::after {
-    background: radial-gradient(ellipse at 50% 45%, #070b18e0 0%, #080c1870 47%, #06091332 77%, #0609135a 100%),
-        linear-gradient(0deg, #080c18cf, transparent 52%),
+    background: radial-gradient(ellipse at 50% 45%, #070b18eb 0%, #080c186c 46%, #06091310 74%, #06091327 100%),
+        linear-gradient(0deg, #080c185c, transparent 33%),
         repeating-linear-gradient(0deg, #00000024 0 1px, transparent 1px 5px);
 }
 .station-header {
