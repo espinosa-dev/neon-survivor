@@ -80,3 +80,27 @@ test('Nochebuena draws an original red hat above the standard helmet and a green
     const palette=new Set(festive.colors.values());
     assert.ok(palette.has('#cf3e4c') && palette.has('#4aa575') && palette.has('#fff6da'));
 });
+
+test('all seven embroidered patterns are recognizable on light and dark suits', () => {
+    const { art, draws, ctx } = setup();
+    const highlights = { stripe:'#ffc989', circuit:'#9effe8', stars:'#f3d9ff',
+        flare:'#fff5a8', chevron:'#ffe2ad', nebula:'#e78bd1', hazard:'#ffe06d' };
+    for (const skin of ['default','ton-darkness','eclipse','ember']) {
+        const base = { helmet: skin, body: skin, visor: skin, boots: skin, pattern:'none' };
+        art.drawPilot(ctx,20,20,base);
+        const plain = draws.at(-1)[0].colors;
+        const footprints = [];
+        for (const [pattern, accent] of Object.entries(highlights)) {
+            art.drawPilot(ctx,20,20,{...base,pattern});
+            const decorated = draws.at(-1)[0], changed = [...decorated.colors].filter(([i,c])=>plain.get(i)!==c);
+            const head = changed.filter(([i])=>Math.floor(i / decorated.width)-24 < -14);
+            const jacket = changed.filter(([i])=>Math.floor(i / decorated.width)-24 > -6 && Math.floor(i / decorated.width)-24 < 8);
+            assert.ok(head.length >= 5, skin + '/' + pattern + ' has a helmet stitch');
+            assert.ok(jacket.length >= 9, skin + '/' + pattern + ' has a visible chest patch');
+            assert.ok(changed.some(([,c])=>c===accent), skin + '/' + pattern + ' keeps the thread accent');
+            assert.equal(plain.size,decorated.colors.size,skin + '/' + pattern + ' keeps the pilot silhouette');
+            footprints.push(changed.map(([i])=>i).sort((a,b)=>a-b).join(','));
+        }
+        assert.equal(new Set(footprints).size,7,skin + ' has distinct spatial geometry, not only different colours');
+    }
+});

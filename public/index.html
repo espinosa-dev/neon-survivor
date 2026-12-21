@@ -8,9 +8,10 @@
 	<title>NEON SURVIVOR — Expedición espacial</title>
 	<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
 	<link rel="stylesheet" href="ui/style.css?v=expedition">
-	<link rel="stylesheet" href="game/hud.css?v=skill-exclusions">
+	<link rel="stylesheet" href="game/hud.css?v=crew-sync">
 	<link rel="stylesheet" href="ui/menu.css?v=ton618">
-	<link rel="stylesheet" href="ui/locker.css?v=stellar-expedition">
+	<link rel="stylesheet" href="ui/locker.css?v=pilot-roster">
+	<link rel="stylesheet" href="ui/pilots.css?v=pilot-roster">
 	<link rel="stylesheet" href="ui/flight-history.css?v=stellar-expedition">
 </head>
 
@@ -53,7 +54,7 @@
 				<div class="station-console">
 					<nav class="station-nav station-nav-six" aria-label="Módulos de estación">
 						<button class="module" data-panel="shop" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">01</span><span class="module-info"><b>TIENDA</b><small>ASPECTOS</small></span></button>
-						<button class="module" data-panel="locker" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">02</span><span class="module-info"><b>TAQUILLA</b><small>TRAJE Y PIEZAS</small></span></button>
+						<button class="module" data-panel="locker" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">02</span><span class="module-info"><b>TAQUILLA</b><small>PILOTOS Y TRAJE</small></span></button>
 						<button class="module" data-panel="upgrades" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">03</span><span class="module-info"><b>MEJORAS</b><small>ESTADÍSTICAS</small></span></button>
 						<button class="module" data-panel="missions" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">04</span><span class="module-info"><b>MISIONES</b><small>CONTRATOS Y PREMIOS</small></span><span class="module-extra" id="missionBadge"></span></button>
 						<button class="module" data-panel="ranking" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">05</span><span class="module-info"><b>RANKING</b><small>TIEMPO, PUNTOS Y DAÑO</small></span></button>
@@ -173,21 +174,23 @@
 	<script src="game/mob-art.js?v=enemy-reinforcements"></script>
 	<script src="game/boss-art.js"></script>
 	<script src="game/suits.js?v=stellar-expedition"></script>
-	<script src="game/sprite-art.js?v=stellar-expedition"></script>
+	<script src="game/pilots.js?v=pilot-roster"></script>
+	<script src="game/sprite-art.js?v=pilot-roster"></script>
 	<script src="game/ship-art.js"></script>
 	<script src="game/ship-encounters.js?v=enemy-reinforcements"></script>
 	<script src="game/world.js?v=stellar-expedition"></script>
 	<script src="game/combat-art.js?v=enemy-reinforcements"></script>
-	<script src="game/enemies.js?v=enemy-reinforcements"></script>
+	<script src="game/enemies.js?v=crew-sync"></script>
 	<script src="game/skills.js?v=skill-exclusions"></script>
 	<script src="game/ability-art.js?v=ton618"></script>
+	<script src="online/snapshot.js?v=crew-sync"></script>
 	<script src="online/lan.js"></script>
-	<script src="online/cloud.js?v=stellar-expedition"></script>
+	<script src="online/cloud.js?v=crew-sync"></script>
 	<script src="ui/missions.js?v=orbital-loadout"></script>
-	<script src="ui/hangar.js?v=stellar-expedition"></script>
+	<script src="ui/hangar.js?v=pilot-roster"></script>
 	<script src="ui/attract.js"></script>
 	<script src="game/darkness.js?v=stellar-expedition"></script>
-	<script src="game/game.js?v=stellar-expedition"></script>
+	<script src="game/game.js?v=pilot-roster"></script>
 </body>
 
 </html>

@@ -8,12 +8,13 @@ const path = require('node:path');
 const { existsSync } = require('node:fs');
 const { config, supportFormId } = require('./config.cjs');
 const cosmetics = require('../public/game/suits.js');
+const pilots = require('../public/game/pilots.js');
 const { normalizeExclusions } = require('../public/game/skills.js');
 const { normalizeWeapon } = require('../public/game/ship-encounters.js');
 const root = path.resolve(__dirname, '..');
 const envFile = path.join(root, '.env.local');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
-const pages = ['index.html', 'como-jugar.html', 'ui/guide.css', 'game/ship-art.js', 'game/ship-encounters.js', 'favicon.svg', 'wordmark.svg', 'ui/style.css', 'ui/missions.js', 'ui/hangar.js', 'game/game.js', 'game/pixel-art.js', 'game/mob-art.js', 'game/boss-art.js', 'game/sprite-art.js', 'game/world.js', 'game/enemies.js', 'game/skills.js', 'game/ability-art.js', 'game/combat-art.js', 'game/hud.css', 'ui/menu.css', 'ui/locker.css', 'ui/flight-history.css', 'game/darkness.js', 'game/suits.js', 'ui/attract.js', 'online/lan.js', 'online/cloud.js'];
+const pages = ['index.html', 'como-jugar.html', 'ui/guide.css', 'game/ship-art.js', 'game/ship-encounters.js', 'favicon.svg', 'wordmark.svg', 'ui/style.css', 'ui/missions.js', 'ui/hangar.js', 'game/game.js', 'game/pixel-art.js', 'game/mob-art.js', 'game/boss-art.js', 'game/sprite-art.js', 'game/world.js', 'game/enemies.js', 'game/skills.js', 'game/ability-art.js', 'game/combat-art.js', 'game/hud.css', 'ui/menu.css', 'ui/locker.css', 'ui/flight-history.css', 'game/darkness.js', 'game/suits.js', 'game/pilots.js', 'ui/pilots.css', 'ui/attract.js', 'online/snapshot.js', 'online/lan.js', 'online/cloud.js'];
 const files = new Map(pages.map(f => ['/' + f, path.join(root, 'public', f)]));
 files.set('/', files.get('/index.html'));
 files.set('/online/sdk.js', path.join(root, 'dist', 'online', 'sdk.js'));
@@ -97,8 +98,8 @@ const server = http.createServer(async (req, res) => {
                 const l = data.loadout;
                 const validLevel = n => Number.isInteger(n) && n >= 0 && n <= 5 ? n : 0;
                 const suit = l?.suit && typeof l.suit === 'object' ? cosmetics.normalize(l.suit, l.skin) : undefined;
-                const loadout = l && typeof l === 'object' ? { skin: Object.hasOwn(cosmetics.colours, l.skin) ? l.skin : 'default', suit, hp: validLevel(l.hp), dmg: validLevel(l.dmg), speed: validLevel(l.speed), regen: validLevel(l.regen), armor: validLevel(l.armor), ability: validLevel(l.ability), xp: validLevel(l.xp), mag: validLevel(l.mag), starter: cosmetics.normalizeStarter(l.starter), skillExclusions: normalizeExclusions(l.skillExclusions), weapon: normalizeWeapon(l.weapon), autoSkill: l.autoSkill === true } : undefined;
-                event(room.host, 'packet', { type: 'input', keys, s0: data.s0, s1: data.s1, s2: data.s2, s3: data.s3, pick: data.pick, choice: data.choice, level: data.level, loadout })
+                const loadout = l && typeof l === 'object' ? { pilotClass: pilots.normalize(l.pilotClass), skin: Object.hasOwn(cosmetics.colours, l.skin) ? l.skin : 'default', suit, hp: validLevel(l.hp), dmg: validLevel(l.dmg), speed: validLevel(l.speed), regen: validLevel(l.regen), armor: validLevel(l.armor), ability: validLevel(l.ability), xp: validLevel(l.xp), mag: validLevel(l.mag), starter: cosmetics.normalizeStarter(l.starter), skillExclusions: normalizeExclusions(l.skillExclusions), weapon: normalizeWeapon(l.weapon), autoSkill: l.autoSkill === true } : undefined;
+                event(room.host, 'packet', { type: 'input', keys, s0: data.s0, s1: data.s1, s2: data.s2, s3: data.s3, pick: data.pick, choice: data.choice, level: data.level, pilotName: typeof data.pilotName === 'string' && /^[a-z0-9][a-z0-9_]{2,23}$/i.test(data.pilotName) ? data.pilotName : '', loadout })
             }
             noContent(res)
         })

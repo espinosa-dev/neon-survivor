@@ -21,7 +21,7 @@ class Element {
     click() { if (!this.disabled) return (this.onclick || this.listeners.click)?.(); }
 }
 const key = 'neon-survivor.hangar.local.v1';
-function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile })]])) {
+function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile })]]), timers = {}) {
     const ids = new Map(), id = s => ids.get(s) || ids.set(s, new Element()).get(s);
     const triggers = Object.fromEntries(['locker', 'upgrades', 'shop', 'missions', 'ranking', 'settings'].map(name => {
         const b = new Element('button'); b.dataset.panel = name; return [name, b];
@@ -31,7 +31,7 @@ function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile
         createElementNS: (namespaceURI, tag) => Object.assign(new Element(tag), { namespaceURI }) };
     const portraits=[]; id('pilotPortrait').getContext=()=>({clearRect(){}});
     const window = { NeonSpriteArt: {drawPilot: (_ctx,_x,_y,suit)=>portraits.push(suit)}, NeonCloud: cloud, dispatchEvent() {}, addEventListener() {} };
-    const context = createContext({ window, document: doc, CustomEvent: class {},
+    const context = createContext({ window, document: doc, CustomEvent: class {}, ...timers,
         localStorage: { getItem: k => values.get(k), setItem: (k, v) => values.set(k, v) } });
     for(const f of ['game/suits.js','game/ship-encounters.js','game/skills.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
     return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), wallet: id('wallet'), status: id('hangarMessage'), name:id('pilotName'), portraits, triggers, values };
@@ -374,4 +374,52 @@ test('server TON receipt adds the trophy to the signed-in pilot without changing
     assert.equal(view.wallet.textContent,'17');
     assert.equal(JSON.parse(view.values.get(key)).profile.neons,42);
     assert.equal(JSON.parse(view.values.get(key)).profile.skins,undefined);
+});
+
+test('rapid guest presses keep one upgrade control mounted and stop exactly at the affordable tier', async () => {
+    const view=hangar({neons:370},null,undefined,{setTimeout,clearTimeout});
+    view.triggers.upgrades.click();
+    const upgrade=itemStarts(view,'Casco');
+    for(let i=0;i<10;i++) upgrade.click();
+    assert.equal(itemStarts(view,'Casco'),upgrade,'do not replace the target between rapid clicks');
+    assert.equal(view.api.loadout().hp,3);
+    assert.equal(view.wallet.textContent,'10');
+    assert.equal(upgrade.disabled,true);
+    assert.equal(hangar({},null,view.values).api.loadout().hp,3);
+});
+
+test('rapid account clicks use server receipts, reserve cost and serialize mixed tiers', async () => {
+    let calls=[], inFlight=0, peak=0, reads=0;
+    let pilot={neons:370,hp:0,dmg:0};
+    const pause=ms=>new Promise(r=>setTimeout(r,ms));
+    const cloud={status:()=>({configured:true,signedIn:true}),ready:async()=>{},ranking:async()=>null,profile:async()=>{reads++;return pilot;},
+        buy:async id=>{
+            calls.push(id); inFlight++; peak=Math.max(peak,inFlight);
+            await pause(12);
+            const cost=(pilot[id]+1)*60;
+            assert.ok(pilot.neons>=cost);
+            pilot={...pilot,neons:pilot.neons-cost,[id]:pilot[id]+1}; inFlight--;return pilot;
+        }};
+    const view=hangar({},cloud,undefined,{setTimeout,clearTimeout});
+    await pause(5); view.triggers.upgrades.click();
+    const hp=itemStarts(view,'Casco'), dmg=itemStarts(view,'Bláster');
+    const requests=[hp.click(),dmg.click(),hp.click(),dmg.click(),hp.click(),dmg.click()];
+    assert.equal(view.wallet.textContent,'370','do not show an unconfirmed debit');
+    assert.equal(hp.disabled,true); assert.equal(dmg.disabled,true);
+    assert.match(view.body.text,/Guardando 4 mejoras/);
+    await Promise.all(requests);
+    assert.deepEqual(calls,['hp','dmg','hp','dmg']); assert.equal(peak,1); assert.equal(reads,1);
+    assert.equal(view.wallet.textContent,'10'); assert.equal(view.api.loadout().hp,2); assert.equal(view.api.loadout().dmg,2);
+});
+
+test('a lost purchase response refreshes account state without replaying the charge', async () => {
+    let calls=0, pilot={neons:600,hp:0};
+    const pause=ms=>new Promise(r=>setTimeout(r,ms));
+    const cloud={status:()=>({configured:true,signedIn:true}),ready:async()=>{},ranking:async()=>null,profile:async()=>pilot,
+        buy:async()=>{calls++;pilot={...pilot,neons:540,hp:1};await pause(10);throw Error('Conexión interrumpida');}};
+    const view=hangar({},cloud); await pause(5); view.triggers.upgrades.click();
+    const hp=itemStarts(view,'Casco');
+    await Promise.all([hp.click(),hp.click(),hp.click()]);
+    assert.equal(calls,1); assert.equal(view.wallet.textContent,'540'); assert.equal(view.api.loadout().hp,1);
+    assert.equal(view.status.textContent,'Conexión interrumpida');
 });

@@ -76,9 +76,10 @@ async function acquireFirst(tab, pick = tab, inspect) {
 
     await tab.js("window.__smokeLevel()");
     await until(() => tab.js("!document.querySelector('#lvlMenu').classList.contains('hidden')"), 'primera mejora por XP', 40000);
-    assert.equal(await tab.js("document.querySelectorAll('#lvlMenu .choice-row').length"), 3);
-    if (inspect) await inspect(tab);
     const local = (await text(tab,'runMode')) === 'COOPERATIVO LOCAL';
+    assert.equal(await tab.js("document.querySelectorAll('#lvlMenu .choice-row').length"), local ? 6 : 3);
+    if (pick !== tab) await until(() => pick.js("document.querySelectorAll('#lvlMenu .choice-row').length===3 && !document.querySelector('#lvlMenu').classList.contains('hidden')"), 'cartas del invitado sin esperar al anfitrión');
+    if (inspect) await inspect(tab);
     assert.ok(await tab.js("!!document.querySelector('#lvlMenu .choice-row:first-child [aria-hidden=true] img')"), 'primera elección con icono local');
     await tab.key('Digit1', true); await tab.key('Digit1', false);
     if (pick !== tab || local) {
@@ -97,7 +98,7 @@ async function main() {
         const gameFile = path.join(fixture, 'public', 'game', 'game.js');
         const game = await fs.readFile(gameFile,'utf8');
         assert.match(game, /\}\)\(\);\s*$/);
-        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeFlight = op => { const p=actor()||P; if(op==='filter'){ return p.skillExclusions; } if(op==='injure'){mainTime=300;dmg({hp:80},100,p);p.inv=0;p.armor=0;hurt(p,14);return;} if(op==='ton'){const hole=Array.from({length:19*19},(_,i)=>World.objectAt(i%19-9,Math.floor(i/19)-9,seed)).find(o=>o?.type==='ton618');p.x=hole.x;p.y=hole.y;update(1/60);return { st, paused, dark: !!Dark, boss: boss?.nm, area: riftMode, coords:[p.x,p.y,hole.x,hole.y], hp:p.hp, pick:opts.map(o=>o.n) };} if(op==='win'){dmg(boss,boss.hp,p);update(1/60);return;} }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeKit = op => { const p = actor() || P; if (op === 'setup') { Skills.acquire(p.slots,'dash',0); Skills.acquire(p.slots,'nova',1); Skills.acquire(p.slots,'aegis',2); Skills.acquire(p.slots,'rail',3); openLvl(true,p); return; } if (op === 'second') { openLvl(true,p); return; } if (op === 'score') { mainTime = finalStart + 13; startFinal(); boss.x = -122; boss.y = -62; boss.t = 4; p.x = 75; p.y = 95; p.weapon = Object.values(Ships.variants)[0].weapon; dmg(boss,1842,p); boss.flash=0; bn('ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR'); makeEternityEcho('herald',boss); const wave = boss.special = beginFinalAttack(boss,p,{index:0},'wave'); wave.left=0; wave.r=235; paused=true; centerCam(true); draw(); fr=0; hud(); return; } if (op === 'expose') { mainTime = Foes.vulnerableAt; boss.recovery = 90; boss.summon = 90; boss.special = null; update(0); dmg(boss,22500,p); fr=0; hud(); return; } if (op === 'win') { dmg(boss,30000,p); return; } if (op === 'finish') { finish(false); return; } return p.slots.map(x => x?.ids ?? []); }; window.__smokeUpgradeArt = goingMax => { const p = actor() || P; Skills.acquire(p.slots,'vortex',0); const slot = p.slots.find(s => s?.ids.includes('vortex')); slot.ranks.vortex = goingMax ? 3 : 1; p.lvl = goingMax ? 12 : 4; mainTime = goingMax ? 142 : 49; paintClock(); st = 'levelup'; showUpgrade([skillRewards.vortex.rank, UPS[4], UPS[0]],false,() => {},p); }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
+        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokePilots = () => { players.forEach(p => {p.hp=35;}); const medic=players[0]; const pick=medic.slots.findIndex(q=>q?.ids.includes('mend')); const used=activate(medic,pick); return {used,values:players.map(p=>({id:p.pilotClass,hp:p.hp,max:p.max,slots:p.slots.map(q=>q?.ids||[])}))}; }; window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeFlight = op => { const p=actor()||P; if(op==='filter'){ return p.skillExclusions; } if(op==='injure'){mainTime=300;dmg({hp:80},100,p);p.inv=0;p.armor=0;hurt(p,14);return;} if(op==='ton'){const hole=Array.from({length:19*19},(_,i)=>World.objectAt(i%19-9,Math.floor(i/19)-9,seed)).find(o=>o?.type==='ton618');p.x=hole.x;p.y=hole.y;update(1/60);return { st, paused, dark: !!Dark, boss: boss?.nm, area: riftMode, coords:[p.x,p.y,hole.x,hole.y], hp:p.hp, pick:opts.map(o=>o.n) };} if(op==='win'){dmg(boss,boss.hp,p);update(1/60);return;} }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeKit = op => { const p = actor() || P; if (op === 'setup') { Skills.acquire(p.slots,'dash',0); Skills.acquire(p.slots,'nova',1); Skills.acquire(p.slots,'aegis',2); Skills.acquire(p.slots,'rail',3); openLvl(true,p); return; } if (op === 'second') { openLvl(true,p); return; } if (op === 'score') { mainTime = finalStart + 13; startFinal(); boss.x = -122; boss.y = -62; boss.t = 4; p.x = 75; p.y = 95; p.weapon = Object.values(Ships.variants)[0].weapon; dmg(boss,1842,p); boss.flash=0; bn('ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR'); makeEternityEcho('herald',boss); const wave = boss.special = beginFinalAttack(boss,p,{index:0},'wave'); wave.left=0; wave.r=235; paused=true; centerCam(true); draw(); fr=0; hud(); return; } if (op === 'expose') { mainTime = Foes.vulnerableAt; boss.recovery = 90; boss.summon = 90; boss.special = null; update(0); dmg(boss,22500,p); fr=0; hud(); return; } if (op === 'win') { dmg(boss,30000,p); return; } if (op === 'finish') { finish(false); return; } return p.slots.map(x => x?.ids ?? []); }; window.__smokeUpgradeArt = goingMax => { const p = actor() || P; Skills.acquire(p.slots,'vortex',0); const slot = p.slots.find(s => s?.ids.includes('vortex')); slot.ranks.vortex = goingMax ? 3 : 1; p.lvl = goingMax ? 12 : 4; mainTime = goingMax ? 142 : 49; paintClock(); st = 'levelup'; showUpgrade([skillRewards.vortex.rank, UPS[4], UPS[0]],false,() => {},p); }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
         server = spawn(process.execPath, ['server/lan.cjs'], { cwd: fixture, env: { ...process.env, PORT: '0', HOST: '127.0.0.1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
         let captured = ''; server.stdout.on('data', d => captured += d.toString());
         const serverPort = await until(() => captured.match(/localhost:(\d+)/)?.[1], 'arranque del servidor');
@@ -273,6 +274,71 @@ async function main() {
             return;
         }
 
+        if (process.env.NEON_RAPID_TEST) {
+            const base = 'http://127.0.0.1:' + serverPort + '/';
+            await h.viewport(1180,800); await h.visit(base);
+            await h.js("localStorage.setItem('neon-survivor.hangar.local.v1',JSON.stringify({profile:{neons:905}}))");
+            await h.visit(base);
+            await h.js("document.querySelector('[data-panel=upgrades]').click()");
+            const result=await h.js(`(() => {
+                const b=document.querySelector('[aria-label^="Mejorar Casco"]');
+                for(let i=0;i<14;i++) b.click();
+                return { attached:b.isConnected, disabled:b.disabled, level:window.NeonHangar.loadout().hp, wallet:document.querySelector('#wallet').textContent };
+            })()`);
+            assert.deepEqual(result,{attached:true,disabled:true,level:5,wallet:'5'});
+            await h.visit(base); assert.equal(await h.js("window.NeonHangar.loadout().hp"),5);
+            assert.deepEqual(errors,[]);
+            console.log('OK: 14 pulsaciones, 5 niveles y saldo correcto sin reemplazar el botón.');
+            return;
+        }
+        if (process.env.NEON_PILOTS_TEST) {
+            const base = 'http://127.0.0.1:' + serverPort + '/';
+            await h.viewport(1024,760); await h.visit(base);
+            assert.equal(await h.js("window.NeonHangar.loadout().pilotClass"),'explorer');
+            await h.js("document.querySelector('[data-panel=locker]').click(); [...document.querySelectorAll('button')].find(x=>x.textContent==='Cambiar piloto').click()");
+            assert.equal(await h.js("document.querySelectorAll('.pilot-class-card').length"),5);
+            await h.viewport(380,700);
+            assert.ok(await h.js("[...document.querySelectorAll('.pilot-class-card')].every(e=>e.getBoundingClientRect().right<=innerWidth)"));
+            await h.viewport(1024,760);
+            await h.js(`document.querySelector('[aria-label="Equipar Aurora"]').click()`);
+            assert.equal(await h.js("window.NeonHangar.loadout().pilotClass"),'aurora');
+            await h.js(`[...document.querySelectorAll('button')].find(x=>x.textContent==='Segundo jugador local').click(); document.querySelector('[aria-label="Equipar Bastión"]').click()`);
+            await h.visit(base);
+            assert.equal(await h.js("window.NeonHangar.loadout(1).pilotClass"),'bastion');
+            await h.click('localBtn');
+            const out=await h.js("window.__smokePilots()");
+            assert.equal(out.used,true);
+            assert.deepEqual(out.values.map(x=>[x.id,x.max,x.slots[0][0]]),[['aurora',100,'mend'],['bastion',125,'aegis']]);
+            assert.ok(out.values[0].hp>35&&out.values[1].hp>35);
+            assert.deepEqual(errors,[]);
+            console.log('OK: five choices, independent saved couch pilots, and Aurora heals a nearby ally.');
+            return;
+        }
+        if (process.env.NEON_CHOICES_TEST) {
+            const base = 'http://127.0.0.1:' + serverPort + '/';
+            const g = await tab(port); tabs.push(g);
+            await Promise.all([h.visit(base),g.visit(base)]);
+            await h.js("window.NeonCloud.status=()=>({configured:false,signedIn:true,name:'ana',lan:true})");
+            await g.js("window.NeonCloud.status=()=>({configured:false,signedIn:true,name:'bruno',lan:true})");
+            await h.click('networkBtn'); await h.click('netCreate');
+            const code = await until(async () => { const v = await text(h,'roomToken'); return /^[A-Z0-9]{5}$/.test(v) && v; }, 'sala LAN de prueba');
+            await g.click('networkBtn');
+            await g.js("document.querySelector('#roomCode').value=" + JSON.stringify(code) + ";document.querySelector('#joinForm').requestSubmit()");
+            await until(() => h.js("!document.querySelector('#netLaunch').disabled"), 'invitado LAN listo');
+            await h.click('netLaunch');
+            await until(async () => (await text(g,'runMode')) === 'COOPERATIVO EN RED' && await g.js("!document.querySelector('#game').classList.contains('hidden')"), 'partida LAN');
+            await h.js("window.__smokeLevel()");
+            const hasCards = tab => tab.js("document.querySelectorAll('#lvlMenu .choice-row').length===3 && !document.querySelector('#lvlMenu').classList.contains('hidden')");
+            await Promise.all([h,g].map(tab=>until(()=>hasCards(tab),'cada piloto ve sus cartas al mismo tiempo')));
+            await g.key('Digit1',true); await g.key('Digit1',false);
+            await until(async ()=>(await text(g,'choiceTitle'))==='Esperando a ana','invitado espera usando el nombre real');
+            assert.ok(await hasCards(h));
+            await h.key('Digit1',true); await h.key('Digit1',false);
+            await Promise.all([h,g].map(tab=>until(()=>tab.js("document.querySelector('#lvlMenu').classList.contains('hidden') && !document.querySelector('.neon-skill').classList.contains('is-empty')"),'ambos pilotos reciben su mejora')));
+            assert.deepEqual(errors,[]);
+            console.log('OK: dos clientes Chromium sobre LAN eligen en cualquier orden y esperan por nombre.');
+            return;
+        }
         if (process.env.NEON_ETERNITY_TEST) {
             await h.viewport(1240,805);
             await h.visit('http://127.0.0.1:' + serverPort + '/');

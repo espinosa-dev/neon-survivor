@@ -39,9 +39,9 @@ test('carga y francotirador telegrafían el vector original antes de atacar', ()
     assert.ok(shots[0].damage > 0);
 });
 
-test('La Eternidad starts at minute 20; Echo stats retain the former HP scaling and phase thresholds', () => {
+test('La Eternidad starts at minute 20; Echo stats keep personal enemy HP and phase thresholds', () => {
     assert.equal(E.finalStart, 1200);
-    assert.ok(E.finalHealth(1) > 6000 && E.finalHealth(15, 2) > E.finalHealth(15, 1));
+    assert.ok(E.finalHealth(1) > 6000 && E.finalHealth(15) > E.finalHealth(1));
     assert.equal(E.finalPhase(.75001).index, 0);
     assert.equal(E.finalPhase(.75).index, 1);
     assert.equal(E.finalPhase(.5).index, 2);
@@ -85,16 +85,28 @@ test('wave density climbs throughout normal survival without runaway live popula
         assert.ok(rate(waves[i])>rate(waves[i-1]));
         assert.ok(waves[i].cap>=waves[i-1].cap);
     }
-    assert.ok(E.wavePlan(37,4).cap>waves.at(-1).cap);
-    assert.ok(E.wavePlan(1000,4).cap<=156);
-    assert.ok(rate(E.wavePlan(1000,4))<21);
+    for (const n of [2,3,4]) {
+        for (const [i,solo] of waves.entries()) {
+            const crew=E.wavePlan(i+1,n);
+            assert.equal(crew.cap, solo.cap*n);
+            assert.ok(Math.abs(rate(crew)-rate(solo)*n)<1e-8);
+        }
+        assert.deepEqual(E.stats('warden',19,600,n),E.stats('warden',19,600));
+    }
+    assert.ok(E.wavePlan(1000,4).cap<=552);
+    assert.ok(rate(E.wavePlan(1000,4))<84);
 });
 
 test('Eternity speeds up beyond the last phase, with two distinct summoner archetypes',()=>{
-    const times=[0,52,104,156,240,600], plans=times.map(t=>E.echoPressure(t,4));
+    const times=[0,52,104,156,240,600], plans=times.map(t=>E.echoPressure(t,1));
     assert.ok(plans.every((p,i)=>!i||p.interval<plans[i-1].interval));
     assert.ok(plans.every((p,i)=>!i||p.cap>=plans[i-1].cap));
-    assert.equal(plans[0].cap,1);assert.equal(plans.at(-1).cap,5);
+    assert.equal(plans[0].cap,1);assert.equal(plans.at(-1).cap,4);
+    for (const n of [2,3,4]) for(const [i,t] of times.entries()) {
+        const crew=E.echoPressure(t,n);
+        assert.equal(crew.cap,plans[i].cap*n);assert.equal(crew.minionCap,plans[i].minionCap*n);
+        assert.ok(crew.interval<plans[i].interval);
+    }
     assert.ok(plans.at(-1).interval>5&&plans.at(-1).interval<6);
     assert.equal(E.echoType(20,1),'reaver');assert.equal(E.echoType(41,1),'matriarch');
     assert.equal(E.echoType(90,4),'forge');
@@ -108,11 +120,11 @@ test('fury and concurrent Echo capacity keep increasing past the vulnerable phas
         assert.ok(rage[i].damageScale > rage[i-1].damageScale);
         assert.ok(rage[i].specialInterval < rage[i-1].specialInterval);
         assert.ok(rage[i].shotInterval < rage[i-1].shotInterval);
-        assert.ok(echo[i].cap - echo[i-1].cap <= 2 && echo[i].cap >= echo[i-1].cap);
+        assert.ok(echo[i].cap - echo[i-1].cap <= 4 && echo[i].cap >= echo[i-1].cap);
     }
     assert.ok(E.echoPressure(1560,1).cap > E.echoPressure(1200,1).cap);
     assert.ok(E.echoPressure(1560,1).interval < E.echoPressure(1200,1).interval);
-    assert.ok(echo.at(-1).cap <= 9 && echo.at(-1).minionCap <= 24 && echo.at(-1).interval >= 2.9);
+    assert.ok(echo.at(-1).cap <= 32 && echo.at(-1).minionCap <= 52 && echo.at(-1).interval >= 1.05);
     assert.ok(rage.at(-1).warningScale >= .87);
 });
 
@@ -157,4 +169,13 @@ test('reinforcement warning commits targets; each attack uses its own geometry',
     assert.equal(arc.length, 4);
     assert.ok(new Set(arc.map(s => s.vy)).size === 4);
     assert.ok(harrier.length === 2 && harrier.every(s => s.vx < 0));
+});
+
+test('spatial separation resolves overlaps across negative cell borders without moving distant enemies', () => {
+    const a={x:-3,y:-5,r:9,hp:3}, b={x:1,y:-5,r:9,hp:3}, c={x:232,y:90,r:9,hp:3};
+    const far={...c};E.separateCrowd([a,b,c]);
+    assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=18-1e-9);
+    assert.deepEqual(c,far);
+    const d={x:-100,y:-100,r:15,hp:3}, e={...d};
+    E.separateCrowd([d,e]);assert.equal(Math.hypot(d.x-e.x,d.y-e.y),30);
 });

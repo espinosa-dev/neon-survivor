@@ -1,0 +1,13 @@
+.pilot-roster-link,.pilot-roster-seats{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px}
+.pilot-roster-link span{color:var(--cyan);font-weight:700}
+.pilot-roster-seats{justify-content:flex-start}
+.pilot-roster-seats button[aria-pressed="true"],.pilot-class-selected{border-color:var(--cyan);color:var(--cyan)}
+.pilot-roster-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:7px;padding:2px}
+.pilot-class-card{display:grid;grid-template-columns:50px 1fr;align-items:start;gap:5px 8px;min-width:0;background:#0a1426;border:1px solid #293d5c;border-inline-start:3px solid var(--class-tone,var(--cyan));padding:8px}
+.pilot-class-card canvas{width:50px;height:50px;image-rendering:pixelated;background:#111b2d}
+.pilot-class-copy{min-width:0}
+.pilot-class-copy b{color:var(--class-tone,var(--cyan))}
+.pilot-class-role{color:var(--muted);margin-left:.5em;font-size:10px}
+.pilot-class-copy p{margin:4px 0;font-size:11px;line-height:1.45}
+.pilot-class-copy small{color:var(--muted);font-size:10px}
+.pilot-class-card button{grid-column:2;justify-self:start}

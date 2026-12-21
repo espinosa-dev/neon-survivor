@@ -77,6 +77,11 @@
   const isCloud = () => cloudStatus().signedIn;
   const flightOwner = () => cloud()?.flightOwner?.() ?? cloudStatus().name;
   const profile = () => isCloud() ? account || cleanProfile() : local;
+  const Pilots = window.NeonPilots;
+  function pilotKey(seat=0) { return 'neon-survivor.pilot-class.v1:' + resumeOwner() + ':' + (seat === 1 ? 'keyboard-2' : 'primary') }
+  function pilotClass(seat=0) { return Pilots?.normalize(read(pilotKey(seat))) || 'explorer' }
+  function equippedPilotSuit(p,seat=0) { return Pilots?.appearance(p.suit,pilotClass(seat)) || p.suit }
+
   // A checkpoint never crosses accounts or this browser. Use server-ended time plus canonical telemetry
   // to tie an account checkpoint to the exact latest withdrawal, without reopening its settled ticket.
   const resumeOwner = () => isCloud() ? 'account:' + String(flightOwner() || '') : 'guest';
@@ -166,11 +171,11 @@
     const name = me.signedIn ? (me.name || 'CUENTA') : 'PILOTO INVITADO';
     const label = $('pilotName');
     if (label.textContent !== name) { label.textContent = name; $('pilotBtn').title = name; }
-    const look = JSON.stringify(p.suit);
+    const currentClass = pilotClass(), outfit = equippedPilotSuit(p), look = JSON.stringify([outfit,currentClass]);
     if (displayedSkin !== look) {
       displayedSkin = look;
-      paintAvatar($('pilotPortrait'), p.suit, 42);
-      window.dispatchEvent(new CustomEvent('neon:loadout', { detail: { skin: p.skin, suit: p.suit } }));
+      paintAvatar($('pilotPortrait'), outfit, 42);
+      window.dispatchEvent(new CustomEvent('neon:loadout', { detail: { skin: p.skin, suit: outfit, pilotClass: currentClass } }));
     }
   }
   async function refresh(redraw = true) {
@@ -190,10 +195,114 @@
     if (loadHistory && isCloud() && owner === flightOwner()) {
       historyFailed = h.status !== 'fulfilled'; cloudHistory = historyFailed ? null : historyList(h.value);
     }
-    if (p.status === 'fulfilled' && p.value) account = cleanProfile(p.value); else if (!me.signedIn) account = null;
+    if (p.status === 'fulfilled' && p.value && (!statRunning || statQueue[0]?.owner !== resumeOwner())) account = cleanProfile(p.value); else if (!me.signedIn) account = null;
     if (r.status === 'fulfilled' && r.value) cloudRows = { time: list(r.value.time), score: list(r.value.score), eternity: Array.isArray(r.value.eternity) ? list(r.value.eternity).filter(row => row.eternityDamage > 0) : null }; else cloudRows = null;
     drawHeader();
     if (redraw && panel && panel !== 'account') render()
+  }
+  // Keep the eight tier buttons mounted while a burst is being processed.
+  // Guest upgrades persist instantly. Signed-in clicks reserve only affordable tiers
+  // locally and buy them one at a time using the server receipt as source of truth.
+  let statViews = new Map(), statDisplay = null, statPending = null, statRenderTimer = 0;
+  let statRunning = false, statQueue = [];
+  const statCost = level => (level + 1) * 60;
+  const statAvailable = (id, p) => !isCloud() || (!!account &&
+    (!EXTENDED_STATS.includes(id) || p.hasExtendedStats) &&
+    (!TRAINING_STATS.includes(id) || p.hasTraining));
+  function projectStats(base = profile(), owner = resumeOwner()) {
+    const next = { ...base };
+    for (const q of statQueue) {
+      if (q.owner !== owner || next[q.id] >= 5 || next.neons < statCost(next[q.id])) continue;
+      next.neons -= statCost(next[q.id]); next[q.id]++;
+    }
+    return next;
+  }
+  function paintStatViews() {
+    if (panel !== 'upgrades') return;
+    const base = profile(), owner = resumeOwner(), plan = projectStats(base, owner);
+    for (const [id, v] of statViews) {
+      const confirmed = base[id], next = plan[id], cost = statCost(next);
+      v.label.textContent = STATS[id].name + ' · ' + confirmed + '/5';
+      v.price.textContent = next === 5 ? (confirmed === 5 ? 'Máximo' : 'Pendiente') : num(cost);
+      if (next === 5) v.icon.setAttribute('hidden',''); else v.icon.removeAttribute('hidden');
+      v.currencyText.hidden = next === 5;
+      v.buy.disabled = !statAvailable(id,base) || next >= 5 || plan.neons < cost;
+      v.buy.setAttribute('aria-label', next === 5 ? STATS[id].name + (confirmed === 5 ? ' al nivel máximo' : ', nivel máximo pendiente') : 'Mejorar ' + STATS[id].name + ' por ' + num(cost) + ' neones');
+      v.steps.forEach((step,i) => { step.className = i < confirmed ? 'filled' : i < next ? 'pending' : ''; });
+    }
+    const count = statQueue.filter(q => q.owner === owner).length;
+    if (statPending) statPending.textContent = count ? 'Guardando ' + count + (count === 1 ? ' mejora…' : ' mejoras…') : '';
+    statDisplay?.replaceChildren(...pilotTelemetry(base).children);
+  }
+  function finishStatUI() {
+    statRenderTimer = 0;
+    if (panel !== 'upgrades' || statRunning || busy) return;
+    const focused = [...statViews].find(([,v])=>v.buy === document.activeElement)?.[0];
+    render();
+    if (focused && !statViews.get(focused)?.buy.disabled) statViews.get(focused)?.buy.focus();
+  }
+  function scheduleStatUI() {
+    if (typeof setTimeout !== 'function') { finishStatUI(); return; }
+    if (statRenderTimer) clearTimeout(statRenderTimer);
+    statRenderTimer = setTimeout(finishStatUI, 155);
+  }
+  async function flushStats() {
+    if (statRunning || !statQueue.length) return;
+    statRunning = true; busy = true; ++revision;
+    const owner = statQueue[0].owner;
+    try {
+      while (statQueue.length && resumeOwner() === owner) {
+        const q = statQueue[0], stat = q.id, current = account;
+        if (q.owner !== owner || !current || !statAvailable(stat,current) || current[stat] >= 5 || current.neons < statCost(current[stat])) {
+          statQueue.shift().settle(false); paintStatViews(); continue;
+        }
+        const api = cloud();
+        let receipt = await (TRAINING_STATS.includes(stat) ? api.buyTraining(stat) : api.buy(stat));
+        if (resumeOwner() !== owner) break;
+        // An older client shim may not return a receipt. Do not retry the purchase.
+        if (!receipt || !Number.isInteger(receipt[stat]) || !Number.isFinite(receipt.neons)) receipt = await api.profile();
+        if (resumeOwner() !== owner) break;
+        if (!receipt || !Number.isInteger(receipt[stat]) || !Number.isFinite(receipt.neons)) throw Error('No se pudo confirmar la mejora.');
+        const prior = account;
+        account = cleanProfile({ ...prior, ...receipt });
+        account.hasExtendedStats = prior.hasExtendedStats || EXTENDED_STATS.every(id=>typeof receipt[id] === 'number');
+        account.hasTraining = prior.hasTraining || typeof receipt.starterSlots === 'number';
+        statQueue.shift().settle(true); ++revision; drawHeader(); paintStatViews();
+      }
+    } catch (e) {
+      // The server may have applied the last write before disconnect. Never replay it.
+      if (resumeOwner() === owner) {
+        const api = cloud();
+        try { const latest = await api.profile(); if (latest && resumeOwner() === owner) account = cleanProfile(latest); } catch { }
+        if (resumeOwner() === owner) { drawHeader(); if (panel === 'upgrades') message(e?.message || 'No se pudo confirmar la mejora.'); }
+      }
+    } finally {
+      statQueue.splice(0).forEach(q => q.settle(false)); statRunning = false; busy = false; paintStatViews(); scheduleStatUI();
+    }
+  }
+  function queueStat(id) {
+    return () => {
+      if (!Object.hasOwn(STATS,id) || (busy && !statRunning)) return;
+      const owner = resumeOwner();
+      if (statRunning && statQueue[0]?.owner !== owner) return;
+      if (!isCloud()) {
+        const before = cleanProfile(read(LOCAL_KEY)?.profile ?? local);
+        const price = statCost(before[id]);
+        if (before[id] >= 5 || before.neons < price) return;
+        const next = { ...before, [id]: before[id]+1, neons: before.neons-price };
+        if (!save(LOCAL_KEY,{ profile: next, rows: localRows, history: localHistory })) {
+          saveOK = false; message('No se pudo guardar la mejora. No se cobraron neones.'); return;
+        }
+        local = next; saveOK = true; message(''); drawHeader(); paintStatViews(); scheduleStatUI();
+        return;
+      }
+      const base = profile(), next = projectStats(base,owner);
+      if (!statAvailable(id,base) || next[id] >= 5 || next.neons < statCost(next[id])) return;
+      message('');
+      const settled = new Promise(settle => statQueue.push({id,owner,settle}));
+      paintStatViews(); void flushStats();
+      return settled;
+    };
   }
   function doAction(fn) {
     return async () => {
@@ -304,7 +413,7 @@
     return palette + ' · ' + title('shape',p.suit.shape) + ' · ' + title('pattern',p.suit.pattern);
   }
   function lockerPreview(p) {
-    const suit = suitPreview || p.suit, c = elem('canvas','suit-canvas');
+    const suit = suitPreview || equippedPilotSuit(p), c = elem('canvas','suit-canvas');
     c.width = c.height = 96;
     c.setAttribute('role','img'); c.setAttribute('aria-label',suitPreview ? 'Piloto con el traje de prueba' : 'Piloto con el traje equipado');
     const caption = put(elem('figcaption'),
@@ -315,13 +424,11 @@
     paintAvatar(c, suit, 90);
     return put(elem('figure','locker-preview'),c,caption);
   }
-  function pilotSummary(p) {
-    const c = elem('canvas', 'suit-canvas'); c.width = c.height = 96;
-    c.setAttribute('role','img'); c.setAttribute('aria-label','Piloto con el traje equipado');
-    const spec = Cosmetics.startingStats(p);
+  function pilotTelemetry(p) {
+    const base = Cosmetics.startingStats(p), spec = window.NeonPilots?.stats(base, pilotClass()) || base;
     const metric = (label,value) => put(elem('div'),elem('dt','',label),elem('dd','',value));
     const decimal = value => new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(value);
-    const list = put(elem('dl','pilot-stats'),
+    return put(elem('dl','pilot-stats'),
       metric('Daño',decimal((p.primaryWeapon === 'standard' ? Cosmetics.shotBase : Ships.firePlan(p.primaryWeapon).damage) * spec.dmg) + ' HP/proyectil'),
       metric('Vida máxima',num(spec.max) + ' HP'),
       metric('Velocidad',decimal(spec.speed) + ' u/s'),
@@ -330,7 +437,12 @@
       metric('Recarga',decimal(spec.cooldownMod * 100) + ' % del tiempo base'),
       metric('Aprendizaje',decimal(spec.xpGain * 100) + ' % de EXP base'),
       metric('Imán',num(spec.mag) + ' u de alcance'));
-    paintAvatar(c, p.suit, 90);
+  }
+  function pilotSummary(p) {
+    const c = elem('canvas', 'suit-canvas'); c.width = c.height = 96;
+    c.setAttribute('role','img'); c.setAttribute('aria-label','Piloto con el traje equipado');
+    const list = statDisplay = pilotTelemetry(p);
+    paintAvatar(c, equippedPilotSuit(p), 90);
     return put(elem('section','pilot-summary'),elem('h3','','PILOTO EQUIPADO'),c,elem('h4','','ESTADÍSTICAS DE INICIO'),list)
   }
   function lockerEditor(p) {
@@ -370,8 +482,40 @@
     return card
   }
   function renderLocker() {
-    const p = profile();
-    return [put(elem('div','locker-layout'), lockerPreview(p), lockerEditor(p))];
+    const p = profile(), layout = put(elem('div','locker-layout'), lockerPreview(p), lockerEditor(p));
+    if (!Pilots) return [layout];
+    const role = Pilots.get(pilotClass());
+    return [put(elem('div','pilot-roster-link'),elem('span','','Piloto: '+role.name),button('Cambiar piloto', () => open('pilots'))),layout];
+  }
+  let rosterSeat = 0;
+  function renderPilots() {
+    const selected = pilotClass(rosterSeat), active = Pilots.get(selected);
+    const list = elem('div','pilot-roster-list');
+    for (const [id,p] of Object.entries(Pilots.catalog)) {
+      const c = elem('canvas','pilot-class-avatar'); c.width=c.height=64;
+      c.setAttribute('aria-hidden','true');
+      paintAvatar(c,Pilots.appearance(Cosmetics.fullSet('default'),id),54);
+      const label = put(elem('div','pilot-class-copy'),elem('b','',p.name),elem('span','pilot-class-role',p.role),elem('p','',p.info));
+      if (p.skillName) label.append(elem('small','','Empieza con '+p.skillName+' si no la has excluido.'));
+      const action = button(id===selected?'Equipado':'Equipar', () => {
+        if (id===selected) return;
+        if (!save(pilotKey(rosterSeat),id)) { message('El navegador no ha podido guardar el piloto.'); return; }
+        drawHeader(); render(); message(p.name+' equipado para '+(rosterSeat===1?'el segundo jugador local.':'la próxima partida.'));
+        $('hangarBody').querySelector?.('.pilot-class-selected')?.focus?.();
+      }, 'tile-btn' + (id===selected?' pilot-class-selected':''));
+      action.setAttribute('aria-label',(id===selected?'Equipado: ':'Equipar ')+p.name);
+      action.setAttribute('aria-pressed',String(id===selected));
+      const card = put(elem('article','pilot-class-card'),c,label,action);
+      card.style?.setProperty('--class-tone',p.tone);
+      list.append(card);
+    }
+    const switchSeat = (id,label) => {
+      const b=button(label,()=>{rosterSeat=id;render();},'tile-btn');
+      b.setAttribute('aria-pressed',String(rosterSeat===id)); return b;
+    };
+    return [put(elem('div','pilot-roster-link'),elem('span','','PILOTOS · '+active.name),button('Volver a Taquilla',()=>open('locker'))),
+      put(elem('div','pilot-roster-seats'),switchSeat(0,'Tu piloto'),switchSeat(1,'Segundo jugador local')),
+      elem('p','module-caption','Los pilotos son gratis. Tu selección se guarda en este navegador; no cambia tu traje ni tus mejoras permanentes.'),list];
   }
   function buyStarter(index) {
     return doAction(async () => {
@@ -586,17 +730,30 @@
         ? 'Reparación, blindaje y circuitos requieren la nueva versión del servidor.'
         : 'Cargando las mejoras de tu cuenta.'));
     }
+    statViews = new Map();
+    const planned = projectStats(p);
     for (const [id, stat] of Object.entries(STATS)) {
-      const lvl = p[id], price = (lvl + 1) * 60, meter = elem('span', 'pilot-meter');
+      const lvl = p[id], next = planned[id], price = statCost(next);
+      const meter = elem('span', 'pilot-meter'), label = elem('b', '', stat.name + ' · ' + lvl + '/5');
       meter.setAttribute('aria-hidden', 'true');
-      for (let i = 0; i < 5; i++) meter.append(elem('i', i < lvl ? 'filled' : ''));
-      const unavailable = isCloud() && (!account || EXTENDED_STATS.includes(id) && !account.hasExtendedStats || TRAINING_STATS.includes(id) && !account.hasTraining);
-      const buy = pricedButton(lvl === 5 ? null : price, 'Máximo', mutate('buy', id), unavailable || lvl === 5 || p.neons < price);
-      buy.setAttribute('aria-label', lvl === 5 ? stat.name + ' al nivel máximo' : 'Mejorar ' + stat.name + ' por ' + num(price) + ' neones');
+      const steps=Array.from({ length:5 }, (_,i)=>elem('i',i < lvl ? 'filled' : i < next ? 'pending' : ''));
+      meter.append(...steps);
+      const buy = button('', queueStat(id), 'tile-btn neon-price', !statAvailable(id,p) || next === 5 || planned.neons < price);
+      const amount = elem('span','neon-tier-price',next === 5 ? (lvl === 5 ? 'Máximo' : 'Pendiente') : num(price)), icon = currencyIcon();
+      const currencyText=elem('span','menu-sr',' neones');
+      if (next === 5) icon.setAttribute('hidden','');
+      currencyText.hidden = next === 5;
+      put(buy,amount,icon,currencyText);
+      buy.setAttribute('aria-label', next === 5 ? stat.name + (lvl === 5 ? ' al nivel máximo' : ', nivel máximo pendiente') : 'Mejorar ' + stat.name + ' por ' + num(price) + ' neones');
+      statViews.set(id,{ label, price:amount, icon,currencyText,buy,steps });
       put(stats, put(elem('article', 'shop-item'),
-        put(elem('div'), elem('b', '', stat.name + ' · ' + lvl + '/5'), elem('p', '', stat.text)),
+        put(elem('div'), label, elem('p', '', stat.text)),
         put(elem('div', 'upgrade-card-meta'), meter, buy)));
     }
+    statPending=elem('p','upgrade-flight-status'); statPending.setAttribute('role','status');
+    const pending=statQueue.filter(q=>q.owner===resumeOwner()).length;
+    if(pending) statPending.textContent='Guardando '+pending+(pending===1?' mejora…':' mejoras…');
+    stats.append(statPending);
     const notices = [];
     if (!isCloud() && !saveOK) notices.push(elem('p', 'module-caption', 'El navegador no permite guardar las mejoras al cerrar.'));
     stats.append(renderStarterTraining(p), renderWeaponTraining(p), renderAutoSkillTraining(p), renderSkillExclusions(p));
@@ -751,7 +908,7 @@
     return [put(elem('div', 'account-card'), f, elem('p', '', 'Tu usuario es el nombre que se muestra en el ranking.'), recovery)]
 
   }
-  const PANELS = { locker: ['TAQUILLA', renderLocker], upgrades: ['MEJORAS', renderUpgrades], shop: ['TIENDA DE NEONES', renderShop], missions: ['MISIONES', renderMissions], ranking: ['RANKINGS', renderRanking], partidas: ['PARTIDAS', renderHistory], settings: ['AJUSTES', renderSettings], account: ['CUENTA DE PILOTO', renderAccount] };
+  const PANELS = { locker: ['TAQUILLA', renderLocker], pilots: ['ELEGIR PILOTO', renderPilots], upgrades: ['MEJORAS', renderUpgrades], shop: ['TIENDA DE NEONES', renderShop], missions: ['MISIONES', renderMissions], ranking: ['RANKINGS', renderRanking], partidas: ['PARTIDAS', renderHistory], settings: ['AJUSTES', renderSettings], account: ['CUENTA DE PILOTO', renderAccount] };
   function render(resetScroll = false) {
     const p = PANELS[panel]; if (!p) return;
     const body = $('hangarBody');
@@ -904,7 +1061,7 @@
     if (panel === 'partidas' || panel === 'ranking') render();
     output.textContent = '+' + num(delta) + ' NEONES' + (x.abandoned ? ' · RETIRADA (50 %)' : '') + (continuation ? ' · PARTIDA REANUDADA' : '');
   }
-  window.NeonHangar = { unlockTonSkin, loadout: () => { const p = profile(); return { skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], skillExclusions: [...p.skillExclusions], weapon: p.primaryWeapon, autoSkill: p.autoSkill, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
+  window.NeonHangar = { unlockTonSkin, loadout: (seat = 0) => { const p = profile(); return { pilotClass: pilotClass(seat), skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], skillExclusions: [...p.skillExclusions], weapon: p.primaryWeapon, autoSkill: p.autoSkill, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
   connectStatus();
   if (cloud()?.ready) Promise.resolve(cloud().ready()).then(() => { connectStatus(); if (panel === 'account' && !busy) render(); return refresh() }).catch(() => { });
 })();

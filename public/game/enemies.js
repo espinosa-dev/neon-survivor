@@ -27,14 +27,48 @@
         oracle: define(25, 63, 56, '#aff5ff', 13, 22, 1100, 'minibossSnipe', Infinity, 0)
     });
 
-    // Growth applies only outside special arenas. Both the burst rate and the live cap
-    // ramp up; caps bound contact checks and cooperative snapshots.
+    const crewSize = count => clamp(Math.floor(Number(count) || 1), 1, 4);
+    // Each connected seat adds the same share of the wave budget; individual
+    // normal enemies keep solo health, speed and damage.
     function wavePlan(wave, playerCount = 1) {
-        const stage = Math.max(0, wave - 1);
+        const stage = Math.max(0, wave - 1), crew = crewSize(playerCount);
         const interval = .22 + .58 * Math.exp(-stage * .21);
-        const pack = 1 + 3.5 * (1 - Math.exp(-stage / 9));
-        const cap = Math.floor(48 + 90 * (1 - Math.exp(-stage / 10))) + (clamp(playerCount, 1, 4) - 1) * 6;
-        return { interval, pack, cap };
+        const unitPack = 1 + 3.5 * (1 - Math.exp(-stage / 9));
+        const cap = Math.floor(48 + 90 * (1 - Math.exp(-stage / 10))) * crew;
+        return { interval, pack: unitPack * crew, unitPack, cap, crew };
+    }
+
+    // Only check overlapping neighbors. A full roster in a four-pilot run can
+    // exceed 500 enemies; checking every pair at 60 Hz used to grow quadratically.
+    function separateCrowd(enemies, resolve) {
+        const size = 96, buckets = new Map(), cells = [];
+        let largest = 0;
+        for (const e of enemies) {
+            if (!(e.hp > 0) || e.leap) continue;
+            const x = Math.floor(e.x / size), y = Math.floor(e.y / size);
+            const key = x + ':' + y, cell = buckets.get(key) || [];
+            cell.push({ e, index:cells.length }); buckets.set(key,cell);
+            cells.push({e,x,y}); largest = Math.max(largest,e.r);
+        }
+        for (let i=0; i<cells.length; i++) {
+            const {e,x,y}=cells[i], reach=Math.ceil((e.r+largest)/size);
+            let contact=false;
+            for (let yy=y-reach; yy<=y+reach; yy++) for (let xx=x-reach; xx<=x+reach; xx++) {
+                const neighbors=buckets.get(xx+':'+yy);
+                if (!neighbors) continue;
+                for (const entry of neighbors) {
+                    const f=entry.e;
+                    if (entry.index<=i || e.echo && f.echo) continue;
+                    const dx=e.x-f.x,dy=e.y-f.y,r=e.r+f.r,d2=dx*dx+dy*dy;
+                    if (d2>=r*r) continue;
+                    const d=Math.sqrt(d2), push=(r-d)*.5;
+                    const ox=d ? dx/d*push : push, oy=d ? dy/d*push : 0;
+                    e.x+=ox;e.y+=oy;f.x-=ox;f.y-=oy;contact=true;
+                    resolve?.(f);
+                }
+            }
+            if (contact) resolve?.(e);
+        }
     }
 
     function choose(time, wave, random = Math.random) {
@@ -50,13 +84,13 @@
         return choices.at(-1)[0];
     }
 
-    function stats(type, wave, time, playerCount = 1) {
+    function stats(type, wave, time) {
         const base = Object.hasOwn(catalog, type) ? catalog[type] : catalog.drone;
         const age = Math.max(0, time), stage = Math.max(0, wave - 1);
         const healthScale = Math.min(15, 1 + .16 * stage + age / 530);
         const damageScale = Math.min(3.2, 1 + .041 * stage + age / 3500);
         const speedScale = Math.min(1.48, 1 + .016 * stage + age / 28000);
-        const hp = base.hp * healthScale * (playerCount > 1 ? 1.18 : 1);
+        const hp = base.hp * healthScale;
         const xp = Math.round(base.xp * Math.min(6, 1 + age / 490));
         return { ...base, hp, max: hp, xp, sp: base.sp * speedScale, d: base.d * damageScale };
     }
@@ -215,8 +249,8 @@
     }
 
     const finalStart = 20 * 60, vulnerableAt = 40 * 60, exposedHealth = 4_500_000, exposedDamageFactor = 100;
-    function finalHealth(level, crew = 1) {
-        return Math.round((6200 + Math.min(Math.max(1, level), 55) * 175) * (crew > 1 ? 1.65 : 1));
+    function finalHealth(level) {
+        return Math.round(6200 + Math.min(Math.max(1, level), 55) * 175);
     }
     const PHASES = Object.freeze([
         { index: 0, name: 'EL UMBRAL', shotInterval: 2.1, summonInterval: 36, projectileSpeed: 175, projectileDamage: 18, contactDamage: 26, summons: 1, leapInterval: 11, leapWarn: 1.35, leapRadius: 128, leapDamage: 34 },
@@ -248,9 +282,9 @@
     function echoPressure(elapsed, crew = 1) {
         const t = Math.max(0, Number(elapsed) || 0);
         const extra = [720, 1260, 1560, 1920].filter(threshold => t >= threshold).length;
-        const cap = 1 + Number(t >= 52) + Number(t >= 104) + Number(t >= 180) + Number(crew > 1 && t >= 240) + extra;
+        const pilots = crewSize(crew), cap = (1 + Number(t >= 52) + Number(t >= 104) + Number(t >= 180) + extra) * pilots;
         const longRage = 1 - Math.exp(-Math.max(0, t - 600) / 800);
-        return { interval: 5 + 24 * Math.exp(-t / 105) - 2.1 * longRage, cap, minionCap: Math.min(24, 9 + Math.max(0, crew - 1) * 3 + extra) };
+        return { interval: Math.max(1.05, (5 + 24 * Math.exp(-t / 105) - 2.1 * longRage) / pilots), cap, minionCap: (9 + extra) * pilots };
     }
     function echoType(elapsed, serial) {
         const n = Math.max(0, Math.trunc(serial) || 0);
@@ -324,7 +358,7 @@
         }
     }
 
-    const api = Object.freeze({ catalog, choose, stats, steer, stepShot, shotRadius, drawShotField, wavePlan, draw, drawWarning, finalStart, vulnerableAt, exposedHealth, exposedDamageFactor, finalHealth, finalPhase, finalRage, summonTypes, echoBroods, echoPressure, echoType });
+    const api = Object.freeze({ catalog, choose, stats, steer, stepShot, shotRadius, drawShotField, crewSize, wavePlan, separateCrowd, draw, drawWarning, finalStart, vulnerableAt, exposedHealth, exposedDamageFactor, finalHealth, finalPhase, finalRage, summonTypes, echoBroods, echoPressure, echoType });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else window.NeonEnemies = api;
 })();

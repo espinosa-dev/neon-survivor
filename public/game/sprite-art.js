@@ -57,6 +57,99 @@
         holiday: { festive:true, shade:'#462237', deep:'#1e1f31', inset:'#296246', mid:'#963244', metal:'#cf3e4c', bright:'#ff7a69', glow:'#7bffb0', light:'#fff6da', edge:'#257654', warm:'#ffd36d' },
         ally: { shade:'#4a354e', deep:'#271b37', inset:'#72506e', mid:'#a47492', metal:'#e0a7c7', bright:'#ffe1e7', glow:'#ff8db8', light:'#fff3f5', edge:'#b1588b', warm:'#ffd291' }
     });
+    // Embroidered patches have a fixed accent palette and dark underlay so they stay
+    // readable on white, black and mixed suit pieces at the in-game sprite scale.
+    const threads = Object.freeze({
+        stripe:['#542637','#d75e3d','#ffc989'],
+        circuit:['#122f45','#338ca5','#9effe8'],
+        stars:['#312250','#ae75df','#f3d9ff'],
+        flare:['#462934','#f3973b','#fff5a8'],
+        chevron:['#352e36','#bc855a','#ffe2ad'],
+        nebula:['#292149','#7259be','#e78bd1'],
+        hazard:['#241d26','#cd7c2d','#ffe06d']
+    });
+    function stitch(p,pattern,part,shift=0,boot=0) {
+        const color=threads[pattern]; if(!color) return;
+        const [shadow,mid,light]=color, {line,rect,poly,dot}=p;
+        if(part==='boot') {
+            if(pattern==='hazard') {
+                rect(boot-2,16+shift,6,3,shadow);
+                for(const k of [-2,1]) line(boot+k,18+shift,boot+k+1,16+shift,light);
+            } else if(pattern==='stripe' || pattern==='circuit') {
+                line(boot-1,17+shift,boot+2,17+shift,shadow,2);
+                line(boot-1,17+shift,boot+2,17+shift,mid); dot(boot+1,17+shift,light);
+            }
+            return;
+        }
+        if(part==='helmet') {
+            if(pattern==='stripe') {
+                line(-3,-19,1,-16,shadow,3); line(-3,-19,1,-16,mid,2); line(-3,-19,0,-17,light);
+            } else if(pattern==='circuit') {
+                line(-4,-18,0,-18,shadow,2); line(0,-18,2,-16,shadow,2);
+                line(-3,-18,0,-18,mid); line(0,-18,2,-16,light); dot(-4,-18,light);
+            } else if(pattern==='stars') {
+                rect(-2,-19,3,3,shadow); dot(-1,-18,light); dot(-4,-17,light); dot(3,-17,mid);
+            } else if(pattern==='flare') {
+                rect(-1,-20,2,4,shadow); line(-1,-19,1,-17,mid); dot(0,-18,light); dot(2,-17,light);
+            } else if(pattern==='chevron') {
+                poly([[-4,-19],[0,-17],[4,-19],[4,-17],[0,-15],[-4,-17]],shadow);
+                line(-3,-18,0,-16,mid); line(0,-16,3,-18,light);
+            } else if(pattern==='nebula') {
+                poly([[-5,-18],[-3,-20],[-1,-20],[4,-17],[3,-16],[0,-17],[-2,-16]],shadow);
+                line(-4,-18,0,-18,mid); line(0,-18,3,-17,light); dot(-3,-19,light);
+            } else if(pattern==='hazard') {
+                rect(-4,-19,9,3,shadow);
+                for(const k of [-4,-1,2]) line(k,-17,k+1,-19,light);
+            }
+            return;
+        }
+        switch(pattern) {
+        case 'stripe':
+            poly([[-8,1],[5,-5],[8,-4],[7,-2],[-7,5],[-9,4]],shadow);
+            line(-7,3,6,-3,mid,3); line(-7,2,6,-4,light); dot(6,-2,light);
+            break;
+        case 'circuit':
+            for (const sign of [-1,1]) {
+                const x=n=>n*sign;
+                line(x(8),-4,x(6),-4,shadow,2);
+                line(x(6),-4,x(6),3,shadow,2); line(x(6),3,x(3),5,shadow,2);
+                line(x(8),-4,x(6),-4,light); line(x(6),-3,x(6),2,mid);
+                line(x(6),2,x(3),5,light); rect(x(4)-1,4,2,2,mid); dot(x(3),5,light);
+            }
+            break;
+        case 'stars':
+            poly([[-1,-4],[2,-1],[5,1],[1,2],[-1,6],[-3,2],[-6,0],[-3,-1]],shadow);
+            line(-1,-3,-1,5,mid,2); line(-5,0,4,0,mid,2);
+            line(-1,-2,-1,3,light); line(-3,0,2,0,light);
+            dot(-7,-3,light); dot(-6,4,mid); dot(6,-2,light); dot(6,4,light);
+            break;
+        case 'flare':
+            for (const sign of [-1,1]) {
+                poly([[9,-5],[6,-4],[3,0],[5,4],[8,5],[6,2],[5,0],[7,-2]].map(([x,y])=>[x*sign,y]),shadow);
+                line(8*sign,-4,5*sign,-1,mid,2); line(5*sign,-1,6*sign,3,mid,2);
+                line(7*sign,-3,5*sign,0,light); dot(7*sign,3,light);
+            }
+            break;
+        case 'chevron':
+            for(const y of [-3,1]) {
+                poly([[-8,y-1],[0,y+2],[8,y-1],[8,y+1],[0,y+5],[-8,y+1]],shadow);
+                line(-7,y,0,y+3,mid,2); line(0,y+3,7,y,mid,2);
+                line(-7,y,0,y+3,light); line(0,y+3,7,y,light);
+            }
+            break;
+        case 'nebula':
+            poly([[-11,1],[-8,-2],[-5,0],[-3,-2],[1,-1],[4,2],[8,0],[10,3],[7,6],[4,5],[1,6],[-3,4],[-7,5],[-10,3]],shadow);
+            poly([[-9,1],[-6,0],[-4,2],[-1,0],[2,2],[5,3],[8,1],[9,3],[6,5],[2,4],[-1,5],[-4,3],[-7,4]],mid);
+            for(const [x,y] of [[-8,1],[-5,2],[-1,1],[0,2],[3,3],[7,3],[8,2]]) dot(x,y,light);
+            break;
+        case 'hazard':
+            for(const [x,y] of [[-12,-1],[5,-1]]) {
+                rect(x,y,7,5,shadow); rect(x,y+4,7,1,mid);
+                for(const k of [0,3]) line(x+k,y+3,x+k+2,y,light);
+            }
+            break;
+        }
+    }
     function pilot(p,parts,phase) {
         let c=parts.body;
         const {poly,line,rect,ellipse,dot}=p, a=[0,2,0,-2][phase], ink='#080e1d';
@@ -88,6 +181,7 @@
                 rect(x-4,17+shift,10,4,c.mid); rect(x-4,20+shift,10,1,c.edge);
             }
             rect(x-2,16+shift,6,3,c.inset); rect(x-2,16+shift,4,1,c.metal); rect(x-2,19+shift,7,1,c.edge); dot(x+3,17+shift,c.glow);
+            stitch(p,pattern,'boot',shift,x);
         }
         c=parts.body;
         poly([[-9,-9],[-13,-5],[-14,2],[-12,8],[-8,10],[-5,5],[4,5],[8,9],[13,7],[14,2],[13,-6],[8,-10]],ink);
@@ -102,21 +196,12 @@
         line(-5,1,-1,4,c.inset); line(5,0,2,4,c.mid); rect(-5,6,10,2,c.mid); rect(-3,6,6,1,c.bright);
         rect(-3,-1,6,4,c.deep); rect(-2,-1,4,2,c.edge); rect(-1,0,2,1,c.glow); dot(1,-1,c.light);
         dot(-6,1,c.warm); dot(5,1,c.warm); dot(-2,7,c.deep); dot(2,7,c.deep);
-        // Small repeated markings read clearly at both gameplay and preview scale.
-        const badge=c.light, trim=c.edge;
         if(shape==='bulwark') for(const x of [-1,1]) {
             poly([[8,-8],[13,-10],[18,-6],[18,1],[15,5],[11,4],[8,0]].map(([a,b])=>[a*x,b]),ink);
             poly([[10,-7],[13,-8],[16,-6],[16,0],[14,2],[11,1]].map(([a,b])=>[a*x,b]),c.mid);
             line(11*x,-6,14*x,-7,c.bright,2); dot(15*x,-1,c.glow);
         }
-        if(pattern==='chevron') for(const y of [2,4]) {line(-6,y,-1,y+2,trim);line(1,y+2,6,y,badge);}
-        if(pattern==='nebula') for(const [x,y] of [[-11,1],[-8,4],[-5,1],[-4,3],[4,2],[6,4],[10,1],[12,6]]) dot(x,y,x%2?c.glow:c.warm);
-        if(pattern==='hazard') for(const x of [-11,-8,6,9]) {line(x,2,x+2,4,'#febf58');line(x,3,x+1,4,ink);}
-        if(pattern==='hazard') for(const [x,y] of [[-10,a],[1,-a]]) {line(x,18+y,x+2,16+y,'#febf58');dot(x+4,17+y,'#febf58');}
-        if(pattern==='stripe'){line(-7,-5,-5,2,trim,2);line(7,-5,5,2,trim,2);dot(-6,-3,badge);dot(5,-3,badge);}
-        if(pattern==='circuit'){line(-7,-5,-5,-3,trim);line(-5,-3,-5,0,trim);line(7,-5,5,-3,trim);line(5,-3,5,0,trim);dot(-5,0,badge);dot(5,0,badge);}
-        if(pattern==='stars'){for(const [x,y] of [[-6,-4],[-5,2],[5,-4],[6,0],[7,2]]){dot(x,y,badge);dot(x+1,y+1,trim);}}
-        if(pattern==='flare'){line(-8,-2,-6,0,badge);line(-6,0,-8,2,badge);line(8,-2,6,0,badge);line(6,0,8,2,badge);}
+        stitch(p,pattern,'body');
         if(c.festive){
             rect(-7,4,14,2,'#28334a'); rect(-2,4,4,3,c.warm); rect(-1,5,2,1,'#543b3d');
             poly([[0,-5],[-4,1],[-2,1],[-5,4],[5,4],[2,1],[4,1]],'#4aa575');
@@ -150,7 +235,7 @@
             line(-10,-16,-2,-18,c.light,2); line(-1,-18,6,-19,c.light,2);
             ellipse(14,-19,3,3,ink); ellipse(14,-19,2,2,'#e3d8c6'); dot(13,-20,c.light);
         }
-        if(pattern==='nebula') for(const [x,y] of [[-6,-18],[-3,-19],[0,-17],[3,-20],[5,-16]]) dot(x,y,c.warm);
+        if (!c.festive) stitch(p,pattern,'helmet');
         if (c.horizon) {
             line(-9,-17,-5,-22,c.edge,2); line(5,-22,10,-16,c.mid,2);
             dot(-10,-16,c.warm); dot(10,-16,c.glow);

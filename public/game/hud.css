@@ -140,6 +140,11 @@
 .neon-weapon-tile{order:-1;box-sizing:border-box;display:grid;place-items:stretch;width:clamp(42px,8vw,72px);aspect-ratio:1;padding:5px;border:2px solid #ffbb67;background:#21182b;box-shadow:3px 4px #020510,inset 0 0 0 2px #40293c}
 .neon-weapon-tile.hidden{display:none}
 .choice-row .choice-icon.pixel-icon-grid{display:grid;place-items:stretch;padding:3px;box-sizing:border-box}
+#lvlMenu.has-choice-crew{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,2vw,24px);width:auto}
+#lvlMenu.has-choice-crew .choice-console{margin:0 auto}
+.choice-wait h3{overflow-wrap:anywhere}
+#lvlMenu.has-choice-crew .choice-combining .choice-rows{grid-template-columns:1fr}
+@media(max-width:680px){#lvlMenu.has-choice-crew{grid-template-columns:1fr;place-content:start stretch}}
 #lvlMenu.is-fusion-picker .choice-console{overflow-y:auto}
 #lvlMenu.is-fusion-picker .choice-row{padding-block:clamp(4px,.8vw,8px)}
 #lvlMenu.is-fusion-picker .choice-rows{grid-template-columns:repeat(2,minmax(0,1fr))}

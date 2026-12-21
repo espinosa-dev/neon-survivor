@@ -55,6 +55,53 @@ test('real local co-op movement drifts both pilots toward a well and allows them
     const after = gap(a), moveRight = ['d',null,null,null,null,null,null,null];
     g.movePlayer(1/60, a, {d:true}, moveRight); assert.ok(gap(a) > after);
 });
+test('co-op wave one emits exactly one enemy per connected pilot on the same host tick', () => {
+    for(const n of [1,2,3,4]) {
+        const { g }=setup();
+        g.start(n===1?'solo':n===2?'local':'host',41,Array.from({length:n-1},(_,i)=>({slot:i+1})));
+        g.set({spawnT:0});g.update(1/60);
+        assert.equal(g.get().E.length,n);
+    }
+    const {g}=setup();g.start('host',41,[{slot:1},{slot:2},{slot:3}]);
+    g.get().players[1].offline=true;g.set({spawnT:0});g.update(1/60);
+    assert.equal(g.get().E.length,3);
+});
+test('co-op kills and crystals only advance the pilot who earned them', () => {
+    const { g }=setup();g.start('local',41);g.set({spawnT:Infinity});
+    const {players:[a,b],E,G}=g.get();
+    const enemy={x:240,y:160,xp:2,hp:2,r:8,pt:10,c:'#aaf',cd:2,atk:10,hit:0,ph:0};
+    E.push(enemy);g.dmg(enemy,2,b);g.update(1/60);
+    assert.equal(a.xp,0);assert.equal(b.xp,1);assert.equal(G.length,1);
+    Object.assign(G[0],{x:a.x,y:a.y});g.update(1/60);
+    assert.equal(a.xp,2);assert.equal(b.xp,1);
+    a.xpGain=2;assert.equal(g.grantXp(a,2),4);assert.equal(b.xp,1);
+});
+test('co-op rescue satellite heals and grants XP to its claimant only', () => {
+    const {g,world}=setup();g.start('local',41);g.set({spawnT:Infinity});
+    const [a,b]=g.get().players, sat=world.objectAt(1,0,41);
+    assert.equal(sat.type,'satellite');
+    Object.assign(b,{x:sat.x,y:sat.y,hp:50});b.next=999;
+    for(let i=0;i<120;i++)g.update(1/60);
+    assert.equal(a.xp,0);assert.equal(b.xp,sat.xp);assert.ok(b.hp>=78);
+});
+test('online snapshots retain each crew member’s own XP and follow the guest seat', () => {
+    const host=setup(),guest=setup(),frames=[];
+    host.g.connect({isHost:true,transport:'cloud',send:f=>frames.push(structuredClone(f))});
+    host.g.start('host',42,[{slot:1},{slot:2},{slot:3}]);
+    host.g.grantXp(host.g.get().players[0],1);host.g.grantXp(host.g.get().players[2],4);
+    guest.g.connect({isHost:false,slot:2,transport:'cloud',send(){}});
+    host.g.sendSnapshot();guest.g.onPacket(frames.at(-1));
+    assert.deepEqual(Array.from(guest.g.get().players,p=>p.xp),[1,0,4,0]);
+    assert.equal(guest.g.actor().xp,4);
+});
+test('a rift core uses the collecting pilot’s level threshold without sharing XP', () => {
+    const {g}=setup();g.start('local',41);launchRift(g);
+    const {players:[a,b],boss}=g.get();a.next=900;b.next=18;
+    boss.hp=0;g.update(1/60);
+    const core=g.get().G.find(x=>x.core);
+    Object.assign(core,{x:b.x,y:b.y});g.update(1/60);
+    assert.equal(a.xp,0);assert.equal(a.lvl,1);assert.equal(b.lvl,2);
+});
 test('black hole direction then defeat restores run coordinates, HP, rewards and score', () => {
     const { g, el, reports } = setup(); g.start('solo', 1);
     const p = g.get().P; p.hp = 51;
@@ -136,7 +183,7 @@ test('at minute 20 La Eternidad takes over a larger confined sky arena, cannot d
     assert.ok(Math.hypot(p.x - obs.x,p.y - obs.y) >= p.r + obs.r);
     assert.ok(world.SKY_RADIUS > 620); assert.equal(world.skyPillars.length, 2);
     b.t = 156; b.summon = 0; g.update(1/60); assert.equal(b.ph,3);
-    const echo = g.get().E.find(e => e.echo); assert.ok(echo && echo.max > 10000);
+    const echo = g.get().E.find(e => e.echo); assert.ok(echo && echo.max > 6000);
     g.dmg(echo, 12000, ally); assert.equal(g.finalDamage(), 0, 'Echo damage does not count');
     g.dmg(b, 85000, p); g.dmg(b, 9500, ally); g.update(1 / 60);
     assert.equal(g.get().st, 'playing'); assert.ok(b.hp > 0);
@@ -206,8 +253,8 @@ test('a modeled minute-20 route with partial crystal pickup can arrive nearly ma
     for(let i=0;i<240;i++) {
         const second=i*5, available=encounters.filter(id=>foes.catalog[id].unlock<=second);
         const stats=foes.stats(available[(i*7+Math.floor(i/2))%available.length],1+Math.floor(second/33),second);
-        g.grantXp(1);
-        if (i%2===0) g.grantXp(stats.xp);
+        g.grantXp(p,1);
+        if (i%2===0) g.grantXp(p,stats.xp);
         finishChoices();
     }
     const buildRanks=p.slots.map(slot=>slot?skills.rank(slot,slot.ids[0]):0);
@@ -347,21 +394,22 @@ test('Orbe Nova creates a visible periodic pulse centered on the moving orbs', (
     assert.ok(ripple);
     assert.ok(Math.abs(Math.hypot(ripple.x-p.x,ripple.y-p.y)-62)<.00001);
 });
-test('same keyboard lets both pilots independently choose and cast a skill', () => {
-    const {g} = setup(); g.start('local',17);
-    g.grantXp(g.get().P.next);
-    g.choicesAfter();
-    assert.equal(g.get().upgradeFor,0);
-    const one = g.get().opts[0].skill;
-    g.pickLv(0,0);
-    assert.equal(g.get().upgradeFor,1);
-    const second = g.get().opts.findIndex(o=>o.skill);
-    assert.notEqual(second,-1);
-    const two = g.get().opts[second].skill;
-    g.pickLv(second,1);
+test('same keyboard opens both offers together and either pilot can finish first', () => {
+    const {g,el} = setup(); g.start('local',17);
     const [a,b]=g.get().players;
-    assert.deepEqual(Array.from(a.slots[0].ids),[one]);
-    assert.deepEqual(Array.from(b.slots[0].ids),[two]);
+    a.xp=a.next; b.xp=b.next;
+    g.choicesAfter();
+    assert.match(el('lvlMenu').innerHTML,/data-choice-seat="0"/);
+    assert.match(el('lvlMenu').innerHTML,/data-choice-seat="1"/);
+    assert.equal(a.lvl,2); assert.equal(b.lvl,2);
+    g.pickLv(0,1);
+    assert.equal(g.get().st,'levelup');
+    assert.match(el('lvlMenu').innerHTML,/Esperando a Piloto de WASD/);
+    assert.ok(b.slots[0], 'P2 did not wait for the other choice');
+    assert.equal(a.slots[0], null);
+    g.pickLv(0,0);
+    assert.equal(g.get().st,'playing');
+    assert.ok(a.slots[0]); assert.ok(b.slots[0]);
     g.activate(b,0);
     assert.equal(a.slots[0].left,0);
     assert.ok(b.slots[0].left>0);
@@ -445,6 +493,44 @@ test('on a network run the guest saves its damage, not the host or combined tota
     assert.equal(host.reports[0].eternityDamage,123); assert.equal(guest.reports[0].eternityDamage,412);
 });
 
+test('four online pilots pick simultaneously, wait by name, and reject stale/extra picks', () => {
+    const host=setup(), guests=[setup(),setup(),setup()], frames=[], inputs=[];
+    const roster=['ana','bruno','carla','diego'].map((name,slot)=>({slot,name}));
+    host.g.connect({isHost:true,transport:'cloud',send:f=>frames.push(structuredClone(f))});
+    host.g.updateLobby({seats:roster}); host.g.start('host',42,roster);
+    for(const pilot of host.g.get().players) pilot.xp=pilot.next;
+    host.g.choicesAfter(); host.g.sendSnapshot();
+    const first=frames.at(-1), serials=Object.fromEntries(first.choices.map(([id,serial])=>[id,serial]));
+    assert.equal(new Set(Object.values(serials)).size,4);
+    for(let i=0;i<guests.length;i++) {
+        const seat=i+1, guest=guests[i];
+        guest.g.connect({isHost:false,slot:seat,transport:'cloud',send:f=>inputs.push({...f,slot:seat})});
+        guest.g.updateLobby({seats:roster});
+        guest.g.onPacket(first);
+        assert.equal(guest.g.get().opts.length,3,roster[seat].name+' sees cards before any selection');
+        assert.match(guest.el('lvlMenu').innerHTML,new RegExp(roster[seat].name));
+    }
+    guests[2].g.pickRemote(0);
+    assert.match(guests[2].el('lvlMenu').innerHTML,/Esperando a ana, bruno y carla/);
+    guests[2].g.pickRemote(1);
+    assert.equal(inputs.length,1,'no second pick while waiting');
+    host.g.onPacket(inputs.at(-1));
+    host.g.onPacket({...inputs.at(-1),slot:2,pick:1}); // right serial but wrong seat
+    assert.deepEqual(frames.at(-1).choices.map(c=>c[0]),[0,1,2]);
+    assert.ok(host.g.get().players[3].slots[0]);
+    assert.equal(host.g.get().players[2].slots[0],null);
+    host.g.pickLv(0,0);
+    assert.match(host.el('lvlMenu').innerHTML,/Esperando a bruno y carla/);
+    guests[0].g.onPacket(frames.at(-1)); guests[0].g.pickRemote(0); host.g.onPacket(inputs.at(-1));
+    assert.match(host.el('lvlMenu').innerHTML,/Esperando a carla/);
+    host.g.updateLobby({seats:roster.filter(p=>p.slot!==2)});
+    assert.equal(host.g.get().st,'playing','offline pilot does not block the rest');
+    const before=host.g.get().players[2].lvl;
+    host.g.get().players[1].xp=host.g.get().players[1].next;
+    host.g.choicesAfter(); host.g.sendSnapshot();
+    assert.deepEqual(frames.at(-1).choices.map(c=>c[0]),[1],'no cards for a pilot who has not levelled up');
+    assert.equal(host.g.get().players[2].lvl,before);
+});
 test('a guest chooses a non-default fusion from all six pairs', () => {
     const host=setup(), guest=setup(), frames=[], inputs=[];
     const roster=[{slot:0,name:'Host'},{slot:1,name:'Guest'}];
@@ -570,14 +656,14 @@ test('Eternity exposes a finite core at exactly 40:00, preserves raw rankings an
     g.dmg(boss,123,p1);assert.equal(boss.hp,1);
     assert.match(el('bossName').textContent,/∞/);
     g.update(.125);assert.equal(g.get().mainTime,2400);
-    assert.equal(boss.hp,4500000);assert.equal(boss.max,4500000);
+    assert.equal(boss.hp,9000000);assert.equal(boss.max,9000000);
     assert.equal(el('bossBar').classList.contains('is-exposed'),true);
     assert.match(el('bossName').textContent,/NÚCLEO EXPUESTO/);
-    g.dmg(boss,5000,p1);assert.equal(boss.hp,4000000);
-    g.set({mainTime:2700});g.update(0);assert.equal(boss.hp,4000000);
+    g.dmg(boss,5000,p1);assert.equal(boss.hp,8500000);
+    g.set({mainTime:2700});g.update(0);assert.equal(boss.hp,8500000);
     g.dmg(boss,90000,p2);assert.equal(boss.hp,0);assert.equal(g.get().st,'ended');
     assert.match(el('endTitle').innerHTML,/DERROTADA/);assert.equal(reports[0].eternityDamage,5123);
-    assert.equal(p2.eternityDamage,40000,'raw damage without overkill');
+    assert.equal(p2.eternityDamage,85000,'raw damage without overkill');
     g.dmg(boss,1,p2);assert.equal(reports.length,1);
 });
 test('pilots can still lose after the core is exposed',()=>{
@@ -597,8 +683,8 @@ test('host replicates exposed core, damage and victory to a guest',()=>{
     host.g.set({mainTime:2400});host.g.update(0);
     const {boss,players}=host.g.get();host.g.dmg(boss,5000,players[1]);
     host.g.sendSnapshot();guest.g.onPacket(frames.at(-1));
-    assert.equal(guest.g.get().boss.exposed,true);assert.equal(guest.g.get().boss.hp,4000000);
-    host.g.dmg(boss,80000,players[0]);guest.g.onPacket(frames.at(-1));
+    assert.equal(guest.g.get().boss.exposed,true);assert.equal(guest.g.get().boss.hp,8500000);
+    host.g.dmg(boss,90000,players[0]);guest.g.onPacket(frames.at(-1));
     assert.equal(frames.at(-1).w,true);assert.equal(guest.g.get().st,'ended');
     assert.match(guest.el('endTitle').innerHTML,/DERROTADA/);assert.equal(guest.reports[0].eternityDamage,5000);
 });

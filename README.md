@@ -38,7 +38,21 @@ Capturas del juego actual en Chrome, tomadas en partidas de prueba.
 
 [![Lámina de la Taquilla: cinco trajes, cuatro formas, ocho estampados y seis colores para mezclar por pieza.](docs/media/taquilla.webp)](docs/media/taquilla.webp)
 
-Prueba sin gastar: mezcla el color de **casco, peto, botas y visor**, añade un estampado y cambia la silueta. Empieza con **Explorador** o desbloquea con neones **Brasa**, **Ion**, **Vacío** o el especial **Nochebuena** (gorro, abeto y visor verde menta). **Horizonte Oscuro** se obtiene al vencer a La Oscuridad dentro de TON 618 en una partida normal. Equípalo en Taquilla → Conjuntos. Las piezas cambian el aspecto, no las estadísticas.
+Prueba sin gastar: mezcla el color de **casco, peto, botas y visor**, añade un estampado y cambia la silueta. Empieza con **Explorador** o desbloquea con neones **Brasa**, **Ion**, **Vacío** o el especial **Nochebuena** (gorro, abeto y visor verde menta). **Horizonte Oscuro** se obtiene al vencer a La Oscuridad dentro de TON 618 en una partida normal. Equípalo en Taquilla → Conjuntos. Las piezas cambian el aspecto, no las estadísticas. Los estampados se distinguen en el casco, el pecho o las botas según el motivo, sin cambiar el inventario existente.
+
+### Pilotos
+
+La clase se elige gratis desde **Taquilla** antes de iniciar la partida. El aspecto del traje se puede seguir personalizando de forma independiente.
+
+| Piloto | Estilo | Habilidad inicial de clase |
+| --- | --- | --- |
+| **Explorador** | El piloto original, sin ventajas ni penalizaciones nuevas. | Ninguna adicional |
+| **Aurora** | Regeneración superior y curación a aliados en pie que estén cerca, a cambio de daño. | Nanocura |
+| **Bastión** | Más vida y blindaje, con un escudo más potente. A cambio se mueve más despacio. | Égida |
+| **Vector** | Más rápido y con un salto más largo, pero menos vida. | Salto iónico |
+| **Arpón** | Más daño y un rayo reforzado, a cambio de vida. | Rayo orbital |
+
+La elección se conserva por perfil en este navegador. Las mejoras permanentes se mantienen al cambiar de piloto. En **Mejoras** puedes pulsar varias veces para subir de nivel: el juego solo compra los niveles que puedes pagar y la cuenta confirma cada compra en orden.
 
 Formas: Original, Aerofilo, Bastión y Espectro. Estampados: Liso, Franja solar, Circuito, Constelación, Doble destello, Galones, Nebulosa y Zona de riesgo. Colores por pieza: Explorador, Brasa, Ion, Vacío, Aurora y Eclipse.
 
@@ -117,7 +131,7 @@ Las armas de abordaje aparecen a la izquierda de las habilidades cuando se equip
 | Elegir mejora | 1–3 o clic | 1–3 o clic | Menú compartido |
 | Pausa | Esc; solo el anfitrión en red | Esc | Esc |
 
-El disparo es automático. En cooperativo se comparte la XP base y el avance de las oleadas. Cada piloto tiene su propio nivel, habilidades, vida y recargas; las elecciones se muestran por turno. En el mismo teclado la vista se divide al separarse y se vuelve a unir al acercarse. Acércate unos dos segundos a un aliado caído para reanimarlo.
+El disparo es automático. En cooperativo cada piloto tiene su propia EXP, nivel, habilidades, vida y recargas. El último impacto de una baja da EXP al piloto que lo hizo, y los cristales y satélites dan EXP a quien los recoge o reclama. Si varios suben de nivel a la vez, eligen en paralelo; al confirmar, aparece el nombre de quien todavía tiene una elección pendiente. En el mismo teclado la vista se divide al separarse y se vuelve a unir al acercarse. Acércate unos dos segundos a un aliado caído para reanimarlo.
 
 ### Progresión y objetivos de una run
 
@@ -161,6 +175,8 @@ El arma sustituye el disparo automático durante la run y se instala al ganar; n
 El primer satélite está cerca del despegue, con señal visible; permanece dentro del círculo **1,8 s** para reclamar XP y vida. Las nubes verdes disminuyen la velocidad mientras las atraviesas y las paredes de asteroides son sólidas, pero tienen extremos por los que salir.
 
 ## Cooperativo en red
+
+Con dos, tres o cuatro pilotos conectados, las oleadas generan **×2, ×3 o ×4 enemigos** y crece el límite de enemigos simultáneos. Los enemigos comunes conservan su vida individual; los jefes ganan resistencia para la tripulación. El anfitrión sigue resolviendo el combate, pero los invitados reciben estados compactos y ven el movimiento interpolado entre actualizaciones. Si hay una pestaña abierta con una versión anterior, recargad todos y cread una sala nueva.
 
 ### Red local (LAN)
 

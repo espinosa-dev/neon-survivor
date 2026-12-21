@@ -3,7 +3,12 @@
     const $ = i => document.getElementById(i), cv = $('gameCanvas'), cx = cv.getContext('2d'), SC = { menu: $('menu'), game: $('game'), end: $('endScreen') }, BK = 'neonSurvivorBest', Art = window.NeonArt, World = window.NeonWorld || Art, Skills = window.NeonSkills, Foes = window.NeonEnemies, TAU = Math.PI * 2, R = Math.random, hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
     const finalStart = Foes.finalStart;
     const RIFT_TIME = 90, RIFT_RADIUS = 620, RIFT_EVERY = 185, RIFT_MIN_GAP = 120;
-    const prefs = () => window.NeonHangar?.settings?.() || {};
+    let drawPrefs = null;
+    const prefs = () => drawPrefs || window.NeonHangar?.settings?.() || {};
+    const Wire = window.NeonWire;
+    const wirePacker = Wire?.makePacker(), wireMotion = Wire?.makeMotion();
+    let netKeysSignature = '', lastInputSent = -Infinity, guestFrameAt = null, guestFrameTime = 0;
+    let hostPrevious = null, hostCarry = 0;
     const upgrades = () => window.NeonHangar?.loadout?.() || {};
     const personalMode = () => mode === 'host' || mode === 'guest' ? (net?.transport === 'cloud' ? 'cloud' : 'lan') : mode;
     let portal = null, arena = null, riftMode = false, riftWins = 0, mainTime = 0, nextPortalAt = RIFT_EVERY, nextPortalLevel = 7, portalGateAt = RIFT_MIN_GAP, rewarding = false, pickSerial = 0, arenaLeft = 0, riftPhase = '', world = null, finalStarted = false;
@@ -18,8 +23,11 @@
     const guests = () => mode === 'guest'; const hosting = () => mode === 'host';
     const actor = () => guests() ? players.find(p => p.id === (net?.slot ?? 1)) : players[0];
     const active = () => players.filter(p => p.hp > 0 && !p.offline);
-    function closestPlayer(x, y) { let chosen = null, d = Infinity; for (const p of active()) { const q = (p.x - x) ** 2 + (p.y - y) ** 2; if (q < d) { d = q; chosen = p } } return chosen }
-    function makePlayer(id, provided = {}) { const spec = window.NeonSuits.startingStats(provided), slots = Skills.create(), skillExclusions = Skills.normalizeExclusions?.(provided.skillExclusions) || [null, null]; if (Array.isArray(provided.starter)) provided.starter.slice(0,2).forEach((skill,index) => { if (!skillExclusions.includes(skill)) Skills.acquire(slots,skill,index); }); return { id, ...spec, skillExclusions, suit: window.NeonSuits?.normalize(provided.suit, provided.skin), skin: Object.hasOwn(window.NeonSuits.colours, provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp: spec.max, lvl: 1, xp: 0, next: Skills.xpForLevel(1), runUpgrades: {}, eternityDamage: 0, combat: { damageDealt: 0, damageTaken: 0, shotsFired: 0, skillsUsed: 0, echoKills: 0 }, baseStats: { ...spec }, inv: 0, dash: 0, slots, shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, rate: 1, multi: 1, pierce: 0, mag: spec.mag || 95, weapon: Ships.normalizeWeapon(provided.weapon), autoSkill: provided.autoSkill === true, burstLeft: 0, corrosion: null, orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
+    const crewCount = () => Foes.crewSize(players.filter(p => !p.offline).length);
+    const crewLevel = () => Math.max(1, ...players.filter(p => !p.offline).map(p => p.lvl));
+    function closestPlayer(x, y) { let chosen = null, d = Infinity; for (const p of players) { if (p.hp <= 0 || p.offline) continue; const q = (p.x - x) ** 2 + (p.y - y) ** 2; if (q < d) { d = q; chosen = p } } return chosen }
+    const Pilots = window.NeonPilots;
+    function makePlayer(id, provided = {}) { const pilotClass = Pilots?.normalize(provided.pilotClass) || 'explorer', base = window.NeonSuits.startingStats(provided), spec = Pilots?.stats(base,pilotClass) || base, slots = Skills.create(), skillExclusions = Skills.normalizeExclusions?.(provided.skillExclusions) || [null, null]; const opening = Pilots?.initialSkills(provided.starter,pilotClass,skillExclusions) || (Array.isArray(provided.starter) ? provided.starter.slice(0,2) : []); opening.forEach((skill,index) => { if (skill && !skillExclusions.includes(skill)) Skills.acquire(slots,skill,index); }); return { id, pilotClass, ...spec, skillExclusions, suit: window.NeonSuits?.normalize(provided.suit, provided.skin), skin: Object.hasOwn(window.NeonSuits.colours, provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp: spec.max, lvl: 1, xp: 0, next: Skills.xpForLevel(1), runUpgrades: {}, eternityDamage: 0, combat: { damageDealt: 0, damageTaken: 0, shotsFired: 0, skillsUsed: 0, echoKills: 0 }, baseStats: { ...spec }, inv: 0, dash: 0, slots, shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, rate: 1, multi: 1, pierce: 0, mag: spec.mag || 95, weapon: Ships.normalizeWeapon(provided.weapon), autoSkill: provided.autoSkill === true, burstLeft: 0, corrosion: null, orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
     const moves = {
         solo: ['KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft', 'KeyS', 'ArrowDown', 'KeyW', 'ArrowUp'],
         p1: ['KeyD', null, 'KeyA', null, 'KeyS', null, 'KeyW', null],
@@ -64,11 +72,11 @@
     const sfx = k => ({ shot: () => tone(520, .05, 'sawtooth', .01), hit: () => tone(170, .05, 'square', .015), boom: () => { tone(100, .2, 'sawtooth', .04); tone(48, .25, 'triangle', .04) }, hurt: () => tone(90, .25, 'sawtooth', .05), lvl: () => { tone(523, .15); tone(784, .25, 'sine', .03) } })[k]?.();
     window.addEventListener('neon:settings', resize);
     const bn = t => { const e = $('levelBanner'); e.textContent = t; e.classList.add('show'); clearTimeout(bn.t); bn.t = setTimeout(() => e.classList.remove('show'), e.dataset.kind === 'portal' ? 3500 : 2400) };
-    function spawn(t, around) {
+    function spawn(t, around, anchor) {
         if (riftMode || !Foes.catalog[t]) return;
-        const list = active(), p = around || (list.length ? list[(R() * list.length) | 0] : P), angle = R() * TAU;
+        const list = anchor ? null : active(), p = around || anchor || (list.length ? list[(R() * list.length) | 0] : P), angle = R() * TAU;
         const d = around ? 170 + R() * 110 : cl(Math.max(vw, vh) * .59 + 55, 570, 900);
-        const { unlock, weight, ...s } = Foes.stats(t, wave, mainTime, players.length);
+        const { unlock, weight, ...s } = Foes.stats(t, wave, mainTime);
         const u = { x: p.x + Math.cos(angle) * d, y: p.y + Math.sin(angle) * d, r: s.r }; resolveBattle(u);
         E.push({ ...s, x: u.x, y: u.y, t, hit: 0, cd: 0, atk: 1 + R() * 1.5, ph: R() * 6 });
     }
@@ -128,10 +136,16 @@
         run++; mode = next; seed = next === 'solo' && wantsStellarPractice() ? World.STELLAR_TEST_SEED : worldSeed; sector = ''; remoteBrief = null; remoteKeys = {}; replicateAt = 0; netWasActive = false;
         au = au || (window.AudioContext ? new AudioContext() : null); au?.resume().catch(() => { });
         abandonedRun = false; guestInspect = false; continuation = null;
+        wirePacker?.reset(); wireMotion?.reset(); netKeysSignature = ''; lastInputSent = -Infinity; guestFrameAt = null;
         show('game'); resize(); st = 'playing'; paused = false; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = []; keys = {}; T = 0; wave = 1; waveT = 0; kills = 0; score = 0; boss = null; spawnT = .65; shake = 0; hurtF = 0; opts = []; portal = null; arena = null; riftMode = false; riftWins = 0; mainTime = 0; nextPortalAt = RIFT_EVERY; nextPortalLevel = 7; portalGateAt = RIFT_MIN_GAP; riftPhase = ''; world = World.createRun?.(); finalStarted = false; rewarding = false; pickSerial = 0; upgradeFor = 0; rewardSeats = []; splitView = false; shipInside = ''; shipCleared = new Set(); shipRetryAt = 0; openingShip = stellarPractice() ? null : pickOpeningShip(seed); arenaLeft = 0; syncPortalHint();
         if (!stellarPractice()) try { void Promise.resolve(window.NeonCloud?.beginRun?.()).catch(console.error) } catch (e) { console.error(e) }
-        const seats = mode === 'host' && Array.isArray(coopLoadout) ? coopLoadout : mode === 'solo' ? [] : [{ slot: 1, loadout: mode === 'host' ? coopLoadout : mode === 'local' ? upgrades() : {} }];
-        players = [makePlayer(0, upgrades()), ...seats.filter(s => s.slot > 0).map(s => makePlayer(s.slot, s.loadout))]; P = players[0];
+        const seats = mode === 'host' && Array.isArray(coopLoadout) ? coopLoadout : mode === 'solo' ? [] : [{ slot: 1, name: netGuestName, loadout: mode === 'host' ? coopLoadout : mode === 'local' ? (window.NeonHangar?.loadout?.(1) || upgrades()) : {} }];
+        players = [makePlayer(0, upgrades()), ...seats.filter(s => s.slot > 0).map(s => makePlayer(s.slot, s.loadout))];
+        if (mode === 'host' || mode === 'local') {
+            players[0].name = cleanPilotName(crewSeats.find(p => p.slot === 0)?.name || signedPilotName());
+            for (const seat of seats) if (seat.slot > 0) players.find(p => p.id === seat.slot).name = mode === 'local' ? '' : cleanPilotName(seat.name);
+        }
+        resetUpgradeChoices(); P = players[0];
         setModeUI(); refreshLayers(); ensureHud(); centerCam(true); bn(stellarPractice() ? 'PRUEBA ESTELAR · TON 618 AL ESTE' : mode === 'solo' ? 'OLEADA 1' : 'OPERACIÓN COOPERATIVA'); last = performance.now();
         const id = run; if (hosting()) startHostClock(id); requestAnimationFrame(now => loop(now, id));
     }
@@ -173,7 +187,7 @@
             riftPhase, finalStarted, shipInside, openingShip } = s);
         P = players[0]; shipCleared = new Set(s.shipCleared); world = World.createRun?.(); world?.restore(s.world);
         st = 'playing'; keys = {}; shake = 0; hurtF = 0; opts = []; rewarding = false; rewardSeats = []; upgradeFor = 0;
-        splitView = false;
+        splitView = false; resetUpgradeChoices();
         try { au = au || (window.AudioContext ? new AudioContext() : null); au?.resume().catch(() => { }); } catch { }
         show('game'); resize(); setModeUI(); refreshLayers(); ensureHud(); centerCam(true); syncPortalHint();
         if (boss) { $('bossBar').classList.remove('hidden'); $('bossName').textContent = boss.final ? finalName(boss) : boss.nm; }
@@ -223,7 +237,20 @@
     }
     function hurt(p, d, corrosion = false, coverOnly = false) { if (st !== 'playing' || (!coverOnly && p.inv > 0) || p.hp <= 0) return; d *= 1 - p.armor; if (!coverOnly && p.shieldTime > 0) { const absorbed = Math.min(d, p.shield); p.shield -= absorbed; d -= absorbed } if (d <= 0) { p.inv = .23; return } if (p.combat) p.combat.damageTaken += Math.min(p.hp, d); p.hp = Math.max(0, p.hp - d); if (!corrosion) { p.inv = .6; shake = 9; } if (!corrosion) hurtF = p === actor() ? 1 : hurtF; if (!corrosion || p.hp <= 0) { fx(p.x, p.y, corrosion ? '#72ff73' : '#ff4d9d', 20, 170); sfx('hurt'); } if (!p.hp) { p.revive = 0; if (!active().length) { if (arena?.ton) finish(false); else if (arena) arena.failed = true; else finish(false) } else bn('P' + (p.id + 1) + ' CAÍDO · ACÉRCATE PARA REANIMAR') } }
     function segHit(x1, y1, x2, y2, cx_, cy, r) { const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy, t = l ? cl(((cx_ - x1) * dx + (cy - y1) * dy) / l, 0, 1) : 0; return (cx_ - x1 - t * dx) ** 2 + (cy - y1 - t * dy) ** 2 <= r * r }
-    function killE(i) { const e = E.splice(i, 1)[0]; if (e.echo) { const pilot = players.find(p => p.id === e.lastHitBy); if (pilot?.combat) pilot.combat.echoKills++; } kills++; score += e.pt; if (!riftMode && !finalStarted) grantXp(1); G.push({ x: e.x, y: e.y, v: e.xp }); if (R() < .025) PK.push({ x: e.x, y: e.y }); FT.push({ x: e.x, y: e.y - 8, t: '+' + e.pt, l: .8, c: e.c }); fx(e.x, e.y, e.c, 12, 150); sfx('hit'); if (e.t === 'splitter') for (let k = 0, limit = !riftMode && !finalStarted ? Math.min(2, Foes.wavePlan(wave, players.length).cap - E.length) : 2; k < limit; k++)E.push({ x: e.x + (k ? 12 : -12), y: e.y, t: 'runner', r: 8, hp: 2, max: 2, sp: 135, c: '#7dff6a', xp: 1, d: 6, pt: 50, hit: 0, cd: 0, atk: 9, ph: 0 }) }
+    function killE(i) {
+        const e = E.splice(i, 1)[0], pilot = players.find(p => p.id === e.lastHitBy);
+        if (e.echo && pilot?.combat) pilot.combat.echoKills++;
+        kills++; score += e.pt;
+        if (!riftMode && !finalStarted) grantXp(pilot || (players.length === 1 ? P : null), 1);
+        G.push({ x: e.x, y: e.y, v: e.xp });
+        if (R() < .025) PK.push({ x: e.x, y: e.y });
+        FT.push({ x: e.x, y: e.y - 8, t: '+' + e.pt, l: .8, c: e.c });
+        fx(e.x, e.y, e.c, 12, 150); sfx('hit');
+        if (e.t === 'splitter') {
+            const limit = !riftMode && !finalStarted ? Math.min(2, Foes.wavePlan(wave, crewCount()).cap - E.length) : 2;
+            for (let k=0; k<limit; k++) E.push({ x: e.x + (k ? 12 : -12), y: e.y, t: 'runner', r: 8, hp: 2, max: 2, sp: 135, c: '#7dff6a', xp: 1, d: 6, pt: 50, hit: 0, cd: 0, atk: 9, ph: 0 });
+        }
+    }
     function killB() {
         const b = boss; if (!b || b.final) return; boss = null; $('bossBar').classList.add('hidden');
         if (arena?.ton) { returnFromRift(true); return; }
@@ -235,13 +262,13 @@
         }
         if (arena) {
             riftPhase = 'loot'; EB.length = 0; B.length = 0; shake = 18; sfx('boom'); fx(b.x, b.y, '#e193ff', 90, 260);
-            G.length = 0; G.push({ x: b.x, y: b.y, v: Math.max(12, P.next - P.xp + 6 + wave * 2), core: true });
+            G.length = 0; G.push({ x: b.x, y: b.y, v: 6 + wave * 2, core: true });
             bn('JEFE DERROTADO · RECOGE EL NÚCLEO'); return;
         }
         score += b.k ? 10000 : 5000; shake = 28; sfx('boom'); fx(b.x, b.y, '#ffcf6a', 90, 260); fx(b.x, b.y, '#ff4d9d', 50, 200);
     }
     function spawnBoss(k) {
-        const hp = Math.min(720, 145 + wave * 26 + (P.lvl - 1) * 12) * (players.length > 1 ? 1.55 : 1);
+        const hp = Math.min(720, 145 + wave * 26 + (crewLevel() - 1) * 12) * crewCount();
         boss = { x: 0, y: -186, r: k ? 43 : 32, hp, max: hp, k, nm: k ? 'NÚCLEO DEL VACÍO' : 'GUARDIÁN DEL HORIZONTE', ph: 0, shot: 1.55, tel: 0, t: 0, flash: 0, oh: 0, n: 0, la: null, dash: null };
         $('bossName').textContent = boss.nm; $('bossBar').classList.remove('hidden'); bn('AGUJERO NEGRO · ' + boss.nm)
     }
@@ -366,10 +393,10 @@
         for (let i = 0; i < 24; i++) {
             const angle = from + i * TAU / 24, d = 365 + i % 4 * 32, x = a.x + Math.cos(angle) * d, y = a.y + Math.sin(angle) * d;
             if (World.solid(x, y, 48, seed) || World.isHazard?.(x, y, 35, seed)) continue;
-            portal = { x, y, at: mainTime + 62 }; nextPortalAt = mainTime + RIFT_EVERY; portalGateAt = mainTime + RIFT_MIN_GAP; nextPortalLevel = P.lvl + 5;
+            portal = { x, y, at: mainTime + 62 }; nextPortalAt = mainTime + RIFT_EVERY; portalGateAt = mainTime + RIFT_MIN_GAP; nextPortalLevel = crewLevel() + 5;
             bn('HA APARECIDO UN AGUJERO NEGRO'); sfx('lvl'); return;
         }
-        nextPortalAt = mainTime + 5; portalGateAt = nextPortalAt; nextPortalLevel = P.lvl + 1;
+        nextPortalAt = mainTime + 5; portalGateAt = nextPortalAt; nextPortalLevel = crewLevel() + 1;
     }
     function enterRift(site = null, ton = null) {
         shipInside = site?.variant || ''; rewardSeats = [];
@@ -378,11 +405,12 @@
         players = players.map((p, i) => ({ ...p, slots: Skills.clone(p.slots), x: players.length === 1 ? -42 : (i - (players.length - 1) / 2) * 84, y: 140, hp: ton ? p.hp : p.hp > 0 ? Math.max(p.hp, p.max * .65) : p.max * .3, inv: 1.25, revive: 0, dash: 0, shoot: 0, flightX: 0, flightY: 0, moving: false }));
         P = players[0];
         if (ton) {
-            boss = Dark.create({ level: Math.max(...players.map(p => p.lvl)), crew: players.length, type: ton.type });
+            boss = Dark.create({ level: crewLevel(), crew: 1, type: ton.type });
+            boss.hp = boss.max *= crewCount();
             $('bossName').textContent = boss.nm; $('bossBar').classList.remove('hidden');
             bn(boss.bodyTitle+' · ESCAPA CON VIDA'); sfx('boom');
         } else if (site) {
-            const spec = Ships.variants[site.variant], hp = Math.round(spec.hp * (1 + .38 * (players.length - 1)) + 18 * P.lvl);
+            const spec = Ships.variants[site.variant], hp = (spec.hp + 18 * crewLevel()) * crewCount();
             boss = { x: 0, y: -178, r: 43, hp, max: hp, ship: site.variant, nm: spec.boss, ph: 0, serial: 0, shot: 1.6, t: 0, oh: 0, flash: 0 };
             $('bossName').textContent = boss.nm; $('bossBar').classList.remove('hidden'); bn('ABORDAJE · ' + spec.name.toUpperCase());
         } else spawnBoss(riftWins % 2);
@@ -486,7 +514,7 @@
     const exposedBanner = 'NÚCLEO EXPUESTO · AHORA PUEDES DERROTARLA';
     function finalName(b) { return b.nm + (b.exposed ? ' · NÚCLEO EXPUESTO' : ' ∞ · ' + phaseAt(b).name); }
     function exposeEternity(b) {
-        b.exposed = true; b.hp = b.max = Foes.exposedHealth;
+        b.exposed = true; b.hp = b.max = Foes.exposedHealth * crewCount();
         $('bossName').textContent = finalName(b);
         paintBossHud(actor() || P);
         sfx('lvl');
@@ -494,7 +522,7 @@
     function makeEternityEcho(type, origin) {
         const brood = Foes.echoBroods[type];
         spawn(brood?.body || type, origin);
-        const e = E.at(-1), scaled = Foes.finalHealth(Math.max(...players.map(p => p.lvl)), players.length);
+        const e = E.at(-1), scaled = Foes.finalHealth(crewLevel());
         const hp = brood ? Math.round(scaled * .76) : scaled;
         Object.assign(e, { echo: true, hp, max: hp, r: 37, tEcho: 0, shot: 2.2, leapIn: 4.8, n: 0, xp: 65 });
         if (brood) Object.assign(e, { brood: type, broodIn: 3.5, broodWind: null, c: brood.color });
@@ -505,7 +533,7 @@
     function tickEchoSummons(b, dt) {
         b.summon = Math.max(0, b.summon - dt);
         if (b.summon > 0) return;
-        const { interval, cap } = Foes.echoPressure(b.t, players.length);
+        const { interval, cap } = Foes.echoPressure(b.t, crewCount());
         let living = 0;
         for (const e of E) if (e.echo && e.hp > 0) living++;
         if (living >= cap) { b.summon = Math.min(2, interval); return; }
@@ -519,7 +547,7 @@
     }
     function tickEchoBrood(e, dt) {
         const brood = Foes.echoBroods[e.brood]; if (!brood) return;
-        const { minionCap } = Foes.echoPressure(boss.t, players.length);
+        const { minionCap } = Foes.echoPressure(boss.t, crewCount());
         const count = E.filter(other => other.broodMinion && other.hp > 0).length;
         if (e.broodWind) {
             const wind = e.broodWind;
@@ -664,9 +692,18 @@
         advanceEternity(b, p, dt, { ...phase, projectileSpeed: phase.projectileSpeed * phase.speedScale, projectileDamage: (phase.projectileDamage + 5) * phase.damageScale, contactDamage: (phase.contactDamage + 5) * phase.damageScale });
     }
     function nextWave() { wave++; waveT = 0; bn('OLEADA ' + wave) }
-    function showUpgrade(options, isRift, pick, recipient = actor() || P) {
-        const m = $('lvlMenu'), combining = options.some(o => o.fusion === 'pair'), title = combining ? 'ELIGE DOS RANURAS' : isRift ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + recipient.lvl + '!';
-        m.innerHTML = '<section class="choice-console"><header><span>◆ ' + (isRift ? 'RECOMPENSA DE RUPTURA' : 'MEJORA DE COMBATE') + (players.length > 1 ? ' · P' + (recipient.id + 1) : '') + '</span><h3 id="choiceTitle">' + title + '</h3></header><div class="choice-rows">' + options.map((o, i) => {
+    const cleanPilotName = value => typeof value === 'string' && /^[a-z0-9][a-z0-9_]{2,23}$/i.test(value) ? value : '';
+    const signedPilotName = () => window.NeonCloud?.status?.()?.name;
+    function pilotName(id) {
+        const name = cleanPilotName(players.find(p => p.id === id)?.name) || cleanPilotName(crewSeats.find(p => p.slot === id)?.name);
+        return name || (mode === 'local' ? id === 1 ? 'Piloto de flechas' : 'Piloto de WASD' : id === 0 ? 'Anfitrión' : 'Invitado');
+    }
+    const waitingText = ids => ids.length
+        ? 'Esperando a ' + new Intl.ListFormat('es', { style: 'long', type: 'conjunction' }).format(ids.map(pilotName))
+        : 'Confirmando mejora…';
+    function choiceMarkup(options, isRift, recipient, titleId = 'choiceTitle') {
+        const combining = options.some(o => o.fusion === 'pair'), title = combining ? 'ELIGE DOS RANURAS' : isRift ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + recipient.lvl + '!';
+        return '<section class="choice-console' + (combining ? ' choice-combining' : '') + '" data-choice-seat="' + recipient.id + '"><header><span>◆ ' + (isRift ? 'RECOMPENSA DE RUPTURA' : 'MEJORA DE COMBATE') + (players.length > 1 ? ' · ' + pilotName(recipient.id) : '') + '</span><h3 id="' + titleId + '">' + title + '</h3></header><div class="choice-rows">' + options.map((o, i) => {
             const nextRank = o.nextRank?.(recipient), maxRank = nextRank === Skills.MAX;
             const id = o.skill || o.iconId, ids = o.art?.(recipient) || (id ? [id] : []);
             const key = o.fusion === 'back' ? 'ESC' : mode === 'local' && recipient.id === 1 ? ['7','8','9','0','N5','N6'][i] : i + 1;
@@ -674,36 +711,86 @@
                 (nextRank ? '<span class="choice-rank">' + (maxRank ? 'NIVEL MÁXIMO' : 'SUBE A NIVEL ' + nextRank) + '</span>' : '') +
                 '<b>' + o.n + '</b><small>' + (o.describe ? o.describe(recipient) : o.d) + '</small></span><kbd>' + key + '</kbd></button>';
         }).join('') + '</div></section>';
+    }
+    function showUpgrade(options, isRift, pick, recipient = actor() || P) {
+        const m = $('lvlMenu'), combining = options.some(o => o.fusion === 'pair');
+        m.innerHTML = choiceMarkup(options, isRift, recipient);
+        m.classList.remove('has-choice-crew');
         m.classList.toggle('is-fusion-picker', combining); m.classList.remove('hidden');
         m.querySelector?.('button')?.focus({ preventScroll: true });
         m.onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.i) };
     }
     let upgradeFor = 0, rewardSeats = [];
-    function waitForPilot(id) {
-        const m = $('lvlMenu'); m.classList.remove('is-fusion-picker');
-        m.innerHTML = '<section class="choice-console"><header><span>MEJORA INDIVIDUAL</span><h3>Esperando a P' + (id + 1) + '</h3></header></section>';
-        m.onclick = null; m.classList.remove('hidden');
+    let pendingChoices = new Map(), submittedPick = null, choiceView = '';
+    function resetUpgradeChoices() {
+        pendingChoices.clear(); submittedPick = null; choiceView = '';
+        $('lvlMenu').classList.remove('has-choice-crew');
+    }
+    const packChoices = () => st === 'levelup' ? [...pendingChoices].map(([seat, offer]) => [seat, offer.serial, offer.options.map(o => o.i)]) : [];
+    function waitMarkup(ids, titleId = 'choiceTitle', label = 'MEJORA INDIVIDUAL') {
+        return '<section class="choice-console choice-wait"><header><span>' + label + '</span><h3 id="' + titleId + '">' + waitingText(ids) + '</h3></header></section>';
+    }
+    function waitForPilot(ids) {
+        const m = $('lvlMenu'), signature = 'waiting:' + waitingText(ids);
+        if (choiceView === signature) return;
+        choiceView = signature; m.classList.remove('has-choice-crew'); m.classList.remove('is-fusion-picker');
+        m.innerHTML = waitMarkup(ids); m.onclick = null; m.classList.remove('hidden');
+    }
+    function renderParallelChoices() {
+        const m = $('lvlMenu'), me = actor(), waiting = [...pendingChoices.keys()].filter(id => id !== me?.id);
+        const own = pendingChoices.get(me?.id);
+        if (!guests()) {
+            const first = own ? me.id : pendingChoices.keys().next().value;
+            upgradeFor = first ?? 0; opts = pendingChoices.get(first)?.options || [];
+        } else {
+            upgradeFor = me?.id ?? 0; opts = own?.options || [];
+        }
+        if (mode !== 'local') {
+            if (!own || (guests() && submittedPick === own.serial)) { waitForPilot(waiting); return; }
+            const signature = 'offer:' + own.serial;
+            if (choiceView === signature) return;
+            choiceView = signature;
+            showUpgrade(own.options, rewarding, guests() ? pickRemote : i => pickLv(i, me.id), me);
+            return;
+        }
+        const team = players.filter(p => !p.offline), ids = [...pendingChoices.keys()];
+        const signature = 'local:' + team.map(p => pendingChoices.get(p.id)?.serial || 0).join('/');
+        if (choiceView === signature) return;
+        choiceView = signature; m.classList.toggle('has-choice-crew', team.length > 1); m.classList.remove('is-fusion-picker'); m.classList.remove('hidden');
+        m.innerHTML = team.map((p, index) => {
+            const offer = pendingChoices.get(p.id), titleId = index ? 'choiceTitle-' + p.id : 'choiceTitle';
+            return offer ? choiceMarkup(offer.options, rewarding, p, titleId) : waitMarkup(ids, titleId, pilotName(p.id));
+        }).join('');
+        m.onclick = e => {
+            const b = e.target.closest('button'), panel = b?.closest('[data-choice-seat]');
+            if (panel) pickLv(+b.dataset.i, +panel.dataset.choiceSeat);
+        };
+        m.querySelector?.('button')?.focus({ preventScroll: true });
     }
     function choicesAfter() {
-        const eligible = players.filter(p => !p.offline && p.xp >= p.next).sort((a, b) => a.lvl - b.lvl || a.id - b.id)[0];
-        if (eligible) { lvUp(eligible); return; }
+        const eligible = players.filter(p => !p.offline && p.xp >= p.next).sort((a, b) => a.lvl - b.lvl || a.id - b.id);
+        if (eligible.length) {
+            if (players.length > 1) {
+                for (const p of eligible) { p.xp -= p.next; p.lvl++; p.next = Skills.xpForLevel(p.lvl); }
+                beginParallelChoices(false, eligible);
+            } else lvUp(eligible[0]);
+            return;
+        }
         if (riftPhase !== 'upgrades') return;
         if (rewardSeats.length) openLvl(true, players.find(p => p.id === rewardSeats[0]) || P);
         else openLvl(true);
     }
-    function grantXp(value) {
-        for (const p of players) if (!p.offline) p.xp += Math.max(1, Math.round(value * (p.xpGain || 1)));
+    function grantXp(pilot, value) {
+        if (!pilot || pilot.offline || !Number.isFinite(value) || value <= 0) return 0;
+        const earned = Math.max(1, Math.round(value * (pilot.xpGain || 1)));
+        pilot.xp += earned;
+        return earned;
     }
-    function openLvl(fromRift = false, recipient = P, combining = false) {
-        if (fromRift && !rewardSeats.length) {
-            rewardSeats = players.filter(p => !p.offline).map(p => p.id);
-            recipient = players.find(p => p.id === rewardSeats[0]) || P;
-        }
-        st = 'levelup'; rewarding = fromRift; upgradeFor = recipient.id; pickSerial++; sfx('lvl');
+    function makeChoiceOptions(fromRift, recipient, combining = false) {
         if (fromRift) {
             const fusions = fuseRewards.filter(o => o.allowed(recipient));
             const runRewards = [RIFT_UPS[1], ...RIFT_UPS.filter((_, n) => n !== 1)];
-            opts = rewardOptions(combining && fusions.length ? [...fusions, fuseBack] : [...(fusions.length ? [fuseMenu] : []), ...runRewards].slice(0, 3));
+            return rewardOptions(combining && fusions.length ? [...fusions, fuseBack] : [...(fusions.length ? [fuseMenu] : []), ...runRewards].slice(0, 3));
         } else {
             const passives = UPS.filter(o => o.n !== 'BOTIQUÍN ESTELAR' || recipient.hp < recipient.max * .8);
             const arsenal = WEAPON_UPS.filter(o => o.allowed(recipient));
@@ -713,12 +800,51 @@
             for (let i = pool.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]] }
             const skill = Skills.battleOffer(recipient.slots, recipient.lvl, R, recipient.skillExclusions);
             const fixed = [...(skill ? [skillRewards[skill.id][skill.type]] : []), ...(extra ? [extra] : [])];
-            opts = rewardOptions([...fixed, ...pool.slice(0, 3 - fixed.length)]);
+            return rewardOptions([...fixed, ...pool.slice(0, 3 - fixed.length)]);
         }
-        if (hosting() && recipient.id !== 0) waitForPilot(recipient.id);
-        else showUpgrade(opts, fromRift, i => pickLv(i, recipient.id), recipient);
+    }
+    function beginParallelChoices(fromRift, recipients) {
+        if (!recipients.length) { if (fromRift) returnFromRift(true); return; }
+        resetUpgradeChoices(); st = 'levelup'; rewarding = fromRift; sfx('lvl');
+        for (const p of recipients) pendingChoices.set(p.id, { serial: ++pickSerial, options: makeChoiceOptions(fromRift, p) });
+        renderParallelChoices();
+    }
+    function completeParallelChoices() {
+        if (pendingChoices.size) { renderParallelChoices(); if (hosting()) sendSnapshot(); return; }
+        const wasReward = rewarding;
+        opts = []; resetUpgradeChoices(); $('lvlMenu').classList.add('hidden');
+        cv.focus?.({ preventScroll: true }); st = 'playing'; rewarding = false; last = performance.now();
+        if (wasReward) returnFromRift(true); else choicesAfter();
+        if (hosting()) sendSnapshot();
+    }
+    function pruneOfflineChoices() {
+        if (!pendingChoices.size || st !== 'levelup') return;
+        let removed = false;
+        for (const id of pendingChoices.keys()) {
+            if (players.find(p => p.id === id)?.offline) { pendingChoices.delete(id); removed = true; }
+        }
+        if (removed) completeParallelChoices();
+    }
+    function openLvl(fromRift = false, recipient = P, combining = false) {
+        if (players.length > 1) { beginParallelChoices(fromRift, fromRift ? players.filter(p => !p.offline) : [recipient]); return; }
+        if (fromRift && !rewardSeats.length) rewardSeats = [recipient.id];
+        st = 'levelup'; rewarding = fromRift; upgradeFor = recipient.id; pickSerial++; sfx('lvl');
+        opts = makeChoiceOptions(fromRift, recipient, combining);
+        showUpgrade(opts, fromRift, i => pickLv(i, recipient.id), recipient);
     }
     function pickLv(i, seat = upgradeFor) {
+        if (pendingChoices.size) {
+            const offer = pendingChoices.get(seat), recipient = players.find(p => p.id === seat);
+            if (st !== 'levelup' || !Number.isInteger(i) || i < 0 || !offer?.options[i] || !recipient || recipient.offline) return;
+            const item = offer.options[i];
+            if (item.fusion === 'menu' || item.fusion === 'back') {
+                pendingChoices.set(seat, { serial: ++pickSerial, options: makeChoiceOptions(true, recipient, item.fusion === 'menu') });
+                renderParallelChoices(); if (hosting()) sendSnapshot(); return;
+            }
+            if (item.allowed && !item.allowed(recipient)) return;
+            P = recipient; const down = P.hp <= 0; item.f(); if (down) P.hp = 0;
+            P = players[0]; pendingChoices.delete(seat); completeParallelChoices(); return;
+        }
         if (st !== 'levelup' || seat !== upgradeFor || !Number.isInteger(i) || i < 0 || !opts[i]) return;
         const wasReward = rewarding, recipient = players.find(p => p.id === seat);
         if (recipient && !recipient.offline) {
@@ -808,8 +934,8 @@
         if (st === 'ended') return;
         if (!riftMode && !finalStarted && mainTime >= finalStart) startFinal();
         if (!riftMode && !finalStarted) world?.tick(dt, seed, active(), { claim: (p, o) => {
-            const old = p.hp; p.hp = Math.min(p.max, p.hp + o.heal); grantXp(o.xp); score += 60;
-            FT.push({ x: o.x, y: o.y - 22, t: '+' + o.xp + ' XP / +' + Math.round(p.hp - old) + ' HP', l: 1.3, c: '#a4ffcf' });
+            const old = p.hp; p.hp = Math.min(p.max, p.hp + o.heal); const earned = grantXp(p, o.xp); score += 60;
+            FT.push({ x: o.x, y: o.y - 22, t: '+' + earned + ' XP / +' + Math.round(p.hp - old) + ' HP', l: 1.3, c: '#a4ffcf' });
             fx(o.x, o.y, '#a4ffcf', 22, 120); sfx('lvl');
         }, hurt });
         if (st === 'ended') return;
@@ -825,7 +951,7 @@
                 if (site) { enterShip(site); return; }
             }
             if (portal && mainTime > portal.at) portal = null;
-            if (!portal && (mainTime >= nextPortalAt || mainTime >= portalGateAt && P.lvl >= nextPortalLevel)) openPortal();
+            if (!portal && (mainTime >= nextPortalAt || mainTime >= portalGateAt && crewLevel() >= nextPortalLevel)) openPortal();
             if (portal && active().some(p => hyp(p.x - portal.x, p.y - portal.y) < 34)) { enterRift(); return }
         }
         if (!arena) for (const dead of players) if (dead.hp <= 0 && !dead.offline) {
@@ -836,11 +962,12 @@
         if (!arena && !finalStarted) {
             spawnT -= dt;
             if (spawnT <= 0) {
-                const { interval, pack, cap } = Foes.wavePlan(wave, players.length);
+                const { interval, unitPack, cap, crew } = Foes.wavePlan(wave, crewCount());
                 if (E.length < cap) {
                     spawnT = interval;
-                    const whole = Math.floor(pack), burst = whole + (pack > whole && R() < pack - whole ? 1 : 0);
-                    for (let n = Math.min(burst, cap - E.length); n--;) spawn(Foes.choose(mainTime, wave, R));
+                    const whole = Math.floor(unitPack), burst = crew * (whole + (unitPack > whole && R() < unitPack - whole ? 1 : 0));
+                    const pilots = crew > 1 ? active() : [], at = pilots.length > 1 ? (R() * pilots.length) | 0 : 0;
+                    for (let n = 0, size = Math.min(burst, cap - E.length); n < size; n++) spawn(Foes.choose(mainTime, wave, R), null, pilots.length ? pilots[(at+n) % pilots.length] : undefined);
                 }
             }
             if (waveT >= 33) nextWave();
@@ -862,10 +989,10 @@
                 world.applyCelestialGravity(e, dt, seed);
                 if (world.celestialAt(e.x, e.y, seed)) { E.splice(i--, 1); continue; }
             }
-            resolveBattle(e); for (let j = i + 1; j < E.length; j++) { const f = E[j], q = e.r + f.r - hyp(e.x - f.x, e.y - f.y); if (q > 0) { const a = Math.atan2(e.y - f.y, e.x - f.x); e.x += Math.cos(a) * q * .5; e.y += Math.sin(a) * q * .5; f.x -= Math.cos(a) * q * .5; f.y -= Math.sin(a) * q * .5; if (finalStarted) resolveBattle(f) } }
-            if (finalStarted) resolveBattle(e);
+            resolveBattle(e);
             if (hyp(p.x - e.x, p.y - e.y) < e.r + p.r && e.cd <= 0 && contact) { hurt(p, e.d); e.cd = .8 }
         }
+        Foes.separateCrowd(E, finalStarted ? resolveBattle : null);
         for (let i = B.length - 1; i >= 0; i--) {
             if (st === 'ended') return;
             const b = B[i]; if (b.hm) { const t = nearest(b.x, b.y, 500); if (t) { const a = Math.atan2(t.y - b.y, t.x - b.x), c = Math.atan2(b.vy, b.vx), n = c + Math.atan2(Math.sin(a - c), Math.cos(a - c)) * Math.min(1, dt * 6); b.vx = Math.cos(n) * 340; b.vy = Math.sin(n) * 340 } }
@@ -907,7 +1034,7 @@
         if (st === 'ended') return;
         for (let i = G.length - 1; i >= 0; i--) {
             const g = G[i], p = closestPlayer(g.x, g.y); if (!p) break; const d = hyp(p.x - g.x, p.y - g.y);
-            if (d < p.r + 6) { G.splice(i, 1); grantXp(g.v); score += 5; if (g.core) riftPhase = 'upgrades'; if (st === 'playing') choicesAfter(); if (st === 'levelup') break; continue }
+            if (d < p.r + 6) { G.splice(i, 1); grantXp(p, g.core ? Math.max(12, p.next - p.xp + g.v) : g.v); score += 5; if (g.core) riftPhase = 'upgrades'; continue }
             if (d < (g.core ? 140 : p.mag) || g.m) { g.m = 1; const a = Math.min(d, (420 + Math.max(0, p.mag - 95) * .8) * dt) / d; g.x += (p.x - g.x) * a; g.y += (p.y - g.y) * a }
             if (!g.core && d > Math.max(1800, Math.max(vw, vh) * 1.8)) G.splice(i, 1);
         }
@@ -917,6 +1044,8 @@
             else if (d > 1800) PK.splice(i, 1)
         }
         for (let i = E.length - 1; i >= 0; i--)if (E[i].hp <= 0) killE(i); if (boss && !boss.final && boss.hp <= 0) { killB(); if (st === 'levelup') return }
+        if (st === 'playing') choicesAfter();
+        if (st === 'levelup') return;
         for (let i = FX.length - 1; i >= 0; i--) { const p = FX[i]; p.l -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .93; p.vy *= .93; if (p.l <= 0) FX.splice(i, 1) }
         for (let i = FT.length - 1; i >= 0; i--) { const f = FT[i]; f.l -= dt; f.y -= 28 * dt; if (f.l <= 0) FT.splice(i, 1) }
         for (let i = RG.length - 1; i >= 0; i--) { const g = RG[i]; g.l -= dt; g.r = g.max * (1 - g.l / .5); if (g.l <= 0) RG.splice(i, 1) }
@@ -991,7 +1120,7 @@
             if (thrust) drawJets(x, y + bob, Math.atan2(p.dirY, p.dirX), 11, c, p.dash > 0 ? 2 : 1);
             // Keep the floats/boots in one pose: the jet does the work, not a walk cycle.
             cx.save(); cx.translate(x,y); cx.rotate(p.lean || 0); cx.translate(-x,-y);
-            if (!window.NeonSpriteArt?.drawPilot(cx, x, y, p.suit || (p.skin === 'default' && p.id ? 'ally' : p.skin), T, { flip: Math.cos(p.aim) < 0, bob })) Art.sprite(cx, 'player', x, y, 2, outfits[p.skin] || COLOR[p.id], { flip: Math.cos(p.aim) < 0, bob });
+            if (!window.NeonSpriteArt?.drawPilot(cx, x, y, (Pilots?.appearance(p.suit,p.pilotClass) || p.suit || (p.skin === 'default' && p.id ? 'ally' : p.skin)), T, { flip: Math.cos(p.aim) < 0, bob })) Art.sprite(cx, 'player', x, y, 2, outfits[p.skin] || COLOR[p.id], { flip: Math.cos(p.aim) < 0, bob });
             const dx = Math.cos(p.aim), dy = Math.sin(p.aim);
             for (let a = 10; a <= 17; a += 2) { block(x + dx * a - 2, y + dy * a + bob + 2, 4, 4, '#141727'); if (a > 12) block(x + dx * a - 1, y + dy * a + bob + 2, 3, 2, c) }
             cx.restore(); cx.globalAlpha = 1;
@@ -1188,26 +1317,47 @@
         if (guestInspect) paintPauseStats();
         $('sectorXY').textContent = Math.floor(p.x / World.CELL) + ' : ' + Math.floor(p.y / World.CELL)
     }
-    // Keep network simulation running if the host browser is in a background tab.
-    function stopHostClock() { if (hostTimer) { clearInterval(hostTimer); hostTimer = 0 } }
+    // Tick on animation frames in a visible host; retain one timer fallback if the tab is hidden.
+    function stopHostClock() {
+        if (hostTimer) { clearInterval(hostTimer); hostTimer = 0; }
+        hostPrevious = null; hostCarry = 0;
+    }
+    function advanceHost(now) {
+        const elapsed = hostPrevious == null ? 0 : cl((now - hostPrevious) / 1000, 0, .1);
+        hostPrevious = now;
+        if (st === 'playing' && !paused) {
+            hostCarry = Math.min(.1, hostCarry + elapsed);
+            for (let steps = 0; hostCarry >= 1 / 60 && steps < 6 && st === 'playing' && !paused; steps++) {
+                update(1 / 60); hostCarry -= 1 / 60;
+            }
+        } else hostCarry = 0;
+        if (st !== 'ended' && now >= replicateAt) {
+            replicateAt = now + (st === 'playing' && !paused ? (net?.transport === 'cloud' ? 102 : 60) : 220);
+            sendSnapshot();
+        }
+    }
     function startHostClock(id) {
-        stopHostClock(); let previous = performance.now(), carry = 0;
+        stopHostClock();
         hostTimer = setInterval(() => {
             if (id !== run || !hosting() || st === 'ended') { stopHostClock(); return }
-            const now = performance.now(), elapsed = cl((now - previous) / 1000, 0, .25); previous = now;
-            if (st === 'playing' && !paused) { carry += elapsed; while (carry >= 1 / 60 && st === 'playing' && !paused) { update(1 / 60); carry -= 1 / 60 } }
-            else carry = 0;
-            if (st !== 'ended' && now >= replicateAt) { replicateAt = now + 45; sendSnapshot() }
+            if (document.hidden) advanceHost(performance.now());
         }, 1000 / 30);
     }
     function loop(now, id) {
         if (id !== run || st === 'menu' || st === 'ended') return;
         const dt = cl((now - last) / 1000, 0, .033); last = now;
-        if (!guests() && !hosting() && st === 'playing' && !paused) update(dt);
-
-        if (guests() && now >= replicateAt) { replicateAt = now + 50; sendInput() }
+        if (hosting()) { if (!document.hidden) advanceHost(now); }
+        else if (!guests() && st === 'playing' && !paused) update(dt);
+        if (guests()) {
+            if (now >= replicateAt) { replicateAt = now + (net?.transport === 'cloud' ? 395 : 205); sendInput(); }
+            wireMotion?.advance(now);
+            if (guestFrameAt != null && st === 'playing' && !paused) T = guestFrameTime + cl((now - guestFrameAt) / 1000, 0, .09);
+        }
         if (st === 'menu' || st === 'ended') return;
-        centerCam(false, dt); draw(); paintPortalMarker(); hud(); requestAnimationFrame(n => loop(n, id));
+        drawPrefs = window.NeonHangar?.settings?.() || {};
+        try { centerCam(false, dt); draw(); paintPortalMarker(); hud(); }
+        finally { drawPrefs = null; }
+        requestAnimationFrame(n => loop(n, id));
     }
     const telemetryFormat = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
     const number = value => telemetryFormat.format(value || 0);
@@ -1264,10 +1414,21 @@
                 for (let i = EB.length - 1; i >= 0; i--) if (hyp(EB[i].x - p.x, EB[i].y - p.y) < 330) EB.splice(i, 1);
                 shake = 12; break;
             case 'missiles': for (let i = -2; i <= 2; i++) shot(aim + i * .42, 320, 6, 0, 1); break;
-            case 'mend': p.hp = Math.min(p.max, p.hp + Math.max(12, p.max * .22) * power); fx(p.x, p.y, color, 24, 155); break;
+            case 'mend': {
+                if (Pilots) {
+                    const helped = Pilots.heal(p,players,power);
+                    if (p.pilotClass === 'aurora') RG.push({x:p.x,y:p.y,r:0,max:210,l:.5,c:'#70efbd'});
+                    for (const {ally,recovery} of helped) {
+                        fx(ally.x,ally.y,'#87ffc5',12,80);
+                        FT.push({x:ally.x,y:ally.y-18,t:'+'+Math.ceil(recovery)+' PV',l:.8,c:'#87ffc5'});
+                    }
+                } else p.hp = Math.min(p.max, p.hp + Math.max(12, p.max * .22) * power);
+                fx(p.x, p.y, color, 24, 155);
+                break;
+            }
             case 'blink': {
                 const x = p.x, y = p.y;
-                for (let i = 0; i < 13; i++) {
+                for (let i = 0; i < (p.pilotClass === 'vector' ? 17 : 13); i++) {
                     const nx = p.x + p.dirX * 14, ny = p.y + p.dirY * 14;
                     if (battleSolid(nx, ny, p.r)) break;
                     p.x = nx; p.y = ny;
@@ -1278,11 +1439,11 @@
             case 'cryo': blast(p, 232, 9 * power, color, 3.2 + .4 * (rank - 1)); break;
             case 'rail': {
                 const dx = Math.cos(aim), dy = Math.sin(aim);
-                for (const e of [...E, boss]) if (e && segHit(p.x, p.y, p.x + dx * 715, p.y + dy * 715, e.x, e.y, e.r + 12)) dmg(e, 22 * p.dmg * power, p);
+                for (const e of [...E, boss]) if (e && segHit(p.x, p.y, p.x + dx * 715, p.y + dy * 715, e.x, e.y, e.r + 12)) dmg(e, 22 * p.dmg * power * (p.pilotClass==='harpoon' ? 1.25 : 1), p);
                 for (let i = 12; i < 715; i += 23) fx(p.x + dx * i, p.y + dy * i, color, 2, 18);
                 break;
             }
-            case 'aegis': p.shield = (18 + p.max * .22) * power; p.shieldTime = 6; blast(p, 112, 6 * power, color); break;
+            case 'aegis': p.shield = (18 + p.max * .22) * power * (p.pilotClass==='bastion' ? 1.3 : 1); p.shieldTime = 6; blast(p, 112, 6 * power, color); break;
             case 'surge': {
                 const near = [...E, boss].filter(e => targetable(e) && hyp(e.x - p.x, e.y - p.y) < 460 + e.r).sort((a, b) => hyp(a.x - p.x, a.y - p.y) - hyp(b.x - p.x, b.y - p.y)).slice(0, 7);
                 let x = p.x, y = p.y;
@@ -1372,7 +1533,7 @@
         marker.style.left = (vw / 2 + dx * t) + 'px'; marker.style.top = (vh / 2 + dy * t) + 'px';
     }
     const emptyActions = () => ({ s0: 0, s1: 0, s2: 0, s3: 0, pick: 0 });
-    let net = null, netGuestLoadout = {}, crewSeats = [], launching = false, guestActions = emptyActions(), hostActions = {};
+    let net = null, netGuestLoadout = {}, netGuestName = '', crewSeats = [], launching = false, guestActions = emptyActions(), hostActions = {};
     const actionCodes = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
     const netChoice = () => $('networkTransport')?.value === 'cloud' ? 'cloud' : 'lan';
     const netClient = () => netChoice() === 'cloud' ? window.NeonCloud : window.NeonNet;
@@ -1387,15 +1548,17 @@
             const slot = Number(tile.dataset.slot), pilot = bySlot.get(slot);
             const c = tile.querySelector('canvas'), name = tile.querySelector('.room-pilot-name');
             const loadout = pilot?.loadout || {};
+            const role = Pilots?.get(loadout.pilotClass);
             const suit = window.NeonSuits.normalize(loadout.suit, loadout.skin);
-            const signature = JSON.stringify([pilot?.name, suit]);
+            const signature = JSON.stringify([pilot?.name, suit,role?.name]);
             if (tile.dataset.painted === signature) continue;
             tile.dataset.painted = signature;
             tile.classList.toggle('is-waiting', !pilot);
             name.textContent = pilot?.name || 'Esperando piloto';
+            if (role && pilot) name.title = role.name; else name.removeAttribute('title');
             const ctx = c.getContext('2d');
             ctx.clearRect(0, 0, c.width, c.height);
-            window.NeonSpriteArt?.drawPilot(ctx, c.width / 2, c.height / 2, suit, 0, { size: 37 });
+            window.NeonSpriteArt?.drawPilot(ctx, c.width / 2, c.height / 2, Pilots?.appearance(suit,loadout.pilotClass) || suit, 0, { size: 37 });
         }
     }
     function updateCrewLobby(info) {
@@ -1410,7 +1573,7 @@
                 p.offline = offline;
             }
         }
-        if (hosting() && st === 'levelup' && players.find(p => p.id === upgradeFor)?.offline) pickLv(0, upgradeFor);
+        if (hosting()) pruneOfflineChoices();
         if (guests() && !liveSlots.has(0) && netWasActive) {
             bn('ANFITRIÓN DESCONECTADO');
             netWasActive = false;
@@ -1425,10 +1588,11 @@
         if (net.transport === 'cloud' && Array.isArray(info.seats)) { updateCrewLobby(info); return }
         $('roomToken').textContent = net.code;
         $('netLaunch').disabled = !net.isHost || !info.host || !info.guest;
-        if (!net.isHost && info.host && info.guest) net.send({ type: 'input', keys: [], loadout: upgrades() });
+        if (!net.isHost && info.host && info.guest) net.send({ type: 'input', keys: [], loadout: upgrades(), pilotName: cleanPilotName(signedPilotName()) });
         if (mode === 'host' || mode === 'guest') {
             const ready = !!(info.host && info.guest);
             if (st === 'playing' || st === 'levelup') {
+                if (hosting() && players[1]) { players[1].offline = !ready; pruneOfflineChoices(); }
                 if (ready) netWasActive = true;
                 else if (netWasActive) { remoteKeys = {}; hostActions = {}; if (hosting()) setPause(true); bn(hosting() ? 'COMPAÑERO DESCONECTADO · ESC PARA SEGUIR' : 'ANFITRIÓN DESCONECTADO'); netWasActive = false }
             }
@@ -1444,7 +1608,7 @@
         $('netLaunch').classList.toggle('hidden', !net.isHost);
     }
     function openLobby() {
-        if (net) net.close(); net = null; netGuestLoadout = {}; crewSeats = []; mode = 'solo'; hostActions = {}; guestActions = emptyActions();
+        if (net) net.close(); net = null; netGuestLoadout = {}; netGuestName = ''; crewSeats = []; mode = 'solo'; hostActions = {}; guestActions = emptyActions();
         if (st === 'ended') backToMenu();
         $('roomCard').classList.add('hidden'); $('netLaunch').disabled = true;
         const chooser = $('networkTransport'), cloud = window.NeonCloud?.status?.();
@@ -1464,10 +1628,10 @@
         lobbyText(online ? 'Crea una sala por Internet o únete con el código.' : 'Crea una sala en la misma red o únete con el código.');
     }
     window.addEventListener('neon:account', () => { if ($('netLobby').open && !net && !$('networkTransport').disabled) syncNetChooser() });
-    $('networkTransport')?.addEventListener('change', () => { $('networkTransport').dataset.chosen = '1'; if (net) net.close(); net = null; netGuestLoadout = {}; crewSeats = []; $('roomCard').classList.add('hidden'); $('netLaunch').disabled = true; syncNetChooser() });
+    $('networkTransport')?.addEventListener('change', () => { $('networkTransport').dataset.chosen = '1'; if (net) net.close(); net = null; netGuestLoadout = {}; netGuestName = ''; crewSeats = []; $('roomCard').classList.add('hidden'); $('netLaunch').disabled = true; syncNetChooser() });
     async function requestRoom(code) {
         if (!netClient()?.open) return;
-        if (net) net.close(); net = null; netGuestLoadout = {}; crewSeats = [];
+        if (net) net.close(); net = null; netGuestLoadout = {}; netGuestName = ''; crewSeats = [];
         const transport = netChoice(), selector = $('networkTransport'); selector.disabled = true;
         $('netCreate').disabled = $('netJoin').disabled = true; lobbyText('Conectando…');
         try {
@@ -1501,20 +1665,42 @@
     };
     function sendInput() {
         if (!net || !guests()) return;
-        net.send({ type: 'input', keys: mapControls().filter(k => k && keys[k]), ...guestActions, ...(T < 1.6 ? { loadout: upgrades() } : {}) });
+        const held = mapControls().filter(k => k && keys[k]);
+        const now = performance.now(), signature = held.join(',') + '|' + Object.values(guestActions).join(',');
+        if (signature === netKeysSignature && now - lastInputSent < (net.transport === 'cloud' ? 350 : 175)) return;
+        netKeysSignature = signature; lastInputSent = now;
+        net.send({ type: 'input', keys: held, ...guestActions, ...(T < 1.6 ? { loadout: upgrades(), ...(net.transport === 'lan' ? { pilotName: cleanPilotName(signedPilotName()) } : {}) } : {}) });
     }
     function sendSnapshot(w) {
         if (!net?.isHost) return;
-        net.send({ type: 'state', seed, st, w: typeof w === 'boolean' ? w : st === 'ended' ? $('endEyebrow').textContent === 'SEÑAL RESTABLECIDA' : null, abandoned: abandonedRun, paused, T, wave, kills, score, riftMode, finalStarted, portal, mainTime, riftWins, riftPhase, world: world?.snapshot(), rewarding, pickSerial, upgradeFor, shipInside, shipCleared: [...shipCleared].slice(-256), arenaLeft: arena ? Math.max(0, Math.ceil((arena.ship ? 140 : RIFT_TIME) - (T - arena.at))) : 0, players, E, B: B.map(({ x, y, vx, vy, c, hm, r, splash }) => ({ x, y, vx, vy, c, hm, r, splash })), EB, G, PK, FX, FT, RG, boss, opts: opts.map(o => o.i) }, st === 'ended');
+        const entities = wirePacker ? wirePacker.pack({ E,B,EB,G,PK,FX,FT,RG },players) : { E,B,EB,G,PK,FX,FT,RG };
+        net.send({ type: 'state', seed, st, w: typeof w === 'boolean' ? w : st === 'ended' ? $('endEyebrow').textContent === 'SEÑAL RESTABLECIDA' : null, abandoned: abandonedRun, paused, T, wave, kills, score, riftMode, finalStarted, portal, mainTime, riftWins, riftPhase, world: world?.snapshot(), rewarding, pickSerial, upgradeFor, choices: packChoices(), shipInside, shipCleared: [...shipCleared].slice(-256), arenaLeft: arena ? Math.max(0, Math.ceil((arena.ship ? 140 : RIFT_TIME) - (T - arena.at))) : 0, players, ...entities, boss, opts: opts.map(o => o.i) }, st === 'ended');
     }
-    function guestUpgrade(ids) {
-        const available = Array.isArray(ids) ? ids.map(i => rewards[i]).filter(Boolean) : [];
-        opts = available;
+    function guestUpgrade(ids, choices) {
+        if (Array.isArray(choices)) {
+            pendingChoices.clear();
+            for (const seat of choices.slice(0, 4)) {
+                if (!Array.isArray(seat) || !players.some(p => p.id === seat[0]) || !Number.isSafeInteger(seat[1]) || !Array.isArray(seat[2])) continue;
+                const options = seat[2].slice(0, 7).map(i => Number.isInteger(i) ? rewards[i] : null).filter(Boolean);
+                if (options.length) pendingChoices.set(seat[0], { serial: seat[1], options });
+            }
+            renderParallelChoices(); return;
+        }
+        // A legacy host still sends one seat at a time until its tab is reloaded.
+        pendingChoices.clear();
+        opts = Array.isArray(ids) ? ids.map(i => rewards[i]).filter(Boolean) : [];
         const me = actor();
-        if (upgradeFor !== me?.id) { waitForPilot(upgradeFor); return; }
-        showUpgrade(available, rewarding, pickRemote, me);
+        if (upgradeFor !== me?.id) { waitForPilot([upgradeFor]); return; }
+        showUpgrade(opts, rewarding, pickRemote, me);
     }
-    function pickRemote(i) { if (!guests() || st !== 'levelup' || !Number.isInteger(i) || i < 0 || i >= opts.length) return; guestActions.pick++; guestActions.choice = i; guestActions.level = pickSerial; sendInput() }
+    function pickRemote(i) {
+        if (!guests() || st !== 'levelup' || !Number.isInteger(i) || i < 0 || i >= opts.length) return;
+        const mine = pendingChoices.get(actor()?.id), serial = mine?.serial ?? pickSerial;
+        if ((pendingChoices.size && !mine) || (!pendingChoices.size && actor()?.id !== upgradeFor) || submittedPick === serial) return;
+        submittedPick = serial; guestActions.pick++; guestActions.choice = i; guestActions.level = serial;
+        if (mine) renderParallelChoices();
+        sendInput();
+    }
     function onPacket(s) {
         if (!net || !s) return;
         if (s.type === 'input' && net.isHost) {
@@ -1522,13 +1708,13 @@
             if (net.transport === 'cloud' && !crewSeats.some(p => p.slot === slot && slot > 0)) return;
             const player = players.find(p => p.id === slot);
             if (s.loadout && typeof s.loadout === 'object') {
-                if (net.transport !== 'cloud') netGuestLoadout = s.loadout;
-                if (hosting() && T < 2 && player && player.lvl === 1 && !player.remoteLoadoutSet && net.transport !== 'cloud') { const p = player, set = makePlayer(slot, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod, baseStats: set.baseStats, xpGain: set.xpGain, mag: set.mag, slots: set.slots, skillExclusions: set.skillExclusions, weapon: set.weapon, autoSkill: set.autoSkill, burstLeft: 0, shoot: 0, remoteLoadoutSet: true }) }
+                if (net.transport !== 'cloud') { netGuestLoadout = s.loadout; netGuestName = cleanPilotName(s.pilotName) || netGuestName; if (player && netGuestName) player.name = netGuestName; }
+                if (hosting() && T < 2 && player && player.lvl === 1 && !player.remoteLoadoutSet && net.transport !== 'cloud') { const p = player, set = makePlayer(slot, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { pilotClass: set.pilotClass, skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod, baseStats: set.baseStats, xpGain: set.xpGain, mag: set.mag, slots: set.slots, skillExclusions: set.skillExclusions, weapon: set.weapon, autoSkill: set.autoSkill, burstLeft: 0, shoot: 0, remoteLoadoutSet: true }) }
             }
             if (!hosting() || !player || player.offline) return;
             const controls = remoteKeys[slot] = {}, actions = hostActions[slot] ||= emptyActions(); for (const k of Array.isArray(s.keys) ? s.keys : []) if (actionCodes.includes(k)) controls[k] = true;
             for (const a of ['s0', 's1', 's2', 's3', 'pick']) if (Number.isSafeInteger(s[a]) && s[a] > actions[a]) {
-                actions[a] = s[a]; if (a === 'pick') { if (s.level === pickSerial) pickLv(s.choice, slot) } else activate(player, Number(a[1]))
+                actions[a] = s[a]; if (a === 'pick') { if (s.level === (pendingChoices.get(slot)?.serial ?? (pendingChoices.size ? null : pickSerial))) pickLv(s.choice, slot) } else activate(player, Number(a[1]))
             }
             return;
         }
@@ -1545,6 +1731,11 @@
         const initial = !guests() || st === 'menu';
         if (initial) { start('guest', s.seed); netWasActive = true; $('netLobby').close() } else netWasActive = true;
         const old = remoteBrief;
+        s = Wire?.unpack(s) ?? (s.wire == null ? s : null);
+        if (!s) return;
+        const arrived = performance.now(), jumped = initial || old?.rift !== !!s.riftMode || old?.final !== !!s.finalStarted;
+        wireMotion?.take(s, arrived, jumped);
+        guestFrameAt = arrived; guestFrameTime = s.T;
         seed = s.seed; T = s.T; wave = s.wave; kills = s.kills; score = s.score; riftMode = !!s.riftMode; finalStarted = !!(s.finalStarted || s.boss?.final); portal = s.portal; mainTime = s.mainTime; riftWins = s.riftWins || 0; riftPhase = s.riftPhase || ''; world?.restore(s.world); rewarding = !!s.rewarding; pickSerial = s.pickSerial || 0; upgradeFor = s.upgradeFor || 0; shipInside = s.shipInside || ''; shipCleared = new Set(s.shipCleared || []); arenaLeft = s.arenaLeft || 0;
         players = s.players; P = players[0]; E = s.E; B = s.B; EB = s.EB; G = s.G; PK = s.PK; FX = s.FX; FT = s.FT; RG = s.RG; boss = s.boss;
         if (initial || old?.rift !== riftMode || old?.final !== finalStarted) centerCam(true);
@@ -1560,8 +1751,11 @@
         if (s.st === 'ended') { finish(!!s.w, s.abandoned === true); return }
         st = s.st; paused = s.paused;
         if (st === 'levelup') {
-            if (!old || old.st !== 'levelup' || old.pickSerial !== pickSerial) guestUpgrade(s.opts)
-        } else { if (old?.st === 'levelup') cv.focus?.({ preventScroll: true }); $('lvlMenu').classList.add('hidden') }
+            if (Array.isArray(s.choices) || !old || old.st !== 'levelup' || old.pickSerial !== pickSerial) guestUpgrade(s.opts, s.choices);
+        } else {
+            if (old?.st === 'levelup') { resetUpgradeChoices(); cv.focus?.({ preventScroll: true }); }
+            $('lvlMenu').classList.add('hidden');
+        }
         remoteBrief = { wave, paused: s.paused, hp: actor().hp, pickSerial, rift: riftMode, final: finalStarted, exposed: !!boss?.exposed, special: boss?.special?.kind, portal: !!portal, wins: riftWins, st };
         hurtF = Math.max(0, hurtF - .11); shake = Math.max(0, shake - 1.6);
     }
@@ -1571,14 +1765,22 @@
         keys[e.code] = true;
         if (e.code === 'Escape' && st === 'playing' && !e.repeat) { setPause(guests() ? !guestInspect : !paused); return }
         if (st === 'levelup' && !e.repeat) {
-            const localSecond = mode === 'local' && upgradeFor === 1;
-            let pick = -1;
-            if (e.code === 'Escape') pick = opts.findIndex(o => o.fusion === 'back');
-            else if (localSecond) pick = ({ Digit7: 0, Digit8: 1, Digit9: 2, Digit0: 3 })[e.code] ?? (/^Numpad[1-6]$/.test(e.code) ? +e.code.at(-1) - 1 : -1);
+            let seat = guests() ? actor()?.id : 0, pick = -1;
+            const second = mode === 'local' && (/^Numpad[1-6]$/.test(e.code) || /^Digit[7890]$/.test(e.code));
+            if (mode === 'local' && second) seat = 1;
+            if (e.code === 'Escape' && mode === 'local' && pendingChoices.size) {
+                const focused = Number(e.target?.closest?.('[data-choice-seat]')?.dataset.choiceSeat);
+                const backSeats = [...pendingChoices].filter(([, offer]) => offer.options.some(o => o.fusion === 'back')).map(([id]) => id);
+                if (backSeats.includes(focused)) seat = focused;
+                else if (backSeats.length === 1) seat = backSeats[0];
+            }
+            const available = pendingChoices.size ? pendingChoices.get(seat)?.options || [] : opts;
+            if (e.code === 'Escape') pick = available.findIndex(o => o.fusion === 'back');
+            else if (second) pick = ({ Digit7: 0, Digit8: 1, Digit9: 2, Digit0: 3 })[e.code] ?? +e.code.at(-1) - 1;
             else if (/^Digit[1-6]$/.test(e.code)) pick = +e.code.at(-1) - 1;
-            if (pick >= 0 && pick < opts.length && (e.code === 'Escape' || opts[pick].fusion !== 'back')) {
+            if (pick >= 0 && pick < available.length && (e.code === 'Escape' || available[pick].fusion !== 'back')) {
                 e.preventDefault();
-                if (guests()) { if (actor()?.id === upgradeFor) pickRemote(pick) } else pickLv(pick, localSecond ? 1 : 0);
+                if (guests()) pickRemote(pick); else pickLv(pick, seat);
             }
             return;
         }

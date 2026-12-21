@@ -159,7 +159,9 @@
         let posting = false;
         function flush() {
             if (!active || closed || !pending || posting) return;
-            const wait = 63 - (performance.now() - lastSend);
+            // Realtime counts delivery to every subscriber, including packets a peer ignores.
+            // A small host cadence and event-driven pilot inputs leave room for four seats.
+            const wait = (isHost ? 96 : 63) - (performance.now() - lastSend);
             if (wait > 0) { if (!timer) timer = setTimeout(() => { timer = null; flush() }, wait); return }
             const frame = pending; pending = null; lastSend = performance.now(); posting = true;
             void channel.send({ type: 'broadcast', event: 'packet', payload: frame }).then(res => { if (res !== 'ok' && !closed) handlers.error() }).catch(() => { if (!closed) handlers.error() }).finally(() => { posting = false; flush() });
