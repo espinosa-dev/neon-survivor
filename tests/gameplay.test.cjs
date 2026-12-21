@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const here = path.join(__dirname, '..', 'public', 'game');
 const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
-const libs = ['world.js', 'enemies.js', 'ship-encounters.js', 'skills.js', 'suits.js', 'darkness.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
+const libs = ['world.js', 'enemies.js', 'ship-encounters.js', 'skills.js', 'suits.js', 'darkness.js', 'pilots.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
 window.__test={start,update,setPause,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,makeEternityEcho,tickEchoBrood,tickEchoSummons,beginFinalAttack,tickFinalAttack,inWaveCover,finalDamage,paintBossHud,hurt,finish,orbits,pickLv,pickRemote,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
  get:()=>({upgradeFor,shipCleared,RG,P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
@@ -198,7 +198,7 @@ test('at minute 20 La Eternidad takes over a larger confined sky arena, cannot d
 test('four ranks alter the power and cooldown; fused ranks survive, max locks slots and fallback rewards work', () => {
     const {g, skills: sk} = setup(); g.start('solo', 10);
     const slots = g.get().P.slots, casts = [];
-    assert.equal(Object.keys(sk.catalog).length, 20);
+    assert.equal(sk.poolFor("explorer").length, 20);
     for (const id of ['dash','nova','missiles','mend']) assert.ok(sk.acquire(slots, id));
     assert.equal(sk.acquire(slots, 'blink'), false);
     assert.ok(sk.use(slots, 0, .75, (id,r) => casts.push([id,r])));
@@ -767,4 +767,43 @@ test('LAN and Internet hosts preserve each remote pilot\'s exclusions independen
         }
         g.sendSnapshot();assert.deepEqual(frames.at(-1).players[1].skillExclusions,[null,'cryo']);
     }
+});
+test('host and guest use their own specialist skill, cooldown, and level-up pool',()=>{
+    const host=setup(undefined,undefined,false,{pilotClass:'aurora'});
+    const guest=setup(), frames=[];
+    host.g.connect({isHost:true,transport:'cloud',send:f=>frames.push(structuredClone(f))});
+    host.g.start('host',42,[{slot:1,name:'Crew',loadout:{pilotClass:'bastion'}}]);
+    const [aurora,bastion]=host.g.get().players, frontier=host.g.get();
+    assert.equal(aurora.slots[0].ids[0],'aurora_lattice');
+    assert.equal(bastion.slots[0].ids[0],'bastion_bulwark');
+    aurora.hp=30; bastion.hp=30;
+    assert.ok(host.g.activate(aurora,0));
+    assert.ok(aurora.hp>30&&bastion.hp>30);
+    assert.ok(aurora.slots[0].left>0&&bastion.slots[0].left===0);
+    assert.ok(host.g.activate(bastion,0));assert.ok(bastion.shield>0);
+    assert.ok(frontier.RG.length>=2);
+    bastion.xp=bastion.next;host.g.choicesAfter();host.g.sendSnapshot();
+    guest.g.connect({isHost:false,slot:1,transport:'cloud',send(){}});
+    guest.g.onPacket(frames.at(-1));
+    const hostCard=host.g.get().opts.find(o=>o.skill),guestCard=guest.g.get().opts.find(o=>o.skill);
+    assert.ok(host.skills.owns('bastion',hostCard?.skill));
+    assert.equal(guestCard?.skill,hostCard?.skill);
+});
+test('seven batches include three low-XP reinforcements, preserve each seat, and do not slow the opener',()=>{
+    const {g}=setup();g.start('local',41);
+    const {players:[a,b],E}=g.get();
+    const counts=[];
+    for(let i=0;i<7;i++){
+        E.length=0;g.set({spawnT:0});g.update(1/60);
+        assert.equal(E.length,2);
+        counts.push(E.filter(e=>e.reinforcement).length);
+    }
+    assert.deepEqual(counts,[0,2,0,2,0,2,0]);
+    assert.equal(g.grantXp(a,2,true),2,'low-level pickup still gives full credit');
+    a.lvl=b.lvl=4;
+    for(let i=0;i<4;i++)g.grantXp(a,20);
+    for(let i=0;i<3;i++)g.grantXp(a,20,true);
+    assert.equal(a.xp,86,'80 normal + 4 whole reinforcement XP + 2 onboarding XP');
+    assert.equal(a.reinforcementXp,80);
+    assert.equal(b.xp,0);assert.equal(g.grantXp(b,1,true),0);assert.equal(b.reinforcementXp,8);
 });

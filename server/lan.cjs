@@ -9,7 +9,7 @@ const { existsSync } = require('node:fs');
 const { config, supportFormId } = require('./config.cjs');
 const cosmetics = require('../public/game/suits.js');
 const pilots = require('../public/game/pilots.js');
-const { normalizeExclusions } = require('../public/game/skills.js');
+const { normalizeExclusions, owns } = require('../public/game/skills.js');
 const { normalizeWeapon } = require('../public/game/ship-encounters.js');
 const root = path.resolve(__dirname, '..');
 const envFile = path.join(root, '.env.local');
@@ -19,13 +19,13 @@ const files = new Map(pages.map(f => ['/' + f, path.join(root, 'public', f)]));
 files.set('/', files.get('/index.html'));
 files.set('/online/sdk.js', path.join(root, 'dist', 'online', 'sdk.js'));
 const mime = { '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
-const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', limit = 192 * 1024, rooms = new Map(), ttl = 90_000;
+const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', limit = 232 * 1024, rooms = new Map(), ttl = 90_000;
 const member = () => ({ token: randomBytes(18).toString('hex'), stream: null, last: Date.now(), rateAt: 0, rate: 0 });
 function json(res, status, body) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)) }
 function noContent(res) { res.writeHead(204, { 'Cache-Control': 'no-store' }); res.end() }
 function event(peer, name, data) {
     const stream = peer?.stream; if (!stream || stream.destroyed) return;
-    if (stream.writableLength > 384 * 1024) { stream.destroy(); return }
+    if (stream.writableLength > 480 * 1024) { stream.destroy(); return }
     stream.write('event: ' + name + '\ndata: ' + JSON.stringify(data) + '\n\n');
 }
 function notify(room) { const data = { host: !!room.host.stream, guest: !!room.guest?.stream }; event(room.host, 'lobby', data); event(room.guest, 'lobby', data) }
@@ -98,7 +98,9 @@ const server = http.createServer(async (req, res) => {
                 const l = data.loadout;
                 const validLevel = n => Number.isInteger(n) && n >= 0 && n <= 5 ? n : 0;
                 const suit = l?.suit && typeof l.suit === 'object' ? cosmetics.normalize(l.suit, l.skin) : undefined;
-                const loadout = l && typeof l === 'object' ? { pilotClass: pilots.normalize(l.pilotClass), skin: Object.hasOwn(cosmetics.colours, l.skin) ? l.skin : 'default', suit, hp: validLevel(l.hp), dmg: validLevel(l.dmg), speed: validLevel(l.speed), regen: validLevel(l.regen), armor: validLevel(l.armor), ability: validLevel(l.ability), xp: validLevel(l.xp), mag: validLevel(l.mag), starter: cosmetics.normalizeStarter(l.starter), skillExclusions: normalizeExclusions(l.skillExclusions), weapon: normalizeWeapon(l.weapon), autoSkill: l.autoSkill === true } : undefined;
+                const pilotClass = pilots.normalize(l?.pilotClass);
+                const starter = pilotClass==='explorer' ? cosmetics.normalizeStarter(l?.starter) : [0,1].map(i=>owns(pilotClass,l?.starter?.[i]) && l.starter[i]!==pilots.get(pilotClass).skill && (i===0||l.starter[0]!==l.starter[1]) ? l.starter[i] : null);
+                const loadout = l && typeof l === 'object' ? { pilotClass, pilotLook:cosmetics.normalizePilotLook(pilotClass,l.pilotLook), skin: Object.hasOwn(cosmetics.colours, l.skin) ? l.skin : 'default', suit, hp: validLevel(l.hp), dmg: validLevel(l.dmg), speed: validLevel(l.speed), regen: validLevel(l.regen), armor: validLevel(l.armor), ability: validLevel(l.ability), xp: validLevel(l.xp), mag: validLevel(l.mag), starter, skillExclusions: normalizeExclusions(l.skillExclusions).map(id=>id && owns(pilotClass,id) && id!==pilots.get(pilotClass).skill && !starter.includes(id)?id:null), weapon: normalizeWeapon(l.weapon), autoSkill: l.autoSkill === true } : undefined;
                 event(room.host, 'packet', { type: 'input', keys, s0: data.s0, s1: data.s1, s2: data.s2, s3: data.s3, pick: data.pick, choice: data.choice, level: data.level, pilotName: typeof data.pilotName === 'string' && /^[a-z0-9][a-z0-9_]{2,23}$/i.test(data.pilotName) ? data.pilotName : '', loadout })
             }
             noContent(res)

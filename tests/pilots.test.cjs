@@ -15,10 +15,12 @@ test('four roles grant distinct mechanics, kits and tradeoffs',()=>{
     for(const id of ['aurora','bastion','vector','harpoon']) {
         assert.notDeepEqual(Pilots.stats(base,id),base);
         const {skill}=Pilots.get(id);
+        const [,a,b]=Pilots.pool(id);
         assert.equal(Pilots.initialSkills([],id)[0],skill);
-        assert.deepEqual(Pilots.initialSkills(['dash','nova'],id),['dash','nova',skill]);
-        assert.deepEqual(Pilots.initialSkills(['dash',skill],id),['dash',skill]);
-        assert.deepEqual(Pilots.initialSkills(['dash','nova'],id,[skill]),['dash','nova']);
+        assert.deepEqual(Pilots.initialSkills(['dash','nova'],id),[skill,null]);
+        assert.deepEqual(Pilots.initialSkills([a,b],id),[a,b,skill]);
+        assert.deepEqual(Pilots.initialSkills([a,skill],id),[a,skill]);
+        assert.deepEqual(Pilots.initialSkills([a,b],id,[skill,a]),[null,b]);
     }
     const custom={...Suits.fullSet(),visor:'ember'};
     assert.equal(Pilots.appearance(custom,'aurora'),custom);
@@ -36,4 +38,23 @@ test('Aurora may heal a living nearby ally only; normal Nanocura is self-only',(
     injured.hp=45;
     assert.deepEqual(Pilots.heal(p,[injured],1),[]);
     assert.equal(injured.hp,45);
+});
+
+test('each specialist has its own default firearm, field supply, and perk scaling',()=>{
+    const weapons=Object.values(Pilots.kits);
+    assert.equal(new Set(weapons.map(w=>w.pickupType)).size,4);
+    assert.equal(new Set(weapons.map(w=>w.interval)).size,4);
+    const base=Suits.startingStats({hp:5,dmg:5,mag:5,regen:5});
+    assert.equal(Pilots.stats(base,'bastion',{hp:5}).max,185);
+    assert.equal(Pilots.stats(base,'aurora',{mag:5}).mag,185);
+    const pilot={pilotClass:'bastion',hp:30,max:100,shield:0,shieldTime:0};
+    Pilots.fieldSupply(pilot,[]);
+    assert.deepEqual([pilot.hp,pilot.shield,pilot.shieldTime],[46,20,5]);
+    const vector={pilotClass:'vector',hp:40,max:85};
+    Pilots.fieldSupply(vector,[]);
+    assert.equal(vector.supplyUntil,5);
+    const friend={x:20,y:20,hp:30,max:85};
+    const medic={pilotClass:'aurora',x:10,y:10,hp:50,max:100};
+    Pilots.fieldSupply(medic,[friend]);
+    assert.deepEqual([medic.hp,friend.hp],[78,44]);
 });

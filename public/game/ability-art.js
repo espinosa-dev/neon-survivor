@@ -353,12 +353,59 @@
             line(7,14,11,11,l);line(11,15,22,15,l);dot(10,13,w);dot(26,21,w);dot(24,9,l);dot(20,23,s);
         }
     }
-    const icons=Object.freeze({dash,nova,missiles,mend,blink,cryo,rail,aegis,surge,vortex,barrage,warp,solar:advanced,starfall:advanced,mirror:advanced,rescue:advanced,jammer:advanced,compass:advanced,overclock:advanced,harpoon:advanced,standard:weapon,rockets:weapon,burst:weapon,lance:weapon,scatter:weapon,...Object.fromEntries(Object.keys(upgradePalettes).map(id=>[id,upgradeArt]))});
+    // Pixel glyphs are authored individually; shared colour families tell roles apart.
+    const classPalettes=Object.freeze({
+        aurora:['#235852','#4cb69a','#94ffe1','#edfff6'],
+        bastion:['#61383d','#ca7654','#ffcb88','#fff1c8'],
+        vector:['#323a78','#687be0','#a4d6ff','#f0f9ff'],
+        harpoon:['#583471','#a968ca','#edb7ff','#fff3ff']
+    });
+    const classGlyphs=Object.freeze({
+        aurora_lattice:[[[16,7],[16,23]],[[8,15],[24,15]],[[10,7],[5,11],[5,19],[10,23]],[[22,7],[27,11],[27,19],[22,23]]],
+        aurora_tonic:[[[13,5],[21,5],[21,10],[25,15],[25,25],[8,25],[8,15],[13,10],[13,5]],[[11,20],[22,20]],[[16,14],[16,23]]],
+        aurora_prism:[[[16,4],[28,14],[24,24],[16,28],[8,24],[4,14],[16,4]],[[10,13],[22,13]],[[12,17],[20,17]],[[16,10],[16,22]]],
+        aurora_sanctum:[[[5,25],[5,12],[16,5],[27,12],[27,25]],[[8,24],[24,24]],[[11,19],[16,12],[21,19]],[[16,13],[16,23]]],
+        aurora_pulse:[[[4,17],[10,17],[13,10],[17,24],[20,13],[23,17],[28,17]],[[13,5],[19,5]],[[13,28],[19,28]]],
+        aurora_suture:[[[16,25],[5,14],[5,10],[9,6],[14,6],[16,9],[18,6],[23,6],[27,10],[27,14],[16,25]],[[11,16],[21,16]],[[16,12],[16,20]]],
+        bastion_bulwark:[[[5,11],[5,20],[10,24],[16,28],[22,24],[27,20],[27,11],[16,5],[5,11]],[[9,14],[16,10],[23,14]],[[16,11],[16,23]]],
+        bastion_aegis:[[[5,21],[5,12],[11,7],[16,11],[21,7],[27,12],[27,21],[16,26],[5,21]],[[10,16],[16,13],[22,16]],[[10,19],[16,22],[22,19]]],
+        bastion_ram:[[[4,10],[14,10],[19,6],[28,16],[19,26],[14,22],[4,22]],[[7,16],[23,16]],[[18,12],[23,16],[18,20]]],
+        bastion_quake:[[[4,24],[10,16],[14,25],[20,13],[21,23],[27,8]],[[5,8],[9,12]],[[15,6],[17,9]],[[23,23],[28,24]]],
+        bastion_ricochet:[[[5,21],[10,11],[20,11],[25,6]],[[10,11],[17,22],[26,22]],[[20,5],[26,5],[26,12]],[[23,18],[27,22],[23,26]]],
+        bastion_contract:[[[16,26],[6,21],[6,11],[16,5],[26,11],[26,21],[16,26]],[[11,10],[11,19],[16,22],[21,19],[21,10]],[[10,15],[22,15]]],
+        vector_afterburn:[[[3,11],[10,11]],[[5,21],[11,21]],[[9,7],[18,16],[9,25]],[[17,7],[27,16],[17,25]]],
+        vector_reversal:[[[8,8],[6,16],[11,23],[22,23],[26,19]],[[7,8],[15,8]],[[8,8],[7,15]],[[26,12],[20,12],[20,17]]],
+        vector_lens:[[[5,16],[10,9],[16,6],[22,9],[27,16],[22,23],[16,26],[10,23],[5,16]],[[11,16],[16,11],[21,16],[16,21],[11,16]],[[5,7],[9,5]]],
+        vector_slingshot:[[[6,24],[11,19],[18,21],[25,17],[26,12],[22,7],[17,6],[12,8]],[[15,10],[11,8],[12,4]],[[21,14],[26,12],[28,16]]],
+        vector_split:[[[15,16],[7,9],[2,9]],[[15,16],[23,23],[29,23]],[[15,16],[7,23],[2,23]],[[15,16],[23,9],[29,9]],[[15,9],[15,23]]],
+        vector_overdrive:[[[17,5],[10,16],[16,16],[13,27],[24,13],[18,13],[21,5]],[[5,11],[9,9]],[[23,23],[27,21]]],
+        harpoon_tether:[[[8,24],[24,8]],[[18,8],[25,7],[24,14]],[[6,18],[7,25],[14,26]],[[5,28],[11,27]]],
+        harpoon_needle:[[[4,16],[27,16]],[[23,12],[28,16],[23,20]],[[8,11],[8,21]],[[16,10],[16,22]]],
+        harpoon_salvo:[[[5,24],[12,16],[12,8]],[[13,24],[19,15],[19,6]],[[21,24],[26,16],[26,10]],[[11,9],[12,5],[15,10]],[[17,8],[20,4],[22,7]]],
+        harpoon_lance:[[[5,25],[17,13],[23,6],[27,5],[26,9],[19,15],[5,25]],[[12,13],[19,20]],[[7,18],[13,24]],[[22,7],[24,10]]],
+        harpoon_mine:[[[11,8],[21,8],[25,13],[25,22],[20,26],[12,26],[7,22],[7,13],[11,8]],[[16,5],[16,12]],[[11,18],[21,18]],[[16,13],[16,23]]],
+        harpoon_scatter:[[[6,6],[13,12]],[[16,4],[16,12]],[[26,6],[20,12]],[[28,16],[21,16]],[[26,26],[20,20]],[[16,28],[16,21]],[[6,26],[12,20]],[[4,16],[11,16]]]
+    });
+    function classIcon(p,[s,m,l,w],id){
+        const {line,dot,ring,poly}=p;
+        poly([[9,3],[23,3],[29,9],[29,23],[23,29],[9,29],[3,23],[3,9]],ink);
+        poly([[10,5],[22,5],[27,10],[27,22],[22,27],[10,27],[5,22],[5,10]],s);
+        ring(16,16,12,m,1);
+        for(const points of classGlyphs[id]) {
+            for(let i=1;i<points.length;i++){
+                const [x,y]=points[i-1],[u,v]=points[i];
+                line(x,y,u,v,ink,4);line(x,y,u,v,l,2);
+            }
+            const [x,y]=points[0];dot(x,y,w);
+        }
+        dot(4,5,w);dot(27,26,m);dot(29,25,m);
+    }
+    const icons=Object.freeze({dash,nova,missiles,mend,blink,cryo,rail,aegis,surge,vortex,barrage,warp,solar:advanced,starfall:advanced,mirror:advanced,rescue:advanced,jammer:advanced,compass:advanced,overclock:advanced,harpoon:advanced,standard:weapon,rockets:weapon,burst:weapon,lance:weapon,scatter:weapon,...Object.fromEntries(Object.keys(upgradePalettes).map(id=>[id,upgradeArt])),...Object.fromEntries(Object.keys(classGlyphs).map(id=>[id,classIcon]))});
     const svgCache=new Map(), uriCache=new Map();
     function svg(id) {
         if(!Object.hasOwn(icons,id))return '';
         if(!svgCache.has(id)){
-            const p=chip();icons[id](p,palettes[id] || upgradePalettes[id],id);svgCache.set(id,p.markup());
+            const p=chip();icons[id](p,palettes[id] || upgradePalettes[id] || classPalettes[id.split("_")[0]],id);svgCache.set(id,p.markup());
         }
         return svgCache.get(id);
     }

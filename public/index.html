@@ -8,10 +8,10 @@
 	<title>NEON SURVIVOR — Expedición espacial</title>
 	<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
 	<link rel="stylesheet" href="ui/style.css?v=expedition">
-	<link rel="stylesheet" href="game/hud.css?v=crew-sync">
-	<link rel="stylesheet" href="ui/menu.css?v=ton618">
+	<link rel="stylesheet" href="game/hud.css?v=crew-recruitment">
+	<link rel="stylesheet" href="ui/menu.css?v=hangar-nav">
 	<link rel="stylesheet" href="ui/locker.css?v=pilot-roster">
-	<link rel="stylesheet" href="ui/pilots.css?v=pilot-roster">
+	<link rel="stylesheet" href="ui/pilots.css?v=crew-recruitment">
 	<link rel="stylesheet" href="ui/flight-history.css?v=stellar-expedition">
 </head>
 
@@ -27,47 +27,42 @@
 		</symbol>
 	</svg>
 	<main class="shell">
-		<section id="menu" class="screen menu-screen" aria-labelledby="gameLogo">
+		<section id="menu" class="screen menu-screen" aria-label="Hangar de Neon Survivor">
 			<div class="menu-art" aria-hidden="true"><canvas id="coverCanvas"></canvas></div>
-			<div class="top-actions" role="group" aria-label="Cuenta y ajustes">
-				<div class="neon-balance" role="status" title="Neones disponibles">
-					<svg class="neon-currency" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><use href="#neonCurrency"/></svg>
-					<b id="wallet">0</b><span class="menu-sr"> neones disponibles</span>
+			<header class="station-header">
+				<nav class="station-nav" aria-label="Navegación principal">
+					<button id="playHomeBtn" class="module" aria-controls="playHome" aria-current="page" type="button"><span class="module-info"><b>JUGAR</b></span></button>
+					<button class="module" data-panel="shop" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-info"><b>TIENDA</b></span></button>
+					<button class="module" data-panel="locker" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-info"><b>TAQUILLA</b></span></button>
+					<button class="module" data-panel="upgrades" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-info"><b>MEJORAS</b></span></button>
+					<button class="module" data-panel="missions" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-info"><b>MISIONES</b></span><span class="module-extra" id="missionBadge"></span></button>
+					<button class="module" data-panel="ranking" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-info"><b>RANKING</b></span></button>
+					<button class="module" data-panel="partidas" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-info"><b>PARTIDAS</b></span></button>
+				</nav>
+				<div class="top-actions" role="group" aria-label="Cuenta y ajustes">
+					<div class="neon-balance" role="status" title="Neones disponibles">
+				<svg class="neon-currency" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><use href="#neonCurrency"/></svg>
+				<b id="wallet">0</b><span class="menu-sr"> neones disponibles</span>
+					</div>
+					<button id="pilotBtn" class="icon-btn pilot-btn" data-panel="account" aria-controls="hangarPanel" aria-expanded="false" type="button"><canvas id="pilotPortrait" width="48" height="48" aria-hidden="true"></canvas><span id="pilotName" class="pilot-name">PILOTO INVITADO</span></button>
+					<button id="settingsBtn" class="icon-btn gear-btn" data-panel="settings" aria-controls="hangarPanel" aria-expanded="false" type="button" aria-label="Ajustes" title="Ajustes"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M6 1h4v2h2V2h2v2h-1v2h2v4h-2v2h1v2h-2v-1h-2v2H6v-2H4v1H2v-2h1v-2H1V6h2V4H2V2h2v1h2zm0 5v4h4V6z"/></svg></button>
 				</div>
-				<button id="pilotBtn" class="icon-btn pilot-btn" data-panel="account" aria-controls="hangarPanel" aria-expanded="false" type="button"><canvas id="pilotPortrait" width="48" height="48" aria-hidden="true"></canvas><span id="pilotName" class="pilot-name">PILOTO INVITADO</span></button>
-				<button id="settingsBtn" class="icon-btn gear-btn" data-panel="settings" aria-controls="hangarPanel" aria-expanded="false" type="button" aria-label="Ajustes" title="Ajustes"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M6 1h4v2h2V2h2v2h-1v2h2v4h-2v2h1v2h-2v-1h-2v2H6v-2H4v1H2v-2h1v-2H1V6h2V4H2V2h2v1h2zm0 5v4h4V6z"/></svg></button>
-			</div>
+			</header>
 			<div class="hangar-grid">
-				<div class="menu-copy">
+				<div id="playHome" class="menu-copy">
 					<div class="eyebrow"><i></i> ARCADE DE SUPERVIVENCIA</div>
 					<h1 id="gameLogo" class="game-logo"><img src="wordmark.svg" width="1645" height="591" alt="NEON SURVIVOR" fetchpriority="high"></h1>
 					<p class="lead">La última señal viene del vacío.<br><strong>Sal del hangar y aguanta cuanto puedas.</strong></p>
 					<div class="dispatch">
-						<a class="guide-entry" href="como-jugar.html">¿Cómo jugar? <span aria-hidden="true">↗</span></a>
-						<button id="startBtn" class="primary-btn" type="button">JUGAR EN SOLITARIO <span aria-hidden="true">▶</span></button>
+						<a class="guide-entry" href="como-jugar.html">¿Cómo jugar? <span aria-hidden="true">↗︎</span></a>
+						<button id="startBtn" class="primary-btn" type="button">JUGAR EN SOLITARIO <span aria-hidden="true">▶︎</span></button>
 						<div class="mode-picks">
 							<button id="localBtn" class="mode-btn" type="button"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M1 3h14v10H1zm2 2v2h2V5zm4 0v2h2V5zm4 0v2h2V5zM3 9v2h10V9z"/></svg><span>COOPERATIVO <strong>MISMO TECLADO</strong></span></button>
 							<button id="networkBtn" class="mode-btn" type="button"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M5 1h6v1h2v2h2v8h-2v2h-2v1H5v-1H3v-2H1V4h2V2h2zm1 2v2h1V3zm3 0v2h1V3zM4 5H3v2h2V5zm7 0v2h2V5zM7 7h2V5H7zm0 2v2h2V9zm-4 0v2h2V9zm8 0v2h2V9zm-5 2v2h1v-2zm3 0v2h1v-2z"/></svg><span>COOPERATIVO <strong>EN RED / ONLINE</strong></span></button>
 						</div>
 					</div>
 				</div>
-				<div class="station-console">
-					<nav class="station-nav station-nav-six" aria-label="Módulos de estación">
-						<button class="module" data-panel="shop" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">01</span><span class="module-info"><b>TIENDA</b><small>ASPECTOS</small></span></button>
-						<button class="module" data-panel="locker" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">02</span><span class="module-info"><b>TAQUILLA</b><small>PILOTOS Y TRAJE</small></span></button>
-						<button class="module" data-panel="upgrades" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">03</span><span class="module-info"><b>MEJORAS</b><small>ESTADÍSTICAS</small></span></button>
-						<button class="module" data-panel="missions" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">04</span><span class="module-info"><b>MISIONES</b><small>CONTRATOS Y PREMIOS</small></span><span class="module-extra" id="missionBadge"></span></button>
-						<button class="module" data-panel="ranking" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">05</span><span class="module-info"><b>RANKING</b><small>TIEMPO, PUNTOS Y DAÑO</small></span></button>
-						<button class="module" data-panel="partidas" aria-controls="hangarPanel" aria-expanded="false" type="button"><span class="module-n" aria-hidden="true">06</span><span class="module-info"><b>PARTIDAS</b><small>ÚLTIMOS VUELOS</small></span></button>
-					</nav>
-					<div class="station-idle">
-						<svg viewBox="0 0 64 48" class="station-emblem" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
-							<path fill="currentColor" d="M24 4h16v4H24zM16 8h8v4h-8zM40 8h8v4h-8zM12 12h4v8h-4zM48 12h4v8h-4zM8 20h4v8H8zM52 20h4v8h-4zM12 28h4v8h-4zM48 28h4v8h-4zM16 36h8v4h-8zM40 36h8v4h-8zM24 40h16v4H24zM30 16h4v6h6v4h-6v6h-4v-6h-6v-4h6z"/>
-							<path fill="#355979" d="M0 22h6v4H0zM58 22h6v4h-6zM4 4h8v4H8v4H4zM52 4h8v8h-4V8h-4zM4 36h4v4h4v4H4zM56 36h4v8h-8v-4h4z"/>
-						</svg>
-						<p>ESTACIÓN NEON <span aria-hidden="true">·</span> LISTA</p>
-						<strong>Selecciona un módulo</strong>
-					</div>
+				<div id="stationConsole" class="station-console" hidden>
 					<section id="hangarPanel" class="station-pane" tabindex="-1" aria-label="Módulo del hangar" hidden>
 						<p id="hangarMessage" role="status" hidden></p>
 						<div id="hangarBody"></div>
@@ -84,7 +79,20 @@
 					<div class="bar xp"><i id="xpFill"></i><span>XP <b id="sXp">0/6</b></span></div>
 				<section class="pilot-metrics" aria-label="Estadísticas actuales del piloto">
 					<h2><i></i> TELEMETRÍA DEL PILOTO</h2>
-					<dl><div><dt>DAÑO</dt><dd id="statDamage">—</dd></div><div><dt>REGEN.</dt><dd id="statRegen">—</dd></div><div><dt>ARMADURA</dt><dd id="statArmor">—</dd></div><div><dt>CADENCIA</dt><dd id="statCadence">—</dd></div><div><dt>VELOCIDAD</dt><dd id="statSpeed">—</dd></div><div><dt>RECARGA</dt><dd id="statCooldown">—</dd></div><div><dt>EXP.</dt><dd id="statXP">—</dd></div><div><dt>MULTIDISPARO</dt><dd id="statMulti">—</dd></div></dl>
+					<dl>
+						<div><dt>DAÑO POR PROYECTIL</dt><dd id="statDamage">—</dd></div>
+						<div><dt>REGENERACIÓN</dt><dd id="statRegen">—</dd></div>
+						<div><dt>ARMADURA</dt><dd id="statArmor">—</dd></div>
+						<div><dt>CADENCIA DE FUEGO</dt><dd id="statCadence">—</dd></div>
+						<div><dt>VELOCIDAD</dt><dd id="statSpeed">—</dd></div>
+						<div><dt>RECARGA DE HABILIDADES</dt><dd id="statCooldown">—</dd></div>
+						<div><dt>EXPERIENCIA</dt><dd id="statXP">—</dd></div>
+						<div><dt>IMÁN DE DATOS</dt><dd id="statMagnet">—</dd></div>
+						<div><dt>PROYECTILES POR TIRO</dt><dd id="statMulti">—</dd></div>
+						<div><dt>PERFORACIÓN</dt><dd id="statPierce">—</dd></div>
+						<div><dt>VELOCIDAD DEL PROYECTIL</dt><dd id="statProjectile">—</dd></div>
+						<div><dt>ESCUDO ACTIVO</dt><dd id="statShield">—</dd></div>
+					</dl>
 				</section>
 				</div>
 				<div class="clock-tower">
@@ -171,26 +179,26 @@
 		<footer class="hangar-footer">Hecho por <a href="https://github.com/espinosa-dev">espinosadev <svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.24.49-2.71-.95-2.71-.95-.37-.94-.89-1.19-.89-1.19-.73-.5.06-.49.06-.49.8.06 1.22.83 1.22.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.79-.2-3.68-.9-3.68-3.96 0-.88.31-1.59.83-2.15-.08-.21-.36-1.02.08-2.12 0 0 .68-.22 2.2.82A7.6 7.6 0 0 1 8 3.83c.68 0 1.35.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.91.08 2.12.51.56.83 1.27.83 2.15 0 3.07-1.88 3.76-3.68 3.96.29.25.55.74.55 1.49v2.21c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg></a></footer>
 	</main>
 	<script src="game/pixel-art.js"></script>
-	<script src="game/mob-art.js?v=enemy-reinforcements"></script>
+	<script src="game/mob-art.js?v=crew-support"></script>
 	<script src="game/boss-art.js"></script>
-	<script src="game/suits.js?v=stellar-expedition"></script>
-	<script src="game/pilots.js?v=pilot-roster"></script>
-	<script src="game/sprite-art.js?v=pilot-roster"></script>
+	<script src="game/suits.js?v=crew-recruitment"></script>
+	<script src="game/pilots.js?v=crew-recruitment"></script>
+	<script src="game/sprite-art.js?v=crew-recruitment"></script>
 	<script src="game/ship-art.js"></script>
 	<script src="game/ship-encounters.js?v=enemy-reinforcements"></script>
 	<script src="game/world.js?v=stellar-expedition"></script>
-	<script src="game/combat-art.js?v=enemy-reinforcements"></script>
-	<script src="game/enemies.js?v=crew-sync"></script>
-	<script src="game/skills.js?v=skill-exclusions"></script>
-	<script src="game/ability-art.js?v=ton618"></script>
-	<script src="online/snapshot.js?v=crew-sync"></script>
+	<script src="game/combat-art.js?v=crew-support"></script>
+	<script src="game/enemies.js?v=large-waves"></script>
+	<script src="game/skills.js?v=crew-recruitment"></script>
+	<script src="game/ability-art.js?v=crew-recruitment"></script>
+	<script src="online/snapshot.js?v=large-waves"></script>
 	<script src="online/lan.js"></script>
-	<script src="online/cloud.js?v=crew-sync"></script>
+	<script src="online/cloud.js?v=crew-recruitment"></script>
 	<script src="ui/missions.js?v=orbital-loadout"></script>
-	<script src="ui/hangar.js?v=pilot-roster"></script>
-	<script src="ui/attract.js"></script>
+	<script src="ui/hangar.js?v=hangar-nav"></script>
+	<script src="ui/attract.js?v=crew-recruitment"></script>
 	<script src="game/darkness.js?v=stellar-expedition"></script>
-	<script src="game/game.js?v=pilot-roster"></script>
+	<script src="game/game.js?v=crew-support"></script>
 </body>
 
 </html>

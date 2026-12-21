@@ -11,7 +11,7 @@ a{color:#8cffdb} canvas{image-rendering:pixelated}
 <h1>Láminas de NEON SURVIVOR</h1>
 <p>Arte ampliado directamente desde los renderizadores del juego. Para regenerar los archivos del README, guarda cada lámina y sustituye su WebP.</p>
 <a id="best-download" download="bestiario.webp">Descargar bestiario</a>
-<canvas id="best" role="img" aria-label="Seis jefes y veinte enemigos y minijefes de NEON SURVIVOR"></canvas>
+<canvas id="best" role="img" aria-label="Seis jefes y veinticuatro enemigos y minijefes de NEON SURVIVOR"></canvas>
 <a id="suits-download" download="taquilla.webp">Descargar lámina de taquilla</a>
 <canvas id="suits" role="img" aria-label="Los trajes, colores, estampados y perfiles del piloto"></canvas>
 <script src="../../public/game/mob-art.js"></script>
@@ -78,7 +78,7 @@ function scan(c,x,y,w,col) {
 }
 function coverBest() {
   const {cvs,c}=setup('best',1450);
-  plate(c,cvs.height,'01','Bestiario del Vacío','Rupturas, Espejo Celeste y encuentros estelares · 17 enemigos de oleada y tres minijefes.');
+  plate(c,cvs.height,'01','Bestiario del Vacío','Rupturas, Espejo Celeste y encuentros estelares · 21 enemigos de oleada y tres minijefes.');
   separator(c,170,'JEFES','01–06   /   RUPTURAS, ETERNIDAD Y CUERPOS CELESTES');
   const bosses=[
     ['guardian','Guardián del Horizonte','RUPTURA  /  ATAQUE FRONTAL','#ffa66d'],
@@ -104,7 +104,7 @@ function coverBest() {
       mono(c,detail,mid,y+202,12,color,'center');
     });
   }
-  separator(c,655,'ENEMIGOS DE OLEADA Y MINIJEFES','E-01–17   /   M-01–03');
+  separator(c,655,'ENEMIGOS DE OLEADA Y MINIJEFES','E-01–21   /   M-01–03');
   const enemies=[
     ['drone','Dron','#ff678e'],['runner','Corredor','#ff4fa6'],['tank','Tanque','#a481ff'],
     ['shooter','Tirador','#ffbd64'],['splitter','Divisor','#8ced7b'],['charger','Cargador','#ff7652'],
@@ -112,14 +112,16 @@ function coverBest() {
     ['pincher','Pinza','#fa92ff'],['bomber','Bombardero','#ff9a42'],['venom','Venenoso','#b8f957'],
     ['seeker','Rastreador','#83f2fb'],['miner','Minador','#ffcf73'],['arc','Arco','#aca8ff'],
     ['harrier','Hostigador','#fc83ad'],['pulse','Pulsador hostil','#ff7291'],
+    ['medic','Hemocelda','#78ffad'],['projector','Proyector de campo','#83cbff'],
+    ['sweeper','Barrendero','#ff997c'],['twister','Centella','#eabaff'],
     ['herald','Heraldo','#ff72bc'],['reaver','Segador','#ff9258'],['oracle','Oráculo','#aff5ff']
   ];
   {
-    const [w,X]=columns(5);
+    const [w,X]=columns(6);
     enemies.forEach(([key,name,color],i)=>{
-      const x=X(i%5), y=687+Math.floor(i/5)*177, h=165, elite=i>=17, newMob=i>=9&&!elite;
+      const x=X(i%6), y=687+Math.floor(i/6)*177, h=165, elite=i>=21, newMob=i>=9&&!elite;
       const eid=String(i+1).padStart(2,'0');
-      glowCard(c,x,y,w,h,color,{special:elite,id:elite?'M-0'+(i-16):'E-'+eid,mark:elite?'MINIJEFE':newMob?'REFUERZO':''});
+      glowCard(c,x,y,w,h,color,{special:elite,id:elite?'M-0'+(i-20):'E-'+eid,mark:elite?'MINIJEFE':newMob?'REFUERZO':''});
       const mid=x+w/2;
       scan(c,mid,y+121,83,color);
       if(!Art.drawMob(c,key,mid,y+75,113)) throw Error('Sprite ausente: '+key);

@@ -32,7 +32,10 @@ Capturas del juego actual en Chrome, tomadas en partidas de prueba.
 
 [![Lámina de NEON SURVIVOR con 17 enemigos, 3 minijefes y 6 jefes principales.](docs/media/bestiario.webp)](docs/media/bestiario.webp)
 
-**Jefes principales:** Guardián del Horizonte, Núcleo del Vacío, La Oscuridad, Corazón de la Supernova, Serpiente del Centro Galáctico y La Eternidad. **Minijefes:** Heraldo, Segador y Oráculo; sus variantes de invocación son la Matriz del Eco y el Forjador del Vacío. **Enemigos:** Dron, Corredor, Tanque, Tirador, Divisor, Cargador, Francotirador, Sanguijuela y Centinela. Ocho refuerzos van apareciendo durante el vuelo: Pinza, Bombardero, Venenoso, Rastreador, Minador, Arco, Hostigador y Pulsador hostil. Consulta sus patrones en la [guía de enemigos](docs/GUIA_ENEMIGOS.md).
+**Jefes principales:** Guardián del Horizonte, Núcleo del Vacío, La Oscuridad, Corazón de la Supernova, Serpiente del Centro Galáctico y La Eternidad. **Minijefes:** Heraldo, Segador y Oráculo; sus variantes de invocación son la Matriz del Eco y el Forjador del Vacío. **Enemigos:** Dron, Corredor, Tanque, Tirador, Divisor, Cargador, Francotirador, Sanguijuela y Centinela. Doce refuerzos van apareciendo durante el vuelo: Pinza, Bombardero, Venenoso, Hemocelda, Rastreador, Proyector de campo, Minador, Arco, Barrendero, Hostigador, Centella y Pulsador hostil. Consulta sus patrones en la [guía de enemigos](docs/GUIA_ENEMIGOS.md).
+
+**Enemigos de apoyo.** Hemocelda cura enemigos heridos y el Proyector de campo concede un escudo temporal a un aliado. Los enlaces verdes y azules señalan al objetivo de apoyo. No funcionan con jefes ni se encadenan entre apoyos. Barrendero lanza una salva curva en espiral y Centella alterna el lado de sus tres proyectiles curvos.
+
 
 ### Trajes y personalización
 
@@ -42,19 +45,28 @@ Prueba sin gastar: mezcla el color de **casco, peto, botas y visor**, añade un 
 
 ### Pilotos
 
-La clase se elige gratis desde **Taquilla** antes de iniciar la partida. El aspecto del traje se puede seguir personalizando de forma independiente.
+**Explorador** viene incluido y conserva su progreso y todos sus trajes. Recluta a los otros cuatro en **Tienda → Reclutamiento**. Cada tirada cuesta **1.500 neones ganados jugando** y da uno de los pilotos que te faltan, sin duplicados. Las probabilidades se muestran antes de pagar (25 %, 33,33 %, 50 % y 100 % según los que falten). No hay compras con dinero real.
 
-| Piloto | Estilo | Habilidad inicial de clase |
-| --- | --- | --- |
-| **Explorador** | El piloto original, sin ventajas ni penalizaciones nuevas. | Ninguna adicional |
-| **Aurora** | Regeneración superior y curación a aliados en pie que estén cerca, a cambio de daño. | Nanocura |
-| **Bastión** | Más vida y blindaje, con un escudo más potente. A cambio se mueve más despacio. | Égida |
-| **Vector** | Más rápido y con un salto más largo, pero menos vida. | Salto iónico |
-| **Arpón** | Más daño y un rayo reforzado, a cambio de vida. | Rayo orbital |
+| Piloto | Habilidad innata | Arma de inicio | Suministro en partida |
+| --- | --- | --- | --- |
+| **Explorador** | Ninguna adicional | Bláster original | Botiquín |
+| **Aurora** | Red vital, cura a tripulantes vivos | Emisor de fotones | Célula vital, cura también a aliados próximos |
+| **Bastión** | Baluarte, escudo y empuje | Cañón de brecha | Placa reactiva, escudo temporal |
+| **Vector** | Postcombustión, impulso con estela dañina | Agujas de plasma | Impulsor, cadencia temporal |
+| **Arpón** | Ancla de caza, atrae blancos comunes | Lanza violeta | Núcleo perforante, perforación temporal |
 
-La elección se conserva por perfil en este navegador. Las mejoras permanentes se mantienen al cambiar de piloto. En **Mejoras** puedes pulsar varias veces para subir de nivel: el juego solo compra los niveles que puedes pagar y la cuenta confirma cada compra en orden.
+Desde **Taquilla → Ver pilotos y roles** puedes inspeccionar a todos y equipar a los que ya has reclutado. En teclado compartido, cada uno puede seleccionar su piloto. Los cuatro nuevos tienen **seis habilidades exclusivas**, formas, colores y estampados propios. Las ranuras, las exclusiones, el selector de arma, Autohabilidad y las ocho mejoras de cinco niveles se guardan **por piloto**; solo el saldo se comparte. Algunas mejoras son más potentes en su especialidad (p. ej., blindaje para Bastión y regeneración para Aurora).
 
-Formas: Original, Aerofilo, Bastión y Espectro. Estampados: Liso, Franja solar, Circuito, Constelación, Doble destello, Galones, Nebulosa y Zona de riesgo. Colores por pieza: Explorador, Brasa, Ion, Vacío, Aurora y Eclipse.
+[Ver las 24 habilidades nuevas con sus iconos y recargas](docs/PILOTOS.md).
+
+| Tienda · reclutamiento | Taquilla · flota |
+| --- | --- |
+| [![Ruleta con pilotos y probabilidades de reclutamiento](docs/media/actual/reclutamiento.webp)](docs/media/actual/reclutamiento.webp) | [![Fichas y apariencia independiente de los pilotos](docs/media/actual/pilotos-roster.webp)](docs/media/actual/pilotos-roster.webp) |
+
+[Ver la Taquilla en móvil](docs/media/actual/pilotos-movil.webp).
+
+
+Opciones de Explorador. Formas: Original, Aerofilo, Bastión y Espectro. Estampados: Liso, Franja solar, Circuito, Constelación, Doble destello, Galones, Nebulosa y Zona de riesgo. Colores por pieza: Explorador, Brasa, Ion, Vacío, Aurora y Eclipse.
 
 Abre [la fuente de las láminas](docs/media/render-atlas.html) en tu navegador para regenerarlas con los sprites del juego.
 
@@ -62,11 +74,11 @@ Abre [la fuente de las láminas](docs/media/render-atlas.html) en tu navegador p
 
 ### Hangar
 
-El mapa animado de fondo muestra al piloto con su traje equipado. A la derecha está la consola del hangar: **Tienda**, **Taquilla**, **Mejoras**, **Misiones**, **Ranking** y **Partidas**. En móvil se reparten en dos filas. **Cuenta** y **Ajustes** también abren su contenido dentro del mismo recuadro. Pulsa de nuevo la sección activa o pulsa **Esc** para plegarla. La sala de cooperativo en red sí tiene un diálogo propio.
+El mapa animado de fondo muestra el piloto equipado. **Jugar** abre la portada centrada con los modos individual, teclado compartido y red. La barra superior izquierda lleva a **Tienda**, **Taquilla**, **Mejoras**, **Misiones**, **Ranking** o **Partidas**. El saldo, **Cuenta** y **Ajustes** quedan arriba a la derecha. Cada módulo usa el espacio central completo y **Esc** vuelve a la portada. Las salas en red siguen abriéndose en un diálogo propio.
 
 | Módulo | Qué encontrarás |
 | --- | --- |
-| Tienda | Conjuntos y acceso a la taquilla para probártelos. El especial **Nochebuena** se desbloquea por **2.000 neones**. El saldo global de neones se ve arriba junto a la cuenta. |
+| Tienda | Ruleta de reclutamiento sin repetidos y conjuntos de Explorador. Acceso a la taquilla para probártelos. El especial **Nochebuena** se desbloquea por **2.000 neones**. El saldo global de neones se ve arriba junto a la cuenta. |
 | Taquilla | Prueba el traje en la vista previa sin comprar ni equipar. Mezcla colores de casco, peto, botas y visor con un estampado y una forma del traje. Los cambios se acumulan en la vista previa; desbloquea con neones y equipa por separado. El traje original viene incluido. El piloto y los selectores quedan visibles mientras desplazas el catálogo. |
 | Mejoras | Consulta el piloto equipado y compra mejoras permanentes. Debajo de las habilidades iniciales puedes desbloquear «Elegir arma principal» por 10.000 neones. También puedes desbloquear «Autohabilidad» por 3.000 neones para lanzar las habilidades al terminar la recarga. Equipamiento e interruptor se aplican a la siguiente partida; cambiar después es gratis. También puedes desbloquear **Exclusión 1** y **Exclusión 2** para quitar habilidades del sorteo de la próxima partida. |
 | Misiones | Solo contratos diarios y semanales. Reclama los neones desde el hangar. Los premios de antiguas misiones permanecen en el perfil. |
@@ -74,11 +86,27 @@ El mapa animado de fondo muestra al piloto con su traje equipado. A la derecha e
 | Partidas | Registro privado de las 10 últimas partidas con daño, tiempo, neones y resultado. |
 | Ajustes | Controles, sonido, calidad gráfica, vibración de cámara y pantalla completa. |
 
+### Presión de oleadas y experiencia
+
+Las oleadas normales duran 33 segundos. La frecuencia prevista sigue en **×1,75** respecto al equilibrio anterior; **el tope simultáneo** se cuadruplica sobre el último ajuste. El tope no es el número de enemigos que aparecen de golpe: solo detiene nuevas apariciones cuando se alcanza. No cambia la vida individual de los enemigos ni los límites de La Eternidad.
+
+| Oleada | Frecuencia individual antes → ahora | 1 jugador | 2 jugadores | 3 jugadores | 4 jugadores |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1,25/s → 2,19/s | 228 | 456 | 684 | 912 |
+| 5 | 4,80/s → 8,40/s | 368 | 736 | 1.104 | 1.472 |
+| 10 | 10,44/s → 18,27/s | 484 | 968 | 1.452 | 1.936 |
+| 20 | 17,67/s → 30,92/s | 592 | 1.184 | 1.776 | 2.368 |
+| 37 | final del mapa normal | 648 | 1.296 | 1.944 | 2.592 |
+
+[Tope de enemigos en las 37 oleadas, por tamaño de tripulación (CSV)](docs/TOPES_OLEADAS.csv).
+
+Los tres primeros ascensos conservan su coste; a partir del nivel 4 se pide aproximadamente un 12 % más de XP, con el redondeo del juego. En oleadas normales, los grupos de refuerzo añadidos dan menos XP desde ese mismo nivel. Las arenas especiales mantienen su propio ritmo.
+
 ### Habilidades y armas en píxeles
 
 <!-- ABILITIES-START -->
 
-Las **20 habilidades activas** tienen cuatro rangos. La última columna indica la recarga base, sin reducciones de rango ni del piloto.
+Las **20 habilidades activas de Explorador** tienen cuatro rangos. Cada piloto especialista accede a su catálogo exclusivo, no a estas habilidades. La última columna indica la recarga base, sin reducciones de rango ni del piloto.
 
 | Icono | Habilidad | Qué hace | Recarga base |
 | :---: | --- | --- | ---: |
@@ -131,13 +159,13 @@ Las armas de abordaje aparecen a la izquierda de las habilidades cuando se equip
 | Elegir mejora | 1–3 o clic | 1–3 o clic | Menú compartido |
 | Pausa | Esc; solo el anfitrión en red | Esc | Esc |
 
-El disparo es automático. En cooperativo cada piloto tiene su propia EXP, nivel, habilidades, vida y recargas. El último impacto de una baja da EXP al piloto que lo hizo, y los cristales y satélites dan EXP a quien los recoge o reclama. Si varios suben de nivel a la vez, eligen en paralelo; al confirmar, aparece el nombre de quien todavía tiene una elección pendiente. En el mismo teclado la vista se divide al separarse y se vuelve a unir al acercarse. Acércate unos dos segundos a un aliado caído para reanimarlo.
+El disparo es automático. En cooperativo cada piloto tiene su propia EXP, nivel, habilidades, vida y recargas. El panel vertical muestra daño, regeneración, blindaje, cadencia, velocidad, recarga, XP, alcance del imán, proyectiles, perforación y escudo. Los indicadores de agujeros negros y núcleos no cubren la barra de habilidades. El último impacto de una baja da EXP al piloto que lo hizo, y los cristales y satélites dan EXP a quien los recoge o reclama. Si varios suben de nivel a la vez, eligen en paralelo; al confirmar, aparece el nombre de quien todavía tiene una elección pendiente. En el mismo teclado la vista se divide al separarse y se vuelve a unir al acercarse. Acércate unos dos segundos a un aliado caído para reanimarlo.
 
 ### Progresión y objetivos de una run
 
 - **Supervivencia.** El mapa sin bordes se divide en cuatro biomas cuyo color se funde al cruzar los ejes. Los meteoritos y planetas bloquean el paso; los escasos soles y agujeros de gusano atraen al piloto si entra en su halo y hacen más daño cerca del núcleo. Los agujeros de gusano no teletransportan. Hay un satélite garantizado cerca del inicio y otros dispersos por el mapa. Quédate dentro de su alcance 1,8 s seguidos para conseguir XP y hasta 28 HP de curación. Si te alejas, el progreso se reinicia; una vez reclamado desaparece para esa run.
 - **Habilidades.** Empiezas con cuatro ranuras. Las dos primeras pueden llevar una habilidad inicial si las desbloqueas por 3.000 y 6.000 neones y las eliges desde Mejoras. Aprendizaje aumenta la XP y el Imán mejora su recogida. Las primeras cuatro subidas permiten completar el equipo y, después, aparecen cartas de habilidad en niveles alternos. Cada elección incluye al menos dos mejoras pasivas o de arma y como máximo una habilidad. Disparo múltiple, munición perforante y aceleración de proyectiles se ganan durante la partida. Derrotar enemigos da XP directa además de los cristales. No puedes reemplazar una habilidad durante una partida: puedes subirla de rango o fusionarla. Configura tus exclusiones en el hangar antes de despegar. Cada habilidad puede alcanzar el rango 4; el gris de la ranura muestra la recarga y el borde azul indica que todos sus efectos están al máximo. Una recarga nunca baja de 2 s. Los orbes orbitan al piloto también en movimiento.
-- **Mejoras de partida.** Necesitas menos XP para subir. Daño, vida máxima, velocidad, regeneración, imán, recarga, cadencia, armadura y ganancia de XP se pueden mejorar repetidamente, pero solo en la run actual. Las mejoras usan las estadísticas iniciales del piloto como base. Cada Casco Reforzado reduce un 8 % del daño que todavía te llegaba; la protección acumulada nunca da inmunidad.
+- **Mejoras de partida.** Daño, vida máxima, velocidad, regeneración, imán, recarga, cadencia, armadura y ganancia de XP se pueden mejorar repetidamente, pero solo en la run actual. Las mejoras usan las estadísticas iniciales del piloto como base. Cada Casco Reforzado reduce un 8 % del daño que todavía te llegaba; la protección acumulada nunca da inmunidad.
 - **Rupturas.** El reloj cuenta tiempo activo en el mapa principal y el combate final, no pausas, elecciones ni arenas de agujero negro. Puede aparecer un portal por el temporizador de 3:05 o antes si alcanzas el nivel requerido, respetando al menos dos minutos entre apariciones. Si queda fuera de cámara, verás una flecha con su distancia. En la arena tienes 90 s para derrotar al jefe: recoge su núcleo de XP, elige tus mejoras y vuelve al punto de entrada. Si tienes al menos dos ranuras compatibles, elige tú qué pareja fusionar. La fusión irreversible conserva sus rangos, libera una ranura y combina hasta cuatro efectos, visibles en una cuadrícula 2×2. Si no vences a tiempo o cae todo el equipo, vuelves al mapa sin el botín y la run continúa.
 - **Encuentros estelares.** Una vez por mapa, TON 618 lleva a La Oscuridad; Betelgeuse, al Corazón de la Supernova; y Sagitario A*, a la Serpiente del Centro Galáctico. Sus focos son mucho mayores que los peligros ordinarios. Acércate a la señal para descubrirlos; en cada duelo hay que vencer para volver al mapa. Si cae toda la tripulación, acaba la partida. El [atlas](docs/ATLAS_DEL_ESPACIO.md#sol-agujero-de-gusano-y-ton-618) explica los ataques.
 - **Telemetría.** Debajo de HP y XP puedes ver el daño del arma, regeneración, armadura, cadencia, velocidad, recarga, ganancia de XP y multidisparo. La pausa añade daño infligido y recibido, tiempo, daño a La Eternidad y el resto de datos del vuelo. Partidas guarda las 10 más recientes y muestra el minuto de victoria sobre La Eternidad cuando la derrotas.
@@ -206,6 +234,8 @@ Prepara y prueba el flujo primero en proyectos de **desarrollo**:
    14. [`202612200003_auto_skill.sql`](supabase/migrations/202612200003_auto_skill.sql): Autohabilidad.
    15. [`20261220145216_run_history.sql`](supabase/migrations/20261220145216_run_history.sql): historial privado y ranking por partida.
    16. [`20261220150341_skill_exclusions.sql`](supabase/migrations/20261220150341_skill_exclusions.sql): dos exclusiones permanentes por piloto.
+   17. [`202612210001_ton_cosmetic.sql`](supabase/migrations/202612210001_ton_cosmetic.sql): trofeo Horizonte Oscuro para la cuenta.
+   18. [`202612210002_pilot_roster.sql`](supabase/migrations/202612210002_pilot_roster.sql): reclutamiento y configuraciones por piloto; aplica esta migración antes de publicar para habilitar las cuentas online.
 2. En **Realtime Settings**, deshabilita **Allow public access** solo en el proyecto dedicado. Las salas online usan canales privados autorizados para hasta cuatro integrantes.
 3. Importa el repositorio en Vercel o usa un despliegue de prueba. [`vercel.json`](vercel.json) usa `npm ci`, `npm run build` y publica `dist/`. Configura `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en el entorno correspondiente. Usa solo una clave publicable, nunca `service_role` ni una clave secreta.
 4. Abre el **mismo despliegue** en dos a cuatro perfiles, inicia sesión con usuarios diferentes y elige **Cooperativo en red → Internet**. Comparte el enlace y el código de seis caracteres. El anfitrión ocupa la primera plaza; las otras tres muestran el nombre y el aspecto equipado de cada piloto conectado. La partida puede empezar con dos, tres o cuatro y se cierra a nuevos jugadores al iniciarla.

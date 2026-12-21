@@ -176,3 +176,25 @@
 @media(min-width:1000px){.pilot-metrics dl{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:450px){.pilot-metrics dl div{padding:2px 3px;letter-spacing:0}.pilot-metrics h2{padding:3px;letter-spacing:0}.pause-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-height:500px){.pause-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.pilot-metrics dl div{padding:1px 3px}.pause-metrics div{padding:4px}}
+
+/* Pilot telemetry: vertical pixel readout, kept below the two vital bars. */
+.game-screen .pilot-metrics{width:min(100%,238px)}
+.game-screen .pilot-metrics h2{padding:5px 7px;letter-spacing:.055em}
+.game-screen .pilot-metrics dl{grid-template-columns:1fr;font-size:clamp(7px,.70vw,11px);line-height:1.15}
+.game-screen .pilot-metrics dl div{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px;padding:3px 6px;border:0;border-bottom:1px solid #26384c70}
+.game-screen .pilot-metrics dl div:nth-child(even){background:#131e30}
+.game-screen .pilot-metrics dd{color:#e5fff9;text-align:right;white-space:nowrap}
+.game-screen .pilot-metrics dt{overflow-wrap:anywhere;letter-spacing:0}
+.game-screen .pilot-metrics #statMagnet{color:#f9daac}
+.game-screen .neon-portal-marker{max-width:min(184px,calc(100% - 20px));overflow:hidden;text-overflow:ellipsis}
+.game-screen .neon-portal-marker.is-direction{letter-spacing:.025em}
+@media(max-width:500px){
+    .game-screen .pilot-metrics dl{font-size:7px}
+    .game-screen .pilot-metrics dl div{grid-template-columns:1fr;gap:1px;padding:2px 3px}
+    .game-screen .pilot-metrics dd{text-align:left}
+}
+@media(max-height:520px){
+    .game-screen .pilot-metrics dl{grid-template-columns:1fr}
+    .game-screen .pilot-metrics dl div{padding-block:1px}
+    .game-screen .pilot-metrics dd{white-space:normal}
+}

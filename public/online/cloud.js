@@ -207,6 +207,8 @@
     window.NeonCloud = {
         ready, status, beginRun, run, unlockTon, open, signIn, signUp, signOut, requestSupport,
         captureRun: () => { const held = ticket; return result => run(result, held); },
+        drawPilot: () => rpc('neon_draw_pilot'), selectPilot: (seat,id) => rpc('neon_select_pilot',{ p_seat: seat, p_pilot: id }),
+        configurePilot: (id,action,slot=null,value=null) => rpc('neon_configure_pilot',{ p_pilot: id, p_action: action, p_slot: slot == null ? null : String(slot), p_value: value }),
         history: () => rpc('neon_run_history'), flightOwner: () => session?.user?.id || null, profile: () => rpc('neon_profile'), setPrimaryWeapon: weapon => rpc('neon_primary_weapon', { p_weapon: weapon }), setAutoSkill: enabled => rpc('neon_auto_skill', { p_enabled: enabled }), buySkillExclusion: slot => rpc('neon_buy_skill_exclusion',{ p_slot: slot }), setSkillExclusion: (slot,skill) => rpc('neon_set_skill_exclusion',{ p_slot: slot, p_skill: skill }), buyTraining: item => rpc('neon_buy_training', { p_item: item }), selectStarter: (slot,id) => rpc('neon_select_starter', { p_slot: slot, p_skill: id }), buySuit: (slot,value) => rpc('neon_suit_buy', { p_slot: slot, p_value: value }), equipSuit: (slot,value) => rpc('neon_suit_equip', { p_slot: slot, p_value: value }), buy: item => rpc('neon_buy', { p_item: item }), equip: skin => rpc('neon_equip', { p_skin: skin }), claim: mission => rpc('neon_claim', { p_mission: mission }), ranking: () => rpc('neon_rankings', {}, false)
     };
 })();

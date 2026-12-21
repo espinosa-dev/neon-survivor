@@ -36,6 +36,15 @@ Si solo quieres que salga como minijefe invocado, usa `Infinity, 0` en los dos �
 | 12:20 | Hostigador | Hace una pasada rápida y, al acabar, dispara dos ráfagas hacia atrás. |
 | 14:00 | Pulsador hostil | Enciende un aviso circular y dispara ocho pulsos en todas direcciones. Colócate entre trayectorias. |
 
+| Desde | Nuevo refuerzo | Ataque y lectura visual |
+| --- | --- | --- |
+| 3:36 | Hemocelda | Enlaza a un enemigo herido con rayos verdes cortos y marca una cruz de curación. Elimina al sanador o a su objetivo antes de que termine el aviso. |
+| 5:03 | Proyector de campo | Marca a un aliado con un enlace azul y le coloca un escudo hexagonal que dura hasta cuatro segundos. Se rompe con daño y no se acumula. |
+| 8:30 | Barrendero | Dibuja un círculo antes de lanzar siete disparos que se curvan hacia el mismo lado. Busca un hueco ancho, no solo el más cercano. |
+| 11:30 | Centella | Avisa con una línea y dispara tres proyectiles arqueados, alternando el sentido de giro en cada ataque. |
+
+Los apoyos requieren proximidad, no afectan a jefes o minijefes y no se pueden apoyar entre sí. Cada objetivo acepta curación y escudos limitados, de modo que nunca recupera vida ni escudo indefinidamente.
+
 El Corazón de Cobre también aplica veneno durante dos segundos si alcanzan sus esporas; el Rayo Corrosivo mantiene sus tres segundos. Los efectos no se suman y un veneno débil no reemplaza una corrosión más fuerte.
 
 ## 2. Dibuja la silueta píxel a píxel

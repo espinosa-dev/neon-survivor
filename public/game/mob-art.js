@@ -326,5 +326,44 @@
         bolts(p,c.light,[[-12,-12],[12,-12],[-12,12],[12,12]]);
     }
 
-    window.NeonMobArt = Object.freeze({ drone, runner, tank, shooter, splitter, charger, sniper, leech, warden, pincher, bomber, venom, seeker, miner, arc, harrier, pulse, herald, reaver, oracle });
+    function medic(p) {
+        const c=hues.green;
+        for(const s of [-1,1]){
+            plate(p,mirror([[7,-4],[14,-14],[20,-10],[17,0],[20,12],[12,17],[8,11]],s),c.dark);
+            node(p,s*15,-4,4,c); seam(p,c.light,s*13,1,s*16,9);
+        }
+        plate(p,[[0,-20],[10,-15],[13,-7],[12,9],[6,16],[0,20],[-6,16],[-12,9],[-13,-7],[-10,-15]],c.metal);
+        p.ellipse(0,-1,8,7,OUT);p.rect(-2,-7,4,13,c.lamp);p.rect(-6,-3,13,4,c.lamp);p.dot(0,-1,WHITE);
+        bolts(p,c.light,[[-7,-9],[7,-9],[-5,10],[5,10]]);
+    }
+    function projector(p) {
+        const c=hues.blue;
+        for(const s of [-1,1]){
+            plate(p,mirror([[6,-13],[17,-20],[22,-15],[22,-1],[11,8],[6,4]],s),c.dark);
+            p.poly(mirror([[10,-12],[17,-17],[19,-13],[18,-3],[10,4]],s),c.metal);
+            seam(p,c.light,s*18,-13,s*17,-3);node(p,s*16,-9,3,c);
+        }
+        plate(p,[[0,-16],[11,-9],[12,3],[8,12],[0,21],[-8,12],[-12,3],[-11,-9]],c.metal);
+        p.poly([[0,-9],[7,-6],[6,6],[0,13],[-6,6],[-7,-6]],OUT);
+        seam(p,c.lamp,-5,-5,0,-8); seam(p,c.light,0,-8,5,-5); seam(p,c.lamp,-5,3,0,9); seam(p,c.light,0,9,5,3);
+        p.dot(0,0,WHITE);
+    }
+    function sweeper(p) {
+        const c=hues.ember;
+        plate(p,[[-20,-13],[-7,-20],[8,-20],[20,-11],[13,-3],[16,8],[9,16],[-5,19],[-20,11],[-16,4],[-20,-2]],c.dark);
+        p.poly([[-16,-12],[-5,-17],[6,-17],[15,-11],[10,-5],[2,-9],[-6,-7],[-14,-3]],c.metal);
+        p.poly([[-16,9],[-11,3],[-2,7],[9,5],[11,9],[5,14],[-5,16]],c.metal);
+        seam(p,c.light,-15,-12,-6,-16); seam(p,c.light,-11,11,-4,15); node(p,1,0,6,c);
+        bolts(p,c.lamp,[[-13,-7],[9,-11],[-10,7],[4,13]]);
+    }
+    function twister(p) {
+        const c=hues.violet;
+        plate(p,[[-18,-20],[-5,-14],[4,-16],[13,-22],[18,-15],[14,-5],[21,3],[19,12],[11,15],[3,12],[-3,20],[-12,22],[-13,14],[-7,6],[-17,2],[-21,-8]],c.dark);
+        p.poly([[-15,-16],[-5,-11],[4,-12],[13,-18],[15,-14],[11,-6],[1,-3],[-8,-5],[-16,-10]],c.metal);
+        p.poly([[0,3],[11,0],[17,3],[16,9],[9,11],[2,9],[-7,18],[-10,18],[-8,11]],c.metal);
+        seam(p,c.light,12,-16,11,-10); seam(p,c.light,8,6,14,7); node(p,0,-2,5,c);
+        bolts(p,c.lamp,[[-13,-8],[13,4],[-7,14],[11,-13]]);
+    }
+
+    window.NeonMobArt = Object.freeze({ drone, runner, tank, shooter, splitter, charger, sniper, leech, warden, pincher, bomber, venom, seeker, miner, arc, harrier, pulse, medic, projector, sweeper, twister, herald, reaver, oracle });
 })();

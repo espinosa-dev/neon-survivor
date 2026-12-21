@@ -93,8 +93,17 @@ test('wave density climbs throughout normal survival without runaway live popula
         }
         assert.deepEqual(E.stats('warden',19,600,n),E.stats('warden',19,600));
     }
-    assert.ok(E.wavePlan(1000,4).cap<=552);
-    assert.ok(rate(E.wavePlan(1000,4))<84);
+    for (const [i,solo] of waves.entries()) {
+        const previousInterval=.22+.58*Math.exp(-i*.21);
+        assert.ok(Math.abs(previousInterval/solo.interval-1.75)<1e-10);
+        const oldCap=Math.floor(Math.floor(48+90*(1-Math.exp(-i/10)))*1.20);
+        for(let n=1;n<=4;n++) assert.equal(E.wavePlan(i+1,n).cap,oldCap*4*n);
+    }
+    assert.equal(E.wavePlan(1).cap,228);
+    assert.equal(E.wavePlan(37).cap,648);
+    assert.equal(E.wavePlan(37,4).cap,2592);
+    assert.ok(E.wavePlan(1000,4).cap<=2656);
+    assert.ok(rate(E.wavePlan(1000,4))<146);
 });
 
 test('Eternity speeds up beyond the last phase, with two distinct summoner archetypes',()=>{
@@ -178,4 +187,66 @@ test('spatial separation resolves overlaps across negative cell borders without 
     assert.deepEqual(c,far);
     const d={x:-100,y:-100,r:15,hp:3}, e={...d};
     E.separateCrowd([d,e]);assert.equal(Math.hypot(d.x-e.x,d.y-e.y),30);
+});
+
+test('medics and projectors target an ordinary ally, telegraph and respect lifetime support caps', () => {
+    const make = (t,x=0)=>({ ...E.stats(t,1,0), t, x, y:0, r:14 });
+    const heal=make('medic'), second=make('medic',2), shield=make('projector',7), ally=make('tank',80);
+    ally.hp=ally.max*.3;
+    const minion=make('oracle',20), echo={...make('drone',9),echo:true};minion.hp=echo.hp=1;
+    const crowd=[heal,second,shield,ally,minion,echo];
+    const casts=[];
+    const tick=(e,dt)=>E.tickSupport(e,crowd,dt,(target,kind,color,amount)=>casts.push({target,kind,amount}));
+    tick(heal,.7); tick(second,.7); tick(shield,.7);
+    assert.deepEqual([heal.supportMark?.kind,shield.supportMark?.kind,second.supportMark],['heal','shield',undefined]);
+    assert.deepEqual([heal.supportMark.x,shield.supportMark.x],[80,80]);
+    assert.equal(casts.length,0);
+    tick(heal,.79);tick(shield,.94);
+    assert.ok(ally.hp > ally.max*.5 && ally.hp < ally.max);
+    assert.equal(minion.hp,1);assert.equal(echo.hp,1);
+    assert.ok(ally.enemyShield>0 && ally.shieldLeft===4);
+    assert.deepEqual(casts.map(e=>e.kind),['heal','shield']);
+    const firstShield=ally.enemyShield;
+    assert.deepEqual(E.absorbShield(ally,firstShield/2),{damage:0,absorbed:firstShield/2});
+    const result=E.absorbShield(ally,firstShield);
+    assert.ok(Math.abs(result.damage-firstShield/2)<1e-8 && !ally.enemyShield);
+    for(let i=0;i<8;i++){
+        ally.hp=ally.max*.2;
+        tick(heal,6);tick(heal,1);
+        tick(shield,6);tick(shield,1);tick(ally,5);
+    }
+    assert.ok(ally.healedByEnemy<=ally.max*.55+1e-8);
+    assert.ok(ally.shieldedByEnemy<=ally.max*.62+1e-8);
+    assert.equal(ally.enemyShield,undefined);
+});
+
+test('moving out or losing a target cancels enemy aid; new shooters curve without retargeting',()=>{
+    const a={...E.stats('medic',1,0),t:'medic',x:0,y:0};
+    const b={...E.stats('tank',1,0),t:'tank',x:130,y:0,hp:3};
+    E.tickSupport(a,[a,b],1);assert.ok(a.supportMark);
+    b.x=300;E.tickSupport(a,[a,b],1);assert.equal(b.hp,3);assert.equal(a.supportMark,undefined);
+    let hp=b.hp;b.x=70;E.tickSupport(a,[a,b],1);delete b.hp;E.tickSupport(a,[a],1);assert.equal(a.supportMark,undefined);b.hp=hp;
+    for(const id of ['sweeper','twister']){
+        const e={...E.stats(id,1,0),t:id,x:0,y:0}, bullets=[];
+        const step=dt=>E.steer(e,{dx:190,dy:0,d:190,dt},s=>bullets.push(s));
+        step(.01);assert.ok(e.wind>0);assert.equal(bullets.length,0);step(1);
+        assert.equal(bullets.length,id==='sweeper'?7:3);
+        const first=bullets[0], velocity=[first.vx,first.vy], speed=Math.hypot(...velocity);
+        E.stepShot(first,null,.25);
+        assert.notDeepEqual([first.vx,first.vy],velocity);assert.ok(Math.abs(Math.hypot(first.vx,first.vy)-speed)<1e-8);
+    }
+});
+test('a four-pilot saturated pile uses bounded separation and still displaces enemies',()=>{
+    let reads=0;
+    const count=E.wavePlan(37,4).cap, pile=Array.from({length:count},(_,i)=>{
+        let x=0;
+        return {id:i,hp:3,r:12,y:0,ph:i/73,get x(){reads++;return x;},set x(v){x=v;}};
+    });
+    let calls=0;
+    E.separateCrowd(pile,()=>calls++);
+    assert.ok(reads<count*60,'crowded bins must not reintroduce a quadratic scan');
+    assert.ok(calls>count/7&&calls<=count,'resolve colliders no more than once per tick');
+    const xs=pile.map(e=>e.x);
+    assert.ok(Math.max(...xs)-Math.min(...xs)>100);
+    assert.ok(xs.every(Number.isFinite));
 });

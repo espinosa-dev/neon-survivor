@@ -23,7 +23,7 @@ function fixture() {
 test('new skills enter the battle offer pool and have four distinct recharge/power ranks', () => {
     for (const id of extra) {
         const slots = skills.create();
-        const ids = Object.keys(skills.catalog), i = ids.indexOf(id);
+        const ids = skills.poolFor("explorer"), i = ids.indexOf(id);
         assert.equal(skills.battleOffer(slots, 2, () => (i + .5) / ids.length).id, id);
         assert.equal(skills.acquire(slots, id), true);
         let last = Infinity, power = 0;
@@ -47,7 +47,7 @@ test('normalizes at most two saved exclusions without filling skipped or invalid
 });
 test('filters exclusions before choosing new offers and ignores rank-ups of blocked IDs', () => {
     const slots = skills.create();
-    const ids = Object.keys(skills.catalog), allowed = ids.slice(2);
+    const ids = skills.poolFor("explorer"), allowed = ids.slice(2);
     for (const [i,id] of allowed.entries())
         assert.equal(skills.battleOffer(slots, 2, () => (i + .5) / allowed.length, ids.slice(0,2)).id, id);
     for (const id of ['dash','nova','cryo','aegis']) assert.ok(skills.acquire(slots, id));
@@ -114,4 +114,61 @@ test('Cruz sideral fires all directions, RelÃ© leaves own fused slot alone, ArpÃ
     f.c.boss = target; const x = target.x;
     assert.ok(f.run('harpoon', 4)); assert.equal(target.x, x);
     assert.equal(f.run('nova'), false, 'existing casts remain dispatched by game.js');
+});
+test('the five pilots have disjoint pools and all class offers rank to four',()=>{
+    const classes=['explorer','aurora','bastion','vector','harpoon'], ids=new Set();
+    for(const pilot of classes){
+        const pool=skills.poolFor(pilot), own=skills.innate(pilot);
+        assert.ok(pool.length>=6);
+        for(const [i,id] of pool.entries()){
+            assert.equal(ids.has(id),false);ids.add(id);
+            const slots=skills.create();
+            assert.equal(skills.battleOffer(slots,2,()=> (i+.5)/pool.length,null,pilot).id,id);
+            assert.ok(skills.acquire(slots,id));
+            for(let rank=1;rank<=4;rank++){
+                assert.equal(skills.rank(slots[0],id),rank);
+                assert.equal(skills.upgrade(slots,id),rank<4);
+            }
+        }
+        if(own){
+            assert.equal(skills.normalizeExclusions([own,pool[1]],pilot)[0],null);
+            assert.equal(skills.normalizeExclusions([own,pool[1]],pilot)[1],pool[1]);
+            const picks=Array.from({length:16},(_,i)=>skills.battleOffer(skills.create(),2,()=>i/16,[own,pool[1]],pilot).id);
+            assert.ok(picks.includes(own));assert.ok(!picks.includes(pool[1]));
+        }
+    }
+    assert.equal(ids.size,Object.keys(skills.catalog).length);
+});
+test('all 24 exclusive effects produce useful local or remote-replicated combat output',()=>{
+    for(const role of ['aurora','bastion','vector','harpoon']) for(const id of skills.poolFor(role)){
+        const f=fixture(),t=foe(150,0), a={x:22,y:2,r:12,hp:30,max:100,corrosion:{left:2}};
+        f.c.target=t; f.c.foes.push(t,foe(65,0));f.c.allies.push(a);
+        f.p.corrosion={left:2};f.p.paralyzed=4;f.p.dirX=1;
+        f.c.bullets.push({x:15,y:4,vx:-40,vy:0},{x:900,y:4,vx:-40,vy:0});
+        skills.acquire(f.p.slots,id);skills.acquire(f.p.slots,skills.poolFor(role).find(i=>i!==id));f.p.slots[1].left=12;
+        assert.ok(f.run(id,1),id);
+        assert.ok(f.p.hp>40||f.p.inv>0||f.p.shield>0||f.p.x!==0||f.p.y!==0||f.p.paralyzed===0||a.hp>30||a.shield>0||t.x!==150||f.c.projectiles.length||f.seen.hits.length||f.seen.shots.length,id);
+        assert.ok(f.c.rings.length||f.c.projectiles.length||f.seen.hits.length||f.seen.shots.length,id);
+        assert.ok(f.c.projectiles.every(b=> b.owner===f.p.id && b.d>0),id);
+    }
+});
+test('class signatures act like their roles rather than renaming the starter skills',()=>{
+    const a=fixture(), near={x:40,y:0,hp:25,max:100}, far={...near,x:460}, out={...near,hp:0};
+    a.c.allies.push(near,far,out);
+    assert.ok(a.run('aurora_lattice',4)); assert.ok(near.hp>60);assert.equal(far.hp,25);assert.equal(out.hp,0);
+    const b=fixture(), threat=foe(95,0), echo=foe(50,0,{echo:true});
+    b.c.foes.push(threat,echo);b.run('bastion_bulwark',4);
+    assert.ok(b.p.shield>80);assert.ok(threat.x>95);assert.equal(echo.x,50);
+    const v=fixture(), cross=foe(27,0);v.p.dirX=1;v.c.solid=x=>x>=54;v.c.foes.push(cross);v.run('vector_afterburn',4);
+    assert.ok(v.p.x>=40&&v.p.x<54);assert.ok(v.seen.hits.some(h=>h.entity===cross));
+    const h=fixture(), hunted=foe(500,0);h.c.target=hunted;h.c.foes.push(hunted);h.c.solid=x=>x<390;h.run('harpoon_tether',4);
+    assert.ok(hunted.x<500&&hunted.x>=390);assert.ok(h.seen.hits[0].value>85);
+    h.c.boss=hunted;const x=hunted.x;h.run('harpoon_tether',4);assert.equal(hunted.x,x);
+});
+
+test('the first three XP thresholds are unchanged, then the curve requires about 12% more',()=>{
+    for(let n=0;n<50;n++) {
+        const prior=4+Math.floor(n*1.65)+Math.max(0,n-29)*2;
+        assert.equal(skills.xpForLevel(n+1),n<3?prior:Math.round(prior*1.12));
+    }
 });

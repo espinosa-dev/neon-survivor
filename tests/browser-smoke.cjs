@@ -293,25 +293,49 @@ async function main() {
         }
         if (process.env.NEON_PILOTS_TEST) {
             const base = 'http://127.0.0.1:' + serverPort + '/';
-            await h.viewport(1024,760); await h.visit(base);
-            assert.equal(await h.js("window.NeonHangar.loadout().pilotClass"),'explorer');
-            await h.js("document.querySelector('[data-panel=locker]').click(); [...document.querySelectorAll('button')].find(x=>x.textContent==='Cambiar piloto').click()");
+            const click = label => h.js("[...document.querySelectorAll('#hangarBody button')].find(x=>x.textContent===" + JSON.stringify(label) + " || x.getAttribute('aria-label')===" + JSON.stringify(label) + ").click()");
+            await h.viewport(1200,810); await h.visit(base);
+            assert.equal(await h.js("NeonHangar.loadout().pilotClass"),'explorer');
+            await h.js("localStorage.setItem('neon-survivor.hangar.local.v1', JSON.stringify({profile:{neons:4500}}))");
+            await h.visit(base);
+            await h.js("document.querySelector('[data-panel=shop]').click()");
+            assert.equal(await h.js("document.querySelectorAll('.recruit-odds li').length"),4);
+            assert.ok(await h.js("getComputedStyle(document.querySelector('.recruit-disc')).backgroundImage.startsWith('conic-gradient')"));
+            assert.ok(await h.js("document.querySelector('.recruit-odds').textContent.includes('1 de 4 · 25 %')"));
+            if(process.env.NEON_PILOTS_PREVIEW) await h.shot(process.env.NEON_PILOTS_PREVIEW+'-tienda.png');
+            await h.js("Math.random=()=>0");
+            await click('Reclutar un piloto por 1.500 neones');
+            await until(()=>h.js("document.querySelector('.recruit-reveal b')?.textContent==='Aurora'"),'primera revelación de reclutamiento');
+            assert.equal(await text(h,'wallet'),'3.000');
+            assert.ok(await h.js("document.querySelector('.recruit-wheel').getAttribute('aria-label').includes('Aurora')"));
+            await click('Reclutar un piloto por 1.500 neones');
+            await until(()=>h.js("document.querySelector('.recruit-reveal b')?.textContent==='Bastión'"),'segundo piloto sin duplicado');
+            assert.equal(await h.js("document.querySelectorAll('.recruit-odds li').length"),2);
+            if(process.env.NEON_PILOTS_PREVIEW) { await delay(550); await h.shot(process.env.NEON_PILOTS_PREVIEW+'-revelado.png'); }
+            await click('Ver piloto');
             assert.equal(await h.js("document.querySelectorAll('.pilot-class-card').length"),5);
             await h.viewport(380,700);
             assert.ok(await h.js("[...document.querySelectorAll('.pilot-class-card')].every(e=>e.getBoundingClientRect().right<=innerWidth)"));
-            await h.viewport(1024,760);
-            await h.js(`document.querySelector('[aria-label="Equipar Aurora"]').click()`);
-            assert.equal(await h.js("window.NeonHangar.loadout().pilotClass"),'aurora');
-            await h.js(`[...document.querySelectorAll('button')].find(x=>x.textContent==='Segundo jugador local').click(); document.querySelector('[aria-label="Equipar Bastión"]').click()`);
+            if(process.env.NEON_PILOTS_PREVIEW) await h.shot(process.env.NEON_PILOTS_PREVIEW+'-roster-mobile.png');
+            await h.viewport(1200,810);
+            await click('Ver ficha de Vector');
+            assert.ok(await h.js("document.querySelector('.class-appearance-preview').textContent.includes('BLOQUEADO') && ![...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Equipar Vector')"));
+            await click('Ver ficha de Aurora');
+            await click('Equipar Aurora');
+            await until(()=>h.js("NeonHangar.loadout().pilotClass==='aurora'"),'Aurora equipada');
+            assert.ok(await h.js("document.querySelector('.class-appearance-preview .pilot-kit').textContent.includes('Emisor de fotones · Técnica: Red vital')"));
+            const portrait=await h.js("document.querySelector('.class-appearance-preview canvas').toDataURL()");
+            await click('Sakura');
+            await until(()=>h.js("NeonHangar.loadout().pilotLook.color==='sakura'"),'color del piloto equipado');
+            assert.notEqual(await h.js("document.querySelector('.class-appearance-preview canvas').toDataURL()"),portrait);
+            await click('Segundo jugador local');await click('Ver ficha de Bastión');await click('Equipar Bastión');
+            await until(()=>h.js("NeonHangar.loadout(1).pilotClass==='bastion'"),'segundo piloto seleccionado');
+            await click('Tu piloto');
+            if(process.env.NEON_PILOTS_PREVIEW) await h.shot(process.env.NEON_PILOTS_PREVIEW+'-roster.png');
             await h.visit(base);
-            assert.equal(await h.js("window.NeonHangar.loadout(1).pilotClass"),'bastion');
-            await h.click('localBtn');
-            const out=await h.js("window.__smokePilots()");
-            assert.equal(out.used,true);
-            assert.deepEqual(out.values.map(x=>[x.id,x.max,x.slots[0][0]]),[['aurora',100,'mend'],['bastion',125,'aegis']]);
-            assert.ok(out.values[0].hp>35&&out.values[1].hp>35);
+            assert.deepEqual(await h.js("[NeonHangar.loadout().pilotClass,NeonHangar.loadout().pilotLook.color,NeonHangar.loadout(1).pilotClass]"),['aurora','sakura','bastion']);
             assert.deepEqual(errors,[]);
-            console.log('OK: five choices, independent saved couch pilots, and Aurora heals a nearby ally.');
+            console.log('OK: reclutamiento con probabilidades, precio y revelación; pilotos bloqueados no equipables y apariencias que persisten.');
             return;
         }
         if (process.env.NEON_CHOICES_TEST) {
@@ -428,13 +452,21 @@ async function main() {
             console.log('OK: vista previa de los 20 sprites.');
             return;
         }
-        // All modules use the same large, stable rectangle, with five buttons in a single row.
+        // A persistent header, with exactly one central destination at a time.
         const consoleLayout = `(() => {
-            const panel=document.querySelector('.station-console').getBoundingClientRect();
+            const header=document.querySelector('.station-header').getBoundingClientRect();
+            const nav=document.querySelector('.station-nav').getBoundingClientRect();
+            const actions=document.querySelector('.top-actions').getBoundingClientRect();
             const tabs=[...document.querySelectorAll('.station-nav .module')].map(e=>e.getBoundingClientRect());
-            return { width:panel.width, height:panel.height,
-                fits:tabs.length===6 && new Set(tabs.map(t=>t.top)).size === (innerWidth<=600 ? 2 : 1) && tabs.every((t,i) => t.left>=panel.left && t.right<=panel.right && (!i || tabs[i-1].top!==t.top || tabs[i-1].right<t.left)),
-                idle:getComputedStyle(document.querySelector('.station-idle')).display!=='none' };
+            const hero=document.querySelector('#playHome'), pane=document.querySelector('.station-console');
+            return { fits: tabs.length===7 && new Set(tabs.map(t=>t.top)).size === (innerWidth<=420 ? 2 : 1)
+                && tabs.every((t,i) => t.left>=nav.left && t.right<=nav.right+1 && (!i || tabs[i-1].top!==t.top || tabs[i-1].right<t.left))
+                && actions.right<=header.right && (actions.bottom<=nav.top || nav.right<actions.left),
+                visible: !hero.hidden && hero.offsetWidth>0,
+                exclusive: hero.hidden===!pane.hidden,
+                home: document.querySelector('#playHomeBtn').getAttribute('aria-current')==='page',
+                navPosition: [nav.left,nav.top], actionsPosition: [actions.right,actions.top],
+                center: Math.abs((hero.hidden ? pane : hero).getBoundingClientRect().left+(hero.hidden ? pane : hero).offsetWidth/2-innerWidth/2)<10 };
         })()`;
         const walletPosition = `(() => {
             const amount = document.querySelector('#wallet'), badge = amount.closest('.neon-balance');
@@ -454,7 +486,7 @@ async function main() {
         })()`;
         assert.ok(await h.js(portraitOkay),'retrato pixel art dibujado junto a la cuenta');
         const closedDesktop = await h.js(consoleLayout);
-        assert.ok(closedDesktop.idle && closedDesktop.fits && closedDesktop.height>=460);
+        assert.ok(closedDesktop.visible && closedDesktop.exclusive && closedDesktop.home && closedDesktop.fits && closedDesktop.center);
         if (process.env.NEON_HANGAR_PREVIEW) await h.shot(process.env.NEON_HANGAR_PREVIEW);
         assert.ok(await h.js(`!document.querySelector('.station-kicker,#hangarClose,#hangarTitle,#hangarKicker')
             && document.querySelector('.station-nav .module').getBoundingClientRect().height <= 44
@@ -481,7 +513,7 @@ async function main() {
         })()`;
         const panelState = `(() => {
             const panel=document.querySelector('#hangarPanel');
-            return { open:!panel.hidden, inline:panel.closest('.station-console')?.contains(document.querySelector('.station-nav')),
+            return { open:!panel.hidden, inline:!panel.closest('.station-console')?.contains(document.querySelector('.station-nav')),
                 modal:!!document.querySelector('dialog[open]'), title:panel.getAttribute('aria-label') };
         })()`;
         for (const [module, title] of [['shop','TIENDA DE NEONES'],['locker','TAQUILLA'],['upgrades','MEJORAS'],['missions','MISIONES'],['ranking','RANKINGS'],['partidas','PARTIDAS'],['account','CUENTA DE PILOTO'],['settings','AJUSTES']]) {
@@ -490,14 +522,25 @@ async function main() {
             assert.ok(await h.js("!/Saldo disponible/i.test(document.querySelector('#hangarBody').textContent)"));
             if (module === 'missions') assert.ok(await h.js("/DIARIAS.*SEMANALES/s.test(document.querySelector('#hangarBody').textContent) && !document.querySelector('#hangarBody').textContent.includes('PERMANENTES')"));
             if (module === 'upgrades') assert.ok(await h.js(upgradesScroll), 'mejoras en dos columnas y con scroll propio en escritorio');
-            assert.deepEqual(await h.js(consoleLayout), {...closedDesktop, idle:false});
+            assert.deepEqual(await h.js(consoleLayout), {...closedDesktop, visible:false, home:false});
             assert.equal(await h.js(`document.querySelector('[data-panel="${module}"]').getAttribute('aria-expanded')`), 'true');
         }
-        assert.ok(await h.js("document.querySelector('#adjust-sound')"));
+        assert.ok(await h.js("document.querySelector('#adjust-sound') && document.activeElement.id === 'hangarPanel'"));
+        if (process.env.NEON_MODULE_PREVIEW) {
+            await h.js("document.querySelector('[data-panel=shop]').click()");
+            await h.shot(process.env.NEON_MODULE_PREVIEW);
+            await h.js("document.querySelector('[data-panel=settings]').click()");
+        }
         await h.js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))");
         assert.ok(!(await h.js(panelState)).open);
         assert.equal(await h.js('document.activeElement.id'), 'settingsBtn');
         await h.js("document.querySelector('[data-panel=shop]').click()");
+        await h.js("document.querySelector('#playHomeBtn').focus(); document.querySelector('#playHomeBtn').click()");
+        assert.equal(await h.js("document.activeElement.id"), "playHomeBtn");
+        assert.deepEqual(await h.js(consoleLayout), closedDesktop);
+        assert.ok(await h.js("!document.getElementById('netLobby').open && document.getElementById('game').classList.contains('hidden')"));
+        await h.js("document.querySelector('[data-panel=shop]').click()");
+        await h.js("[...document.querySelectorAll('#hangarBody button')].find(x=>x.textContent==='Aspectos').click()");
         assert.ok(await h.js(`(() => {
             const card=document.querySelector('#hangarBody .seasonal-suit'), c=card?.querySelector('canvas');
             if (!c || !card.innerText.includes('2.000 neones') || !c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)) return false;
@@ -516,12 +559,15 @@ async function main() {
         }
         await h.viewport(320,740);
         try {
+            await h.js("document.querySelector('#playHomeBtn').focus()");
             const closedMobile = await h.js(consoleLayout);
             assert.ok(await h.js(portraitOkay),'el retrato y el nombre siguen visibles a 320 px');
-            assert.ok(closedMobile.idle && closedMobile.fits && closedMobile.height>=425);
+            assert.ok(closedMobile.visible && closedMobile.exclusive && closedMobile.home && closedMobile.fits && closedMobile.center);
+            if (process.env.NEON_HANGAR_MOBILE) await h.shot(process.env.NEON_HANGAR_MOBILE);
             assert.deepEqual(await h.js(walletPosition), { left:true, amount:'44', glow:true, mark:'#neonCurrency' });
             await h.js("document.querySelector('[data-panel=locker]').click()");
-            assert.deepEqual(await h.js(consoleLayout), {...closedMobile, idle:false});
+            assert.deepEqual(await h.js(consoleLayout), {...closedMobile, visible:false, home:false});
+            if (process.env.NEON_MODULE_MOBILE) await h.shot(process.env.NEON_MODULE_MOBILE);
             assert.ok(await h.js("document.documentElement.scrollWidth <= innerWidth && document.querySelector('#hangarPanel').getBoundingClientRect().right <= innerWidth"));
             assert.ok(await h.js(`(() => {
                 const b=document.querySelector('#hangarBody'), options=b.querySelector('.suit-options'), tabs=b.querySelector('.suit-tabs');
@@ -557,7 +603,7 @@ async function main() {
                     b.querySelector('figcaption').textContent.includes('Bastión · Zona de riesgo');
             })()`), 'forma y estampado combinables, incluso sin saldo para comprarlos');
             await h.js("document.querySelector('[data-panel=upgrades]').click()");
-            assert.deepEqual(await h.js(consoleLayout), {...closedMobile, idle:false});
+            assert.deepEqual(await h.js(consoleLayout), {...closedMobile, visible:false, home:false});
             assert.ok(await h.js(`(() => {
                 const b=document.querySelector('#hangarBody'), c=b.querySelector('.pilot-summary canvas'), stats=b.querySelector('.pilot-stats');
                 return c && c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0) &&
@@ -569,6 +615,11 @@ async function main() {
             await h.js("document.querySelector('[data-panel=upgrades]').click()");
             assert.ok(!(await h.js(panelState)).open);
         } finally { await h.viewport(1240,805) }
+        if (process.env.NEON_MENU_TEST) {
+            assert.deepEqual(errors, [], 'Sin errores JavaScript en las transiciones del hangar');
+            console.log('OK: navegación, foco, Jugar y módulos en escritorio y móvil.');
+            return;
+        }
         // Test the permanent unlock against the real game in an isolated browser profile.
         const shopUrl = await h.js('location.href'), shopKey = 'neon-survivor.hangar.local.v1';
         const shopSave = await h.js('localStorage.getItem(' + JSON.stringify(shopKey) + ')');

@@ -94,3 +94,9 @@ Para el favicon, abre la página desde `public/index.html` y desde el servidor L
 
 - [Selector de arma inicial](tests/supabase-primary-weapon.sql): comprueba saldo, compra única, selección gratuita, permisos y separación de cuentas. Ejecutar solo en una base desechable.
 - [Autohabilidad](tests/supabase-auto-skill.sql): comprueba saldo, compra única, activación y desactivación gratuitas, permisos y aislamiento. Ejecutar solo en una base desechable.
+
+## Reclutamiento y pilotos especialistas
+
+- `npm test`: identidad visual, siluetas y variantes sin alterar el traje clásico; reclutamiento sin repetidos, saldo exacto y bloqueo de pilotos no reclutados; progreso, equipo y segunda plaza independientes; 24 técnicas, recargas y recompensa por piloto en cooperativo. Incluye la geometría del área segura del HUD.
+- `NEON_PILOTS_TEST=1` con `npm run test:browser`: ruleta, probabilidades, precio y revelación en el juego real; ficha bloqueada, apariencia a 380 px, guardado y equipamiento independiente tras recargar.
+- [`tests/supabase-pilot-roster.sql`](tests/supabase-pilot-roster.sql): aplica primero la migración de pilotos en una base desechable. Comprueba compras atómicas con neones, aislamiento de cuentas, progreso y selección por piloto, ausencia de duplicados y compatibilidad con Explorador.

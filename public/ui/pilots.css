@@ -11,3 +11,54 @@
 .pilot-class-copy p{margin:4px 0;font-size:11px;line-height:1.45}
 .pilot-class-copy small{color:var(--muted);font-size:10px}
 .pilot-class-card button{grid-column:2;justify-self:start}
+
+/* Pilot roster, preview and neon-only recruitment. */
+.pilot-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 9px}
+.pilot-tab[aria-pressed="true"]{background:#173340;border-color:var(--cyan);color:var(--cyan)}
+.pilot-overline{font-size:9px!important;letter-spacing:.13em;color:var(--cyan);font-weight:bold;margin:0 0 5px!important}
+.hangar-pilot-card,.class-appearance-preview,.recruit-reveal{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:9px;padding:8px;background:#0b1528;border:1px solid #293d5c;border-inline-start:3px solid var(--class-tone,var(--cyan))}
+.hangar-pilot-card{margin-bottom:7px}
+.hangar-pilot-card canvas,.class-appearance-preview canvas,.recruit-reveal canvas{display:block;width:58px;height:58px;image-rendering:pixelated;background:radial-gradient(ellipse,#243d57,#111b2d)}
+.pilot-class-copy small{display:block}
+.pilot-class-card.is-locked{border-inline-start-color:#586478}
+.pilot-class-card.is-locked canvas{opacity:.68}
+.pilot-roster-detail{padding:7px;margin:6px 0 9px;background:#090f20;border:1px solid #395e75;display:grid;gap:7px}
+.pilot-roster-detail > button{justify-self:start}
+.class-appearance-controls{display:grid;gap:7px;margin:7px 0 1px}
+.class-appearance-row{display:flex;gap:7px;align-items:flex-start;flex-wrap:wrap;color:var(--muted);font-size:10px}
+.class-appearance-row > b{flex:0 0 66px;padding-top:6px}
+.class-appearance-options{display:flex;flex:1;flex-wrap:wrap;gap:5px}
+.class-appearance-options .tile-btn{min-height:26px;padding:4px 6px}
+.recruit-card{padding:12px;background:radial-gradient(ellipse at 93% 0,#223555,#0a1426 60%);border:1px solid #365770}
+.recruit-card h3{margin:0 0 8px;color:var(--cyan);font-size:15px;letter-spacing:.08em}
+.recruit-card p,.recruit-note{font-size:11px;line-height:1.55;color:var(--muted)}
+.recruit-note{display:block;margin:7px 0}
+.recruit-odds{list-style:none;padding:0;margin:8px 0;border-top:1px solid #2c415f}
+.recruit-odds li{display:flex;justify-content:space-between;gap:6px;padding:6px 2px;border-bottom:1px solid #2c415f;font-size:11px}
+.recruit-odds b{color:#e1c4f7;white-space:nowrap}
+.recruit-reveal{margin:9px 0;border-color:var(--class-tone);box-shadow:0 0 13px #67e1f450;animation:pilot-arrival .24s steps(6,end) both}
+@keyframes pilot-arrival{from{transform:translateX(-4px);opacity:.55}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.recruit-reveal{animation:none}}
+@media(max-width:640px){
+ .hangar-pilot-card,.class-appearance-preview,.recruit-reveal{grid-template-columns:39px minmax(0,1fr);gap:7px;padding:5px}
+ .hangar-pilot-card canvas,.class-appearance-preview canvas,.recruit-reveal canvas{width:39px;height:39px}
+ .hangar-pilot-card .pilot-class-copy p:not(.pilot-overline){font-size:9px;line-height:1.2;margin:2px 0}
+ .class-appearance-row > b{flex-basis:100%}
+}
+.locker-class-options{min-height:0;flex:1 1 0;overflow:auto;overscroll-behavior:contain}
+.class-appearance-options .has-swatch::before{content:'';display:inline-block;width:8px;height:8px;background:var(--pilot-swatch);margin-right:5px;border:1px solid #131f2e}
+.recruit-wheel{position:relative;width:min(122px,44vw);aspect-ratio:1;margin:10px auto 15px;border:3px solid #6b8da4;border-radius:50%;box-shadow:0 0 0 3px #16283a,0 0 16px #75c4bb40;background:#18263e}
+.recruit-disc{position:absolute;inset:2px;border-radius:50%;transform:rotate(var(--wheel-turn,0deg));overflow:hidden}
+.recruit-disc.is-spinning{animation:pilot-wheel .53s cubic-bezier(.15,.83,.31,1) both}
+.recruit-wheel-letter{position:absolute;transform:translate(-50%,-50%) rotate(calc(0deg - var(--wheel-turn,0deg)));font-size:13px;font-weight:bold;color:#0b1528;text-shadow:1px 1px #effaff88}
+.recruit-needle{position:absolute;top:-7px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:13px solid #e8faff;filter:drop-shadow(0 2px #172b45)}
+.recruit-hub{position:absolute;inset:42%;border-radius:50%;border:2px solid #d5edf0;background:#172b45}
+@keyframes pilot-wheel{from{transform:rotate(calc(var(--wheel-turn,0deg) - 650deg))}to{transform:rotate(var(--wheel-turn,0deg))}}
+@media(prefers-reduced-motion:reduce){.recruit-disc.is-spinning{animation:none}}
+.pilot-class-copy .pilot-kit{color:#d8e9f8;font-weight:600;line-height:1.35;margin-top:3px}
+.recruit-pay{display:inline-flex;align-items:center;gap:6px;border-color:#81e7d4;color:#adf9e9}
+.recruit-pay .neon-currency{width:18px;height:13px}
+.pilot-roster-grid{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);grid-template-areas:"pilots dossier";align-items:start;gap:8px}
+.pilot-roster-grid .pilot-roster-list{grid-area:pilots;grid-template-columns:1fr;padding:0}
+.pilot-roster-grid .pilot-roster-detail{grid-area:dossier;margin:0}
+@media(max-width:640px){.pilot-roster-grid{grid-template-columns:1fr;grid-template-areas:"dossier" "pilots"}}

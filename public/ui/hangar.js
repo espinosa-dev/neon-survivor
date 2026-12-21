@@ -29,6 +29,13 @@
     armor: { name: 'Blindaje', text: '−4 % de daño recibido' },
     ability: { name: 'Circuitos', text: '−5 % de recarga' }
   };
+  const STAT_TITLES = {
+    aurora:{xp:'Protocolo clínico',mag:'Baliza de triaje',hp:'Cámara de soporte',dmg:'Emisor fotónico',speed:'Impulso de rescate',regen:'Biorreparación',armor:'Membrana flexible',ability:'Ciclo de pulsos'},
+    bastion:{xp:'Doctrina de asedio',mag:'Garra de recuperación',hp:'Fuselaje reforzado',dmg:'Cañón de brecha',speed:'Motores de masa',regen:'Soldadura autónoma',armor:'Placas ablativas',ability:'Acumulador de barrera'},
+    vector:{xp:'Telemetría de vuelo',mag:'Recolector de paso',hp:'Chasis ligero',dmg:'Agujas de plasma',speed:'Toberas vectoriales',regen:'Reparación nanofibra',armor:'Malla aerodinámica',ability:'Reinicio inercial'},
+    harpoon:{xp:'Análisis de blancos',mag:'Campo de captura',hp:'Coraza espectral',dmg:'Lanza violeta',speed:'Propulsión sigilosa',regen:'Biogel umbral',armor:'Escamas de eclipse',ability:'Condensador de caza'}
+  };
+  function statName(id) { return STAT_TITLES[pilotClass()]?.[id] || STATS[id].name; }
   const EXTENDED_STATS = ['regen', 'armor', 'ability'];
   const TRAINING_STATS = ['xp','mag'];
   const WEAPON_PRICE = 10000, AUTO_SKILL_PRICE = 3000, EXCLUSION_PRICES = [3000, 6000], Ships = window.NeonShipEncounters;
@@ -36,6 +43,38 @@
   const LOCAL_KEY = 'neon-survivor.hangar.local.v1', SETTINGS_KEY = 'neon-survivor.settings.v1';
   function read(key) { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
   function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true } catch { return false } }
+  const PILOT_DRAW_PRICE = 1500;
+  const Pilots = window.NeonPilots;
+  function cleanOwned(raw) {
+    return ['explorer', ...Object.keys(Pilots?.catalog || {}).filter(id=>id!=='explorer' && Array.isArray(raw) && raw.includes(id))];
+  }
+  function cleanSeats(raw,owned) {
+    const ids=cleanOwned(owned); return Array.from({length:4},(_,i)=>ids.includes(raw?.[i])?raw[i]:'explorer');
+  }
+  function customSkillIds(id) { return (Pilots?.pool(id) || []).filter(skill=>skill!==Pilots?.get(id).skill); }
+  function cleanPilotConfigs(raw,owned) {
+    const out = {};
+    for(const id of cleanOwned(owned).slice(1)) {
+      const cfg=raw?.[id] || {}, allowed=customSkillIds(id);
+      const starterSlots=cap(cfg.starterSlots,2), skillExclusionUnlocked=cap(cfg.skillExclusionUnlocked,2);
+      const slots=(value,count,precluded=[])=>{
+        const used=new Set(precluded);
+        return [0,1].map(i=>{
+          const v=value?.[i];
+          if(i>=count || !allowed.includes(v) || used.has(v)) return null;
+          used.add(v); return v;
+        });
+      };
+      const starter=slots(cfg.starter,starterSlots);
+      out[id]={ ...Object.fromEntries(Object.keys(STATS).map(k=>[k,cap(cfg[k],5)])),
+        starterSlots, starter, skillExclusionUnlocked, skillExclusions:slots(cfg.skillExclusions,skillExclusionUnlocked,starter),
+        primaryUnlocked:cfg.primaryUnlocked===true, primaryWeapon:cfg.primaryUnlocked===true ? Ships.normalizeWeapon(cfg.primaryWeapon) : 'standard',
+        autoSkillUnlocked:cfg.autoSkillUnlocked===true, autoSkill:cfg.autoSkillUnlocked===true && cfg.autoSkill===true,
+        pilotLook:window.NeonSuits.normalizePilotLook?.(id,cfg.pilotLook) || {color:'base',pattern:'base',shape:'base'}
+      };
+    }
+    return out;
+  }
   function cleanProfile(o = {}) {
     const x = o && typeof o === 'object' ? o : {}, skins = Array.isArray(x.skins) ? [...new Set(['default', ...x.skins.filter(s => Object.hasOwn(SKINS, s))])] : ['default'];
     const starter = window.NeonSuits.normalizeStarter(x.starter, cap(x.starterSlots, 2));
@@ -46,7 +85,9 @@
       skillExclusionUnlocked, skillExclusions, hasSkillExclusions: Number.isInteger(x.skillExclusionUnlocked),
       primaryUnlocked: x.primaryUnlocked === true, primaryWeapon: x.primaryUnlocked === true ? Ships.normalizeWeapon(x.primaryWeapon) : 'standard',
       autoSkillUnlocked: x.autoSkillUnlocked === true, autoSkill: x.autoSkillUnlocked === true && x.autoSkill === true,
-      hasAutoSkill: typeof x.autoSkillUnlocked === 'boolean', hasPrimaryWeapon: typeof x.primaryUnlocked === 'boolean', hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 3), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 4) : null }
+      hasAutoSkill: typeof x.autoSkillUnlocked === 'boolean', hasPrimaryWeapon: typeof x.primaryUnlocked === 'boolean', hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 3), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 4) : null, hasPilotRoster:typeof x.hasPilotRoster === 'boolean' ? x.hasPilotRoster : Array.isArray(x.pilotsUnlocked),
+      pilotsUnlocked: cleanOwned(x.pilotsUnlocked), pilotSeats: Array.isArray(x.pilotSeats) ? cleanSeats(x.pilotSeats,x.pilotsUnlocked) : null,
+      pilotConfigs: cleanPilotConfigs(x.pilotConfigs,x.pilotsUnlocked) }
   }
   function cleanResult(x = {}) {
     const time = cap(x.time, 86400), eternityDamage = time >= 1200 && Number.isFinite(x.eternityDamage) ? cap(x.eternityDamage, 1e8) : 0;
@@ -77,10 +118,115 @@
   const isCloud = () => cloudStatus().signedIn;
   const flightOwner = () => cloud()?.flightOwner?.() ?? cloudStatus().name;
   const profile = () => isCloud() ? account || cleanProfile() : local;
-  const Pilots = window.NeonPilots;
-  function pilotKey(seat=0) { return 'neon-survivor.pilot-class.v1:' + resumeOwner() + ':' + (seat === 1 ? 'keyboard-2' : 'primary') }
-  function pilotClass(seat=0) { return Pilots?.normalize(read(pilotKey(seat))) || 'explorer' }
-  function equippedPilotSuit(p,seat=0) { return Pilots?.appearance(p.suit,pilotClass(seat)) || p.suit }
+  let lastRecruit = null;
+  function ownedPilots() { return profile().pilotsUnlocked; }
+  function pilotClass(seat=0) { return profile().pilotSeats?.[seat] || 'explorer'; }
+  function pilotLook(id=pilotClass()) { return profile().pilotConfigs[id]?.pilotLook || Cosmetics.normalizePilotLook?.(id); }
+  function pilotProfile(base=profile(),id=pilotClass()) {
+    if(id==='explorer') return base;
+    const cfg=base.pilotConfigs[id];
+    return { ...base, ...cfg, skin:'default', suit:Cosmetics.fullSet('default'),
+      hasPrimaryWeapon:!!cfg, hasAutoSkill:!!cfg, hasTraining:!!cfg, hasSkillExclusions:!!cfg, hasExtendedStats:!!cfg };
+  }
+  function equippedPilotSuit(p,seat=0) { return pilotClass(seat)==='explorer' ? p.suit : Cosmetics.fullSet('default'); }
+  function canRecruit() { return (!isCloud() || (!!account?.hasPilotRoster && typeof cloud()?.drawPilot==='function')) && ownedPilots().length<Object.keys(Pilots.catalog).length; }
+  function commitPilotGuest(next) {
+    const current=read(LOCAL_KEY);
+    if(!save(LOCAL_KEY,{ profile:next, rows:current?.rows??localRows, history:current?.history??localHistory })) {
+      saveOK=false; throw Error('No se pudo guardar el cambio. No se cobraron neones.');
+    }
+    local=next; saveOK=true;
+  }
+  function guestPilotAction(fn) {
+    const apply=()=>fn(cleanProfile(read(LOCAL_KEY)?.profile??local));
+    return typeof navigator!=='undefined' && navigator.locks?.request
+      ? navigator.locks.request(LOCAL_KEY+':pilot-transactions',apply) : Promise.resolve().then(apply);
+  }
+  async function applyReceipt(fn) {
+    const owner=resumeOwner(); ++revision;
+    const receipt=await fn();
+    if(resumeOwner()!==owner) throw Error('La cuenta cambió durante la operación.');
+    if(!receipt || !Number.isFinite(receipt.neons)) throw Error('El servidor no pudo confirmar el cambio.');
+    account=cleanProfile(receipt); ++revision; return receipt;
+  }
+  function pilotRoll() {
+    return doAction(async()=>{
+      if(!canRecruit()) throw Error('El reclutamiento no está disponible.');
+      let drawn;
+      if(isCloud()) {
+        const receipt=await applyReceipt(()=>cloud().drawPilot()); drawn=receipt.drawnPilot;
+      } else {
+        drawn=await guestPilotAction(base=>{
+          const missing=Object.keys(Pilots.catalog).filter(id=>!base.pilotsUnlocked.includes(id));
+          if(!missing.length || base.neons<PILOT_DRAW_PRICE) throw Error('No quedan pilotos o faltan neones.');
+          const index=Math.min(missing.length-1,Math.floor(Math.random()*missing.length)), id=missing[index];
+          const unlocked=[...base.pilotsUnlocked,id];
+          commitPilotGuest(cleanProfile({...base,neons:base.neons-PILOT_DRAW_PRICE,pilotsUnlocked:unlocked}));
+          return id;
+        });
+      }
+      if(!drawn || !ownedPilots().includes(drawn)) throw Error('No se pudo confirmar el piloto reclutado.');
+      lastRecruit=drawn; return Pilots.get(drawn).name+' se incorpora a tu Hangar.';
+    })();
+  }
+  function choosePilot(seat,id) {
+    return doAction(async()=>{
+      if(!ownedPilots().includes(id) || !Number.isInteger(seat) || seat<0 || seat>3) throw Error('Piloto no disponible.');
+      if(isCloud()) await applyReceipt(()=>cloud().selectPilot(seat,id));
+      else await guestPilotAction(base=>{
+        if(!base.pilotsUnlocked.includes(id)) throw Error('Piloto no disponible.');
+        const seats=cleanSeats(base.pilotSeats,base.pilotsUnlocked); seats[seat]=id;
+        commitPilotGuest({...base,pilotSeats:seats});
+      });
+      suitPreview=null; return Pilots.get(id).name+' equipado.';
+    })();
+  }
+  function setPilotLook(id,field,value) {
+    return doAction(async()=>{
+      if(id==='explorer'||!ownedPilots().includes(id)||!['color','pattern','shape'].includes(field)) throw Error('Aspecto no disponible.');
+      if(Cosmetics.normalizePilotLook?.(id, { [field]:value })?.[field]!==value) throw Error('Aspecto no disponible.');
+      if(isCloud()) await applyReceipt(()=>cloud().configurePilot(id,'look',field,value));
+      else await guestPilotAction(base=>{
+        if(!base.pilotConfigs[id]) throw Error('Piloto no disponible.');
+        const cfg=base.pilotConfigs[id]; cfg.pilotLook={...cfg.pilotLook,[field]:value};
+        commitPilotGuest(base);
+      });
+      return 'Aspecto de '+Pilots.get(id).name+' equipado.';
+    })();
+  }
+  function specialtyConfig(action,slot,value) {
+    const id=pilotClass();
+    return doAction(async()=>{
+      if(id!==pilotClass()||id==='explorer') throw Error('Vuelve a abrir las mejoras del piloto activo.');
+      if(isCloud()) { await applyReceipt(()=>cloud().configurePilot(id,action,slot,value)); return 'Mejora guardada para '+Pilots.get(id).name+'.'; }
+      await guestPilotAction(base=>{
+        const cfg=base.pilotConfigs[id], pool=customSkillIds(id);
+        if(!cfg) throw Error('Piloto no disponible.');
+        const pay=price=>{if(base.neons<price) throw Error('No tienes suficientes neones.');base.neons-=price;};
+        if(action==='buyTraining') {
+          const index=Number(slot.at(-1))-1, price=Cosmetics.starterPrices[index];
+          if(!price||index!==cfg.starterSlots) throw Error('Ranura no disponible.');
+          pay(price);cfg.starterSlots++;
+        } else if(action==='starter' || action==='exclusion') {
+          const starter=action==='starter', index=starter?slot-1:slot, key=starter?'starter':'skillExclusions';
+          if(!Number.isInteger(index)||index<0||index>1||index>=(starter?cfg.starterSlots:cfg.skillExclusionUnlocked)) throw Error('Ranura no disponible.');
+          if(value!==null && (!pool.includes(value)||cfg[key][1-index]===value||cfg[starter?'skillExclusions':'starter'].includes(value))) throw Error('Esa habilidad no está disponible para esta ranura.');
+          cfg[key][index]=value;
+        } else if(action==='buyExclusion') {
+          if(slot!==cfg.skillExclusionUnlocked||!EXCLUSION_PRICES[slot]) throw Error('Ranura no disponible.');
+          pay(EXCLUSION_PRICES[slot]);cfg.skillExclusionUnlocked++;
+        } else if(action==='weapon') {
+          if(value===null) { if(!cfg.primaryUnlocked){pay(WEAPON_PRICE);cfg.primaryUnlocked=true;} }
+          else { if(!cfg.primaryUnlocked||!Object.hasOwn(Ships.weapons,value)) throw Error('Arma no disponible.'); cfg.primaryWeapon=value; }
+        } else if(action==='autoSkill') {
+          if(value===null) { if(!cfg.autoSkillUnlocked){pay(AUTO_SKILL_PRICE);cfg.autoSkillUnlocked=true;cfg.autoSkill=true;} }
+          else { if(!cfg.autoSkillUnlocked||typeof value!=='boolean') throw Error('Autohabilidad no disponible.'); cfg.autoSkill=value; }
+        } else throw Error('Mejora desconocida.');
+        commitPilotGuest(base);
+      });
+      return 'Mejora guardada para '+Pilots.get(id).name+'.';
+    });
+  }
 
   // A checkpoint never crosses accounts or this browser. Use server-ended time plus canonical telemetry
   // to tie an account checkpoint to the exact latest withdrawal, without reopening its settled ticket.
@@ -171,11 +317,11 @@
     const name = me.signedIn ? (me.name || 'CUENTA') : 'PILOTO INVITADO';
     const label = $('pilotName');
     if (label.textContent !== name) { label.textContent = name; $('pilotBtn').title = name; }
-    const currentClass = pilotClass(), outfit = equippedPilotSuit(p), look = JSON.stringify([outfit,currentClass]);
+    const currentClass = pilotClass(), outfit = equippedPilotSuit(p), custom=pilotLook(currentClass), look = JSON.stringify([outfit,currentClass,custom]);
     if (displayedSkin !== look) {
       displayedSkin = look;
-      paintAvatar($('pilotPortrait'), outfit, 42);
-      window.dispatchEvent(new CustomEvent('neon:loadout', { detail: { skin: p.skin, suit: outfit, pilotClass: currentClass } }));
+      paintAvatar($('pilotPortrait'), outfit, 42, currentClass, custom);
+      window.dispatchEvent(new CustomEvent('neon:loadout', { detail: { skin: p.skin, suit: outfit, pilotClass: currentClass, pilotLook: custom } }));
     }
   }
   async function refresh(redraw = true) {
@@ -209,25 +355,27 @@
   const statAvailable = (id, p) => !isCloud() || (!!account &&
     (!EXTENDED_STATS.includes(id) || p.hasExtendedStats) &&
     (!TRAINING_STATS.includes(id) || p.hasTraining));
-  function projectStats(base = profile(), owner = resumeOwner()) {
+  function projectStats(base = pilotProfile(), owner = resumeOwner(), pilot = pilotClass()) {
     const next = { ...base };
     for (const q of statQueue) {
-      if (q.owner !== owner || next[q.id] >= 5 || next.neons < statCost(next[q.id])) continue;
+      if (q.owner !== owner) continue;
+      if(q.pilot!==pilot) continue;
+      if(next[q.id]>=5||next.neons<statCost(next[q.id])) continue;
       next.neons -= statCost(next[q.id]); next[q.id]++;
     }
     return next;
   }
   function paintStatViews() {
     if (panel !== 'upgrades') return;
-    const base = profile(), owner = resumeOwner(), plan = projectStats(base, owner);
+    const base = pilotProfile(), owner = resumeOwner(), plan = projectStats(base, owner);
     for (const [id, v] of statViews) {
       const confirmed = base[id], next = plan[id], cost = statCost(next);
-      v.label.textContent = STATS[id].name + ' · ' + confirmed + '/5';
+      v.label.textContent = statName(id) + ' · ' + confirmed + '/5';
       v.price.textContent = next === 5 ? (confirmed === 5 ? 'Máximo' : 'Pendiente') : num(cost);
       if (next === 5) v.icon.setAttribute('hidden',''); else v.icon.removeAttribute('hidden');
       v.currencyText.hidden = next === 5;
       v.buy.disabled = !statAvailable(id,base) || next >= 5 || plan.neons < cost;
-      v.buy.setAttribute('aria-label', next === 5 ? STATS[id].name + (confirmed === 5 ? ' al nivel máximo' : ', nivel máximo pendiente') : 'Mejorar ' + STATS[id].name + ' por ' + num(cost) + ' neones');
+      v.buy.setAttribute('aria-label', next === 5 ? statName(id) + (confirmed === 5 ? ' al nivel máximo' : ', nivel máximo pendiente') : 'Mejorar ' + statName(id) + ' por ' + num(cost) + ' neones');
       v.steps.forEach((step,i) => { step.className = i < confirmed ? 'filled' : i < next ? 'pending' : ''; });
     }
     const count = statQueue.filter(q => q.owner === owner).length;
@@ -252,21 +400,25 @@
     const owner = statQueue[0].owner;
     try {
       while (statQueue.length && resumeOwner() === owner) {
-        const q = statQueue[0], stat = q.id, current = account;
+        const q = statQueue[0], stat = q.id, pilot=q.pilot, current = account && pilotProfile(account,pilot);
         if (q.owner !== owner || !current || !statAvailable(stat,current) || current[stat] >= 5 || current.neons < statCost(current[stat])) {
           statQueue.shift().settle(false); paintStatViews(); continue;
         }
         const api = cloud();
-        let receipt = await (TRAINING_STATS.includes(stat) ? api.buyTraining(stat) : api.buy(stat));
-        if (resumeOwner() !== owner) break;
-        // An older client shim may not return a receipt. Do not retry the purchase.
-        if (!receipt || !Number.isInteger(receipt[stat]) || !Number.isFinite(receipt.neons)) receipt = await api.profile();
-        if (resumeOwner() !== owner) break;
-        if (!receipt || !Number.isInteger(receipt[stat]) || !Number.isFinite(receipt.neons)) throw Error('No se pudo confirmar la mejora.');
-        const prior = account;
-        account = cleanProfile({ ...prior, ...receipt });
-        account.hasExtendedStats = prior.hasExtendedStats || EXTENDED_STATS.every(id=>typeof receipt[id] === 'number');
-        account.hasTraining = prior.hasTraining || typeof receipt.starterSlots === 'number';
+        if(pilot!=='explorer') {
+          await applyReceipt(()=>api.configurePilot(pilot,TRAINING_STATS.includes(stat)?'buyTraining':'buy',stat,null));
+        } else {
+          let receipt = await (TRAINING_STATS.includes(stat) ? api.buyTraining(stat) : api.buy(stat));
+          if (resumeOwner() !== owner) break;
+          // An older client shim may not return a receipt. Do not retry the purchase.
+          if (!receipt || !Number.isInteger(receipt[stat]) || !Number.isFinite(receipt.neons)) receipt = await api.profile();
+          if (resumeOwner() !== owner) break;
+          if (!receipt || !Number.isInteger(receipt[stat]) || !Number.isFinite(receipt.neons)) throw Error('No se pudo confirmar la mejora.');
+          const prior = account;
+          account = cleanProfile({ ...prior, ...receipt });
+          account.hasExtendedStats = prior.hasExtendedStats || EXTENDED_STATS.every(id=>typeof receipt[id] === 'number');
+          account.hasTraining = prior.hasTraining || typeof receipt.starterSlots === 'number';
+        }
         statQueue.shift().settle(true); ++revision; drawHeader(); paintStatViews();
       }
     } catch (e) {
@@ -283,23 +435,24 @@
   function queueStat(id) {
     return () => {
       if (!Object.hasOwn(STATS,id) || (busy && !statRunning)) return;
-      const owner = resumeOwner();
+      const owner = resumeOwner(), pilot=pilotClass();
       if (statRunning && statQueue[0]?.owner !== owner) return;
       if (!isCloud()) {
         const before = cleanProfile(read(LOCAL_KEY)?.profile ?? local);
-        const price = statCost(before[id]);
-        if (before[id] >= 5 || before.neons < price) return;
-        const next = { ...before, [id]: before[id]+1, neons: before.neons-price };
-        if (!save(LOCAL_KEY,{ profile: next, rows: localRows, history: localHistory })) {
-          saveOK = false; message('No se pudo guardar la mejora. No se cobraron neones.'); return;
-        }
-        local = next; saveOK = true; message(''); drawHeader(); paintStatViews(); scheduleStatUI();
+        const scope = pilot==='explorer' ? before : before.pilotConfigs[pilot];
+        if(!scope) return;
+        const price = statCost(scope[id]);
+        if (scope[id] >= 5 || before.neons < price) return;
+        scope[id]++;before.neons-=price;
+        try { commitPilotGuest(before); }
+        catch(e) { message(e.message); return; }
+        message(''); drawHeader(); paintStatViews(); scheduleStatUI();
         return;
       }
-      const base = profile(), next = projectStats(base,owner);
+      const base = pilotProfile(profile(),pilot), next = projectStats(base,owner,pilot);
       if (!statAvailable(id,base) || next[id] >= 5 || next.neons < statCost(next[id])) return;
       message('');
-      const settled = new Promise(settle => statQueue.push({id,owner,settle}));
+      const settled = new Promise(settle => statQueue.push({id,owner,pilot,settle}));
       paintStatViews(); void flushStats();
       return settled;
     };
@@ -358,27 +511,76 @@
     if (skin.trophy) copy.append(elem('span','seasonal-tag','TROFEO · TON 618'));
     return put(elem('article', skin.festive ? 'shop-item seasonal-suit' : 'shop-item'), copy, action);
   }
+  let shopPage = 'recruit', wheelPool = null, wheelSeen = null;
+  function recruitWheel(available) {
+    const winner = wheelPool?.includes(lastRecruit) ? lastRecruit : null;
+    const pool = winner ? wheelPool : available;
+    if (!pool.length) return null;
+    const step = 360 / pool.length, winningIndex = pool.indexOf(winner);
+    const wheel = elem('div','recruit-wheel'), ring=elem('div','recruit-disc');
+    wheel.setAttribute('role','img');
+    wheel.setAttribute('aria-label', winner ? 'Ruleta detenida en '+Pilots.get(winner).name : 'Ruleta de '+pool.length+' sectores iguales');
+    const stops = pool.flatMap((id,index)=>[Pilots.get(id).tone+' '+(index*step+.8)+'deg '+((index+1)*step-.8)+'deg',
+      '#101928 '+((index+1)*step-.8)+'deg '+((index+1)*step)+'deg']);
+    ring.style?.setProperty('background','conic-gradient('+stops.join(',')+')');
+    ring.style?.setProperty('--wheel-turn',(winningIndex<0?0:-(winningIndex+.5)*step)+'deg');
+    for (const [i,id] of pool.entries()) {
+      const item=elem('span','recruit-wheel-letter',Pilots.get(id).name.slice(0,2).toUpperCase());
+      const angle=((i+.5)*step-90)*Math.PI/180;
+      item.style?.setProperty('left',(50+33*Math.cos(angle))+'%');
+      item.style?.setProperty('top',(50+33*Math.sin(angle))+'%');
+      ring.append(item);
+    }
+    if(winner&&winner!==wheelSeen){ring.classList?.add('is-spinning');wheelSeen=winner;}
+    return put(wheel,ring,elem('i','recruit-needle'),elem('i','recruit-hub'));
+  }
   function renderShop() {
     const p = profile();
-    return ['holiday', ...Object.keys(SKINS).filter(id=>id !== 'holiday' && !SKINS[id].trophy)].map(id => {
+    const shopNav = put(elem('div','pilot-tabs'),
+      pilotTab('Reclutamiento',shopPage==='recruit',()=>{shopPage='recruit';render(true)}),
+      pilotTab('Aspectos',shopPage==='suits',()=>{shopPage='suits';render(true)}));
+    if(shopPage==='recruit'&&Pilots) {
+      const owned=ownedPilots(), available=Object.keys(Pilots.catalog).filter(id=>!owned.includes(id));
+      const card=put(elem('section','recruit-card'),elem('p','pilot-overline','NUEVOS TRIPULANTES'),elem('h3','','RECLUTAMIENTO'));
+      const wheel=recruitWheel(available); if(wheel)card.append(wheel);
+      if(lastRecruit && owned.includes(lastRecruit)) {
+        const revealed=pilotFigure(lastRecruit,'recruit-reveal','¡PILOTO RECLUTADO!');
+        revealed.setAttribute('role','status');
+        card.append(revealed,button('Ver piloto',()=>{rosterFocus=lastRecruit;open('pilots')}));
+      }
+      if(available.length) {
+        const chance=new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(100/available.length);
+        card.append(elem('p','', 'Sale uno de los pilotos que te faltan, con la misma probabilidad para todos. No hay duplicados.'),
+          put(elem('ul','recruit-odds'),...available.map(id=>put(elem('li'),elem('span','',Pilots.get(id).name),elem('b','','1 de '+available.length+' · '+chance+' %')))),
+          elem('small','recruit-note','Solo se usan neones ganados jugando. No se pueden comprar con dinero real.'));
+        const roll=button('Reclutar · '+num(PILOT_DRAW_PRICE),()=>{wheelPool=[...available];return pilotRoll()},'tile-btn recruit-pay',p.neons<PILOT_DRAW_PRICE || !canRecruit());
+        roll.append(currencyIcon());
+        roll.setAttribute('aria-label','Reclutar un piloto por 1.500 neones');
+        card.append(roll);
+        if(!canRecruit())card.append(elem('small','recruit-note','El reclutamiento no está listo en esta cuenta o servidor.'));
+        if(p.neons<PILOT_DRAW_PRICE)card.append(elem('small','recruit-note','Te faltan '+num(PILOT_DRAW_PRICE-p.neons)+' neones.'));
+      } else card.append(elem('p','','Ya has reclutado a todos los pilotos. No se cobran más neones.'));
+      return [shopNav,card];
+    }
+    return [shopNav,...['holiday', ...Object.keys(SKINS).filter(id=>id !== 'holiday' && !SKINS[id].trophy)].map(id => {
       const skin=SKINS[id], action=button('Ver y probar', () => {
-        suitSlot = 'set'; open('locker'); previewSuit(profile(), Cosmetics.fullSet(id));
+        lockerExplorer = true; suitSlot = 'set'; open('locker'); previewSuit(profile(), Cosmetics.fullSet(id));
       });
       if (!skin.festive) return skinItem(id, skin, action);
       const c=elem('canvas','seasonal-avatar'); c.width=c.height=64;
-      c.setAttribute('aria-hidden','true'); paintAvatar(c,Cosmetics.fullSet(id),52);
+      c.setAttribute('aria-hidden','true'); paintAvatar(c,Cosmetics.fullSet(id),52,'explorer');
       const price=p.skins.includes(id) ? elem('span','seasonal-price','Desbloqueado')
         : put(elem('span','seasonal-price',num(skin.price)+' neones'),currencyIcon());
       return skinItem(id, skin, put(elem('div','seasonal-actions'),c,price,action));
-    });
+    })];
   }
   let suitSlot = 'set', suitPreview = null;
   const Cosmetics = window.NeonSuits;
-  function paintAvatar(c, suit, size) {
+  function paintAvatar(c, suit, size, pilotClass='explorer',pilotLook) {
     const ctx = c?.getContext?.('2d'); if (!ctx) return;
     ctx.clearRect(0, 0, c.width, c.height);
     const portraitSize = suit.helmet === 'holiday' ? Math.min(size, Math.floor(c.height * .84)) : size;
-    window.NeonSpriteArt?.drawPilot(ctx, c.width / 2, c.height / 2, suit, 0, { size: portraitSize });
+    window.NeonSpriteArt?.drawPilot(ctx, c.width / 2, c.height / 2, suit, 0, { size: portraitSize, pilotClass, pilotLook });
   }
   function sameSuit(a, b) { return Object.keys(Cosmetics.slots).every(k => a[k] === b[k]); }
   function previewSuit(p, next) {
@@ -413,7 +615,7 @@
     return palette + ' · ' + title('shape',p.suit.shape) + ' · ' + title('pattern',p.suit.pattern);
   }
   function lockerPreview(p) {
-    const suit = suitPreview || equippedPilotSuit(p), c = elem('canvas','suit-canvas');
+    const suit = suitPreview || p.suit, c = elem('canvas','suit-canvas');
     c.width = c.height = 96;
     c.setAttribute('role','img'); c.setAttribute('aria-label',suitPreview ? 'Piloto con el traje de prueba' : 'Piloto con el traje equipado');
     const caption = put(elem('figcaption'),
@@ -421,15 +623,15 @@
       elem('small','',suitLegend({ suit })));
     caption.setAttribute('aria-live', 'polite');
     if (suitPreview) caption.append(button('Volver al equipado', () => { suitPreview = null; render(); }));
-    paintAvatar(c, suit, 90);
+    paintAvatar(c, suit, 90, 'explorer');
     return put(elem('figure','locker-preview'),c,caption);
   }
   function pilotTelemetry(p) {
-    const base = Cosmetics.startingStats(p), spec = window.NeonPilots?.stats(base, pilotClass()) || base;
+    const id=pilotClass(), base = Cosmetics.startingStats(p), spec = Pilots?.stats(base,id,p) || base;
     const metric = (label,value) => put(elem('div'),elem('dt','',label),elem('dd','',value));
     const decimal = value => new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(value);
     return put(elem('dl','pilot-stats'),
-      metric('Daño',decimal((p.primaryWeapon === 'standard' ? Cosmetics.shotBase : Ships.firePlan(p.primaryWeapon).damage) * spec.dmg) + ' HP/proyectil'),
+      metric('Daño',decimal((p.primaryWeapon === 'standard' ? (Pilots?.kits[id]?.damage ?? Cosmetics.shotBase) : Ships.firePlan(p.primaryWeapon).damage) * spec.dmg) + ' HP/proyectil'),
       metric('Vida máxima',num(spec.max) + ' HP'),
       metric('Velocidad',decimal(spec.speed) + ' u/s'),
       metric('Regeneración',decimal(spec.regen) + ' HP/s'),
@@ -442,7 +644,7 @@
     const c = elem('canvas', 'suit-canvas'); c.width = c.height = 96;
     c.setAttribute('role','img'); c.setAttribute('aria-label','Piloto con el traje equipado');
     const list = statDisplay = pilotTelemetry(p);
-    paintAvatar(c, equippedPilotSuit(p), 90);
+    paintAvatar(c, equippedPilotSuit(p), 90, pilotClass(), pilotLook());
     return put(elem('section','pilot-summary'),elem('h3','','PILOTO EQUIPADO'),c,elem('h4','','ESTADÍSTICAS DE INICIO'),list)
   }
   function lockerEditor(p) {
@@ -481,43 +683,86 @@
     }
     return card
   }
+  function pilotTab(label,selected,action) {
+    const tab=button(label,action,'tile-btn pilot-tab');
+    tab.setAttribute('aria-pressed',String(selected)); return tab;
+  }
+  function pilotFigure(id,cls,kicker) {
+    const p=Pilots.get(id), look=pilotLook(id), c=elem('canvas','pilot-class-avatar');
+    c.width=c.height=76;c.setAttribute('aria-hidden','true');
+    paintAvatar(c,id==='explorer'?profile().suit:Pilots.appearance(Cosmetics.fullSet('default'),id),65,id,look);
+    const copy=put(elem('div','pilot-class-copy'),elem('p','pilot-overline',kicker),elem('b','',p.name),
+      elem('span','pilot-class-role',p.role),elem('p','',p.info));
+    const kit=Pilots.kits?.[id], config=profile().pilotConfigs?.[id];
+    if(kit) {
+      const weapon=config?.primaryWeapon && config.primaryWeapon!=='standard' ? Ships.firePlan(config.primaryWeapon).name : kit.name;
+      copy.append(elem('small','pilot-kit','Arma: '+weapon+' · Técnica: '+p.skillName),elem('small','','Suministro: '+kit.pickup));
+    }
+    const card=put(elem('article',cls),c,copy);card.style?.setProperty('--class-tone',p.tone);return card;
+  }
+  let lockerExplorer = false;
   function renderLocker() {
     const p = profile(), layout = put(elem('div','locker-layout'), lockerPreview(p), lockerEditor(p));
     if (!Pilots) return [layout];
-    const role = Pilots.get(pilotClass());
-    return [put(elem('div','pilot-roster-link'),elem('span','','Piloto: '+role.name),button('Cambiar piloto', () => open('pilots'))),layout];
+    const id=pilotClass(), role=Pilots.get(id);
+    const selected=pilotFigure(id,'hangar-pilot-card','PILOTO EQUIPADO');
+    const links=put(elem('div','pilot-roster-link'),elem('span','','APARIENCIA · '+(lockerExplorer?'Explorador':role.name)),button('Ver pilotos y roles',()=>{rosterFocus=id;open('pilots')}));
+    if(id!=='explorer')links.append(button(lockerExplorer?'Volver al piloto equipado':'Trajes de Explorador',()=>{lockerExplorer=!lockerExplorer;suitPreview=null;render(true)}));
+    if(id==='explorer'||lockerExplorer) return [selected,links,layout];
+    return [links,put(elem('div','locker-class-options'),renderPilotAppearance(id,true))];
   }
-  let rosterSeat = 0;
-  function renderPilots() {
-    const selected = pilotClass(rosterSeat), active = Pilots.get(selected);
-    const list = elem('div','pilot-roster-list');
-    for (const [id,p] of Object.entries(Pilots.catalog)) {
-      const c = elem('canvas','pilot-class-avatar'); c.width=c.height=64;
-      c.setAttribute('aria-hidden','true');
-      paintAvatar(c,Pilots.appearance(Cosmetics.fullSet('default'),id),54);
-      const label = put(elem('div','pilot-class-copy'),elem('b','',p.name),elem('span','pilot-class-role',p.role),elem('p','',p.info));
-      if (p.skillName) label.append(elem('small','','Empieza con '+p.skillName+' si no la has excluido.'));
-      const action = button(id===selected?'Equipado':'Equipar', () => {
-        if (id===selected) return;
-        if (!save(pilotKey(rosterSeat),id)) { message('El navegador no ha podido guardar el piloto.'); return; }
-        drawHeader(); render(); message(p.name+' equipado para '+(rosterSeat===1?'el segundo jugador local.':'la próxima partida.'));
-        $('hangarBody').querySelector?.('.pilot-class-selected')?.focus?.();
-      }, 'tile-btn' + (id===selected?' pilot-class-selected':''));
-      action.setAttribute('aria-label',(id===selected?'Equipado: ':'Equipar ')+p.name);
-      action.setAttribute('aria-pressed',String(id===selected));
-      const card = put(elem('article','pilot-class-card'),c,label,action);
-      card.style?.setProperty('--class-tone',p.tone);
-      list.append(card);
+  let rosterSeat = 0, rosterFocus = null;
+  function renderPilotAppearance(id, unlocked) {
+    const variants=Cosmetics.pilotLooks?.[id];
+    if(!variants) return put(elem('section','class-appearance'),pilotFigure(id,'class-appearance-preview',unlocked?'DISEÑO ACTUAL':'VISTA PREVIA · BLOQUEADO'),elem('p','module-caption','Este piloto usa los aspectos de la Taquilla.'));
+    const figure=pilotFigure(id,'class-appearance-preview',unlocked?'DISEÑO ACTUAL':'VISTA PREVIA · BLOQUEADO');
+    const look=pilotLook(id), choices=elem('div','class-appearance-controls');
+    for (const [field,key,label] of [['color','colors','Color'],['pattern','patterns','Estampado'],['shape','shapes','Forma']]) {
+      const available=variants[key] || {};
+      const row=put(elem('div','class-appearance-row'),elem('b','',label));
+      const opts=elem('div','class-appearance-options');
+      for (const [value,item] of Object.entries(available)) {
+        const choice=pilotTab(typeof item==='string'?item:item?.name||value,look?.[field]===value,
+          ()=>setPilotLook(id,field,value));
+        choice.disabled=!unlocked;
+        if(field==='color'&&item?.hex) {
+          choice.classList?.add('has-swatch'); choice.style?.setProperty('--pilot-swatch',item.hex);
+        }
+        opts.append(choice);
+      }
+      if(Object.keys(available).length) choices.append(put(row,opts));
     }
-    const switchSeat = (id,label) => {
-      const b=button(label,()=>{rosterSeat=id;render();},'tile-btn');
-      b.setAttribute('aria-pressed',String(rosterSeat===id)); return b;
-    };
-    return [put(elem('div','pilot-roster-link'),elem('span','','PILOTOS · '+active.name),button('Volver a Taquilla',()=>open('locker'))),
-      put(elem('div','pilot-roster-seats'),switchSeat(0,'Tu piloto'),switchSeat(1,'Segundo jugador local')),
-      elem('p','module-caption','Los pilotos son gratis. Tu selección se guarda en este navegador; no cambia tu traje ni tus mejoras permanentes.'),list];
+    return put(elem('section','class-appearance'),figure,choices);
+  }
+  function renderPilots() {
+    const selected=pilotClass(rosterSeat), active=Pilots.get(selected), focus=rosterFocus || selected;
+    const owned=ownedPilots(), unlocked=owned.includes(focus), pool=Object.entries(Pilots.catalog);
+    const list=elem('div','pilot-roster-list');
+    for(const [id,p] of pool) {
+      const c=elem('canvas','pilot-class-avatar');c.width=c.height=64;c.setAttribute('aria-hidden','true');
+      paintAvatar(c,Pilots.appearance(Cosmetics.fullSet('default'),id),54,id,pilotLook(id));
+      const state=id===selected?'Equipado':owned.includes(id)?'Disponible':'Bloqueado';
+      const label=put(elem('div','pilot-class-copy'),elem('b','',p.name),elem('span','pilot-class-role',p.role),elem('small','',state));
+      const action=pilotTab(id===focus?'Viendo ficha':'Ver ficha',id===focus,()=>{rosterFocus=id;message('');render()});
+      action.setAttribute('aria-label','Ver ficha de '+p.name);
+      const card=put(elem('article','pilot-class-card'+(owned.includes(id)?'':' is-locked')),c,label,action);
+      card.style?.setProperty('--class-tone',p.tone);list.append(card);
+    }
+    const details=put(elem('section','pilot-roster-detail'),renderPilotAppearance(focus,unlocked));
+    if(unlocked) {
+      const equip=button(focus===selected?'Equipado':'Equipar',()=>choosePilot(rosterSeat,focus),'tile-btn',focus===selected);
+      equip.setAttribute('aria-label',(focus===selected?'Equipado: ':'Equipar ')+Pilots.get(focus).name);
+      details.append(equip);
+    } else details.append(elem('p','module-caption','La ficha es visible, pero solo puedes equipar pilotos reclutados.'),
+      button('Ir a reclutamiento',()=>{shopPage='recruit';open('shop')}));
+    const seats=put(elem('div','pilot-roster-seats'),
+      pilotTab('Tu piloto',rosterSeat===0,()=>{rosterSeat=0;rosterFocus=null;message('');render(true)}),
+      pilotTab('Segundo jugador local',rosterSeat===1,()=>{rosterSeat=1;rosterFocus=null;message('');render(true)}));
+    return [put(elem('div','pilot-roster-link'),elem('span','','PILOTOS · EQUIPADO: '+active.name),button('Volver a Hangar',()=>open('locker'))),seats,
+      elem('p','module-caption',owned.length+' de '+pool.length+' pilotos desbloqueados.'),put(elem('div','pilot-roster-grid'),details,list)];
   }
   function buyStarter(index) {
+    if(pilotClass()!=='explorer') return specialtyConfig('buyTraining','starter'+(index+1),null);
     return doAction(async () => {
       const current = profile(), price = Cosmetics.starterPrices[index];
       if (current.starterSlots !== index || current.neons < price) throw Error('No puedes desbloquear esta ranura.');
@@ -532,6 +777,7 @@
     });
   }
   function selectStarter(index, id) {
+    if(pilotClass()!=='explorer') return specialtyConfig('starter',index+1,id||null);
     return doAction(async () => {
       const current = profile(), next = id || null;
       if (next && current.skillExclusions.includes(next)) throw Error('Quita primero la exclusión de esa habilidad.');
@@ -553,7 +799,7 @@
   function renderStarterTraining(p) {
     const group = put(elem('section','starter-training'),elem('h3','','HABILIDADES INICIALES'),
       elem('p','module-caption','Desbloquea hasta dos ranuras. Las habilidades elegidas empiezan al nivel 1 y deben ser distintas.'));
-    const unavailable = isCloud() && !account?.hasTraining;
+    const unavailable = isCloud() && !p.hasTraining;
     if (unavailable) group.append(elem('p','module-caption','Las nuevas mejoras y ranuras requieren la última versión del servidor.'));
     for (const [index,price] of Cosmetics.starterPrices.entries()) {
       const name = index===0 ? 'Primera habilidad' : 'Segunda habilidad';
@@ -569,7 +815,7 @@
         pick.setAttribute('aria-label',name);
         const empty = elem('option','','Ninguna'); empty.value=''; pick.append(empty);
         const catalog = window.NeonSkills?.catalog || {};
-        for (const id of Cosmetics.starterIds) {
+        for (const id of (pilotClass()==='explorer' ? Cosmetics.starterIds : customSkillIds(pilotClass()))) {
           const option=elem('option','',catalog[id]?.name || id); option.value=id;
           option.disabled=p.starter[1-index]===id || p.skillExclusions.includes(id);
           pick.append(option);
@@ -583,6 +829,7 @@
     return group
   }
   function setPrimaryWeapon(id = null) {
+    if(pilotClass()!=='explorer') return specialtyConfig('weapon',null,id);
     return doAction(async () => {
       const remote = isCloud(), current = remote ? account : cleanProfile(read(LOCAL_KEY)?.profile ?? local);
       if (remote && !current?.hasPrimaryWeapon) throw Error('Esta mejora necesita una actualización del servidor.');
@@ -615,17 +862,18 @@
       const pick = elem('select','starter-pick');
       pick.setAttribute('aria-label','Elegir arma principal');
       for (const [id, gun] of Object.entries(Ships.weapons)) {
-        const option = elem('option','',gun.name); option.value = id; pick.append(option);
+        const option = elem('option','',id==='standard' ? (Pilots.kits[pilotClass()]?.name || gun.name) : gun.name); option.value = id; pick.append(option);
       }
       pick.value = p.primaryWeapon;
       pick.addEventListener('change',()=> { if (pick.value !== p.primaryWeapon) void setPrimaryWeapon(pick.value)(); });
       card.append(pick);
     }
     group.append(card);
-    group.append(elem('p','module-caption',unavailable ? 'Disponible cuando se actualice el servidor.' : p.primaryUnlocked ? Ships.firePlan(p.primaryWeapon).description : 'Desbloqueo permanente. Cambiar de arma no cuesta neones.'));
+    group.append(elem('p','module-caption',unavailable ? 'Disponible cuando se actualice el servidor.' : p.primaryUnlocked ? (p.primaryWeapon==='standard' && Pilots.kits[pilotClass()] ? 'Armamento propio del piloto equipado.' : Ships.firePlan(p.primaryWeapon).description) : 'Desbloqueo permanente. Cambiar de arma no cuesta neones.'));
     return group;
   }
   function setAutoSkill(enabled = null) {
+    if(pilotClass()!=='explorer') return specialtyConfig('autoSkill',null,enabled);
     return doAction(async () => {
       const remote = isCloud(), current = remote ? account : cleanProfile(read(LOCAL_KEY)?.profile ?? local);
       if (remote && !current?.hasAutoSkill) throw Error('Esta mejora necesita una actualización del servidor.');
@@ -663,6 +911,7 @@
     return group;
   }
   function changeSkillExclusion(index, skill, buying = false) {
+    if(pilotClass()!=='explorer') return specialtyConfig(buying?'buyExclusion':'exclusion',index,skill);
     return doAction(async () => {
       const remote = isCloud(), current = remote ? account : cleanProfile(read(LOCAL_KEY)?.profile ?? local);
       if (remote && !current?.hasSkillExclusions) throw Error('Las exclusiones aún no están disponibles en esta versión del servidor.');
@@ -695,7 +944,7 @@
     const unavailable = isCloud() && !p.hasSkillExclusions;
     if (unavailable) group.append(elem('p','module-caption','Disponible cuando se actualice el servidor.'));
     const catalog = window.NeonSkills?.catalog || {};
-    const names = Object.keys(catalog).sort((a,b) => catalog[a].name.localeCompare(catalog[b].name, 'es'));
+    const names = [...(pilotClass()==='explorer' ? (Pilots.pool('explorer') || Object.keys(catalog)) : customSkillIds(pilotClass()))].sort((a,b) => catalog[a].name.localeCompare(catalog[b].name, 'es'));
     for (const [index, price] of EXCLUSION_PRICES.entries()) {
       const name = 'Exclusión ' + (index + 1);
       const card = put(elem('article','shop-item'), elem('b','',name));
@@ -722,9 +971,9 @@
     return group;
   }
   function renderUpgrades() {
-    const p = profile();
-    const stats = put(elem('section'), elem('h3', '', 'MEJORAS PERMANENTES'),
-      elem('p', 'module-caption', 'Bonificación por nivel.'));
+    const id=pilotClass(), p = pilotProfile();
+    const stats = put(elem('section'), elem('h3', '', 'MEJORAS PERMANENTES · '+Pilots.get(id).name.toUpperCase()),
+      elem('p', 'module-caption', 'El saldo es común. Las mejoras, las ranuras y el equipo se guardan por piloto.'));
     if (isCloud() && !account?.hasExtendedStats) {
       stats.append(elem('p', 'module-caption', account
         ? 'Reparación, blindaje y circuitos requieren la nueva versión del servidor.'
@@ -732,9 +981,10 @@
     }
     statViews = new Map();
     const planned = projectStats(p);
+    const perks=Pilots.PERKS?.[id] || {};
     for (const [id, stat] of Object.entries(STATS)) {
       const lvl = p[id], next = planned[id], price = statCost(next);
-      const meter = elem('span', 'pilot-meter'), label = elem('b', '', stat.name + ' · ' + lvl + '/5');
+      const title=statName(id), meter = elem('span', 'pilot-meter'), label = elem('b', '', title + ' · ' + lvl + '/5');
       meter.setAttribute('aria-hidden', 'true');
       const steps=Array.from({ length:5 }, (_,i)=>elem('i',i < lvl ? 'filled' : i < next ? 'pending' : ''));
       meter.append(...steps);
@@ -744,10 +994,10 @@
       if (next === 5) icon.setAttribute('hidden','');
       currencyText.hidden = next === 5;
       put(buy,amount,icon,currencyText);
-      buy.setAttribute('aria-label', next === 5 ? stat.name + (lvl === 5 ? ' al nivel máximo' : ', nivel máximo pendiente') : 'Mejorar ' + stat.name + ' por ' + num(price) + ' neones');
+      buy.setAttribute('aria-label', next === 5 ? title + (lvl === 5 ? ' al nivel máximo' : ', nivel máximo pendiente') : 'Mejorar ' + title + ' por ' + num(price) + ' neones');
       statViews.set(id,{ label, price:amount, icon,currencyText,buy,steps });
       put(stats, put(elem('article', 'shop-item'),
-        put(elem('div'), label, elem('p', '', stat.text)),
+        put(elem('div'), label, elem('p', '', perks[id] || stat.text)),
         put(elem('div', 'upgrade-card-meta'), meter, buy)));
     }
     statPending=elem('p','upgrade-flight-status'); statPending.setAttribute('role','status');
@@ -919,7 +1169,21 @@
     if (top) { const region = body.querySelector(scrollRegion); if (region) region.scrollTop = top; }
   }
   const moduleTriggers = [...document.querySelectorAll('#menu [data-panel]')];
+  const homeTab = $('playHomeBtn'), home = $('playHome'), consolePane = $('stationConsole');
   let invokedBy = null;
+  function showDestination(which = '') {
+    home.hidden = !!which;
+    consolePane.hidden = !which;
+    $('hangarPanel').hidden = !which;
+    if (which) homeTab.removeAttribute('aria-current');
+    else homeTab.setAttribute('aria-current', 'page');
+    for (const b of moduleTriggers) {
+      const current = b.dataset.panel === which || (which === 'pilots' && b.dataset.panel === 'locker');
+      b.setAttribute('aria-expanded', String(current));
+      if (current) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    }
+  }
   function open(which, trigger) {
     if (!Object.hasOwn(PANELS, which)) return;
     if (panel === which && trigger) { closeModule(); return; }
@@ -928,21 +1192,20 @@
     panel = which;
     message('');
     const pane = $('hangarPanel');
-    pane.hidden = false;
-    for (const b of moduleTriggers) b.setAttribute('aria-expanded', String(b.dataset.panel === which));
+    showDestination(which);
     render(true);
     $('hangarBody').scrollTop = 0;
-    pane.focus();
+    pane.focus({ preventScroll: true });
     if (which === 'ranking' || ((which === 'missions' || which === 'partidas') && isCloud())) void refresh();
   }
-  function closeModule() {
+  function closeModule(restoreFocus = true) {
     if (!panel) return;
     panel = ''; suitPreview = null; message('');
     const pane = $('hangarPanel');
-    pane.hidden = true;
+    showDestination();
     pane.removeAttribute('data-module');
-    for (const b of moduleTriggers) b.setAttribute('aria-expanded', 'false');
-    invokedBy?.focus(); invokedBy = null;
+    if (restoreFocus) invokedBy?.focus({ preventScroll: true });
+    invokedBy = null;
   }
   async function unlockTonSkin() {
     const id = 'ton-darkness';
@@ -984,6 +1247,7 @@
     cloudOpt.disabled = !cloudStatus().configured;
     if (cloudOpt.disabled && sel.value === 'cloud') sel.value = 'lan';
   }
+  homeTab.onclick = () => closeModule(false);
   for (const b of moduleTriggers) b.onclick = () => open(b.dataset.panel, b);
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || !panel || $('menu').classList.contains('hidden') || $('netLobby').open) return;
@@ -1061,7 +1325,7 @@
     if (panel === 'partidas' || panel === 'ranking') render();
     output.textContent = '+' + num(delta) + ' NEONES' + (x.abandoned ? ' · RETIRADA (50 %)' : '') + (continuation ? ' · PARTIDA REANUDADA' : '');
   }
-  window.NeonHangar = { unlockTonSkin, loadout: (seat = 0) => { const p = profile(); return { pilotClass: pilotClass(seat), skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], skillExclusions: [...p.skillExclusions], weapon: p.primaryWeapon, autoSkill: p.autoSkill, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
+  window.NeonHangar = { unlockTonSkin, loadout: (seat = 0) => { const id=pilotClass(seat), p = pilotProfile(profile(),id); return { pilotClass: id, pilotLook: pilotLook(id), skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], skillExclusions: [...p.skillExclusions], weapon: p.primaryWeapon, autoSkill: p.autoSkill, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
   connectStatus();
   if (cloud()?.ready) Promise.resolve(cloud().ready()).then(() => { connectStatus(); if (panel === 'account' && !busy) render(); return refresh() }).catch(() => { });
 })();

@@ -1,6 +1,6 @@
 (() => {
     'use strict';
-    const catalog = Object.freeze({
+    const explorerSkills = Object.freeze({
         dash: { name: 'Impulso', icon: '»', color: '#67f5ff', time: 2.8, desc: 'Atraviesa el peligro con un impulso invulnerable.' },
         nova: { name: 'Nova', icon: '✦', color: '#ffd36e', time: 8, desc: 'Explosión amplia que también borra proyectiles enemigos.' },
         missiles: { name: 'Enjambre', icon: '⋰', color: '#ff91a9', time: 7, desc: 'Lanza misiles que rastrean objetivos.' },
@@ -22,6 +22,39 @@
         overclock: { name: 'Relé de recarga', icon: '⟳', color: '#ffe9a7', time: 21, desc: 'Reduce la recarga restante de otras ranuras y prepara el próximo disparo.' },
         harpoon: { name: 'Arpón de plasma', icon: '➶', color: '#ff8391', time: 9.5, desc: 'Clava una lanza de plasma. Atrae y daña a un objetivo; no arrastra a jefes.' }
     });
+    const classSkills = Object.freeze({
+        aurora_lattice: { name: "Red vital", icon: "✚", color: "#70efbd", time: 24, desc: "Cura al equipo, con más efecto para quien tenga menos vida." },
+        aurora_tonic: { name: "Suero centella", icon: "✙", color: "#98ffd8", time: 18, desc: "Cura y elimina la corrosión del aliado más herido." },
+        aurora_prism: { name: "Prisma de amparo", icon: "◇", color: "#9cf7e6", time: 19, desc: "Protege con un escudo a aliados cercanos." },
+        aurora_sanctum: { name: "Santuario polar", icon: "⌂", color: "#97edff", time: 21, desc: "Crea un anillo de auxilio que frena a los enemigos cercanos sin moverlos." },
+        aurora_pulse: { name: "Triaje celeste", icon: "✶", color: "#ddfff0", time: 17, desc: "Dispara una descarga desde cada aliado vivo cercano." },
+        aurora_suture: { name: "Sutura de emergencia", icon: "♥", color: "#89ffc2", time: 23, desc: "Devuelve más vida cuanto más herida esté Aurora; limpia su corrosión." },
+        bastion_bulwark: { name: "Baluarte", icon: "▣", color: "#ffbb83", time: 18, desc: "Despliega un escudo pesado y lanza a los enemigos comunes hacia atrás." },
+        bastion_aegis: { name: "Testudo", icon: "⬡", color: "#ffd894", time: 23, desc: "Intercepta proyectiles hostiles dentro de la formación." },
+        bastion_ram: { name: "Ariete de acero", icon: "▸", color: "#ff9d67", time: 12, desc: "Carga de frente y desplaza a enemigos comunes sin atravesar obstáculos." },
+        bastion_quake: { name: "Fractura", icon: "⌁", color: "#ffc87c", time: 14, desc: "Rompe el terreno en tres pulsos de impacto frente al piloto." },
+        bastion_ricochet: { name: "Rebote de placa", icon: "↶", color: "#ffe1b3", time: 14, desc: "Recicla proyectiles cercanos en una salva de fragmentos propia." },
+        bastion_contract: { name: "Juramento orbital", icon: "☷", color: "#ffdd8f", time: 21, desc: "Refuerza al aliado cercano más herido y se protege si va solo." },
+        vector_afterburn: { name: "Postcombustión", icon: "»", color: "#a7c7ff", time: 7, desc: "Impulso largo en la dirección del movimiento, con estela dañina." },
+        vector_reversal: { name: "Contravector", icon: "↜", color: "#b1e6ff", time: 10, desc: "Retrocede con una corta ventana de protección y dispara por delante." },
+        vector_lens: { name: "Esquiva cinética", icon: "◉", color: "#9dafff", time: 13, desc: "Esquiva brevemente y desvía los proyectiles cercanos." },
+        vector_slingshot: { name: "Honda inercial", icon: "⌁", color: "#84dcff", time: 10, desc: "Salta de lado alrededor del objetivo sin atravesar obstáculos." },
+        vector_split: { name: "Doble trayectoria", icon: "⋈", color: "#c4b8ff", time: 9, desc: "Dispara dos abanicos opuestos desde posiciones laterales." },
+        vector_overdrive: { name: "Motor de fase", icon: "ϟ", color: "#c4f1ff", time: 15, desc: "Elimina la parálisis y recorta la recarga de las otras ranuras." },
+        harpoon_tether: { name: "Ancla de caza", icon: "↯", color: "#d6afff", time: 10, desc: "Engancha al objetivo y arrastra enemigos comunes hacia el piloto." },
+        harpoon_needle: { name: "Aguja de vacío", icon: "━", color: "#ee98ff", time: 11, desc: "Perfora a los enemigos que estén alineados con el objetivo." },
+        harpoon_salvo: { name: "Caza de enjambre", icon: "⋰", color: "#c5a6ff", time: 12, desc: "Rodea al objetivo con misiles rastreadores." },
+        harpoon_lance: { name: "Lanza de juicio", icon: "◈", color: "#ffafd6", time: 15, desc: "Castiga a un solo objetivo, con potencia extra desde lejos." },
+        harpoon_mine: { name: "Mina de pulso", icon: "✦", color: "#d8b5ff", time: 12, desc: "Detona una carga a media distancia con dos zonas de impacto." },
+        harpoon_scatter: { name: "Flor de fragmentos", icon: "✷", color: "#f4bdff", time: 9, desc: "Rocía metralla alrededor del objetivo en todas direcciones." }
+    });
+    const catalog = Object.freeze({ ...explorerSkills, ...classSkills });
+    const pools = Object.freeze(Object.fromEntries(
+        ["explorer", "aurora", "bastion", "vector", "harpoon"].map(pilot => [pilot, Object.freeze(pilot === "explorer" ? Object.keys(explorerSkills) : Object.keys(classSkills).filter(id => id.startsWith(pilot + "_")))])
+    ));
+    const poolFor = pilot => Object.hasOwn(pools, pilot) ? pools[pilot] : pools.explorer;
+    const owns = (pilot, id) => poolFor(pilot).includes(id);
+    const innate = pilot => pilot !== "explorer" && Object.hasOwn(pools,pilot) ? pools[pilot][0] : null;
     const MAX = 4;
     const pairs = [
         ['dash','nova','warp'], ['vortex','nova','cryo','surge'],
@@ -29,7 +62,7 @@
         ['barrage','missiles','vortex','starfall'], ['solar','harpoon','rail'], ['mirror','aegis','compass'],
         ['rescue','mend','overclock'], ['jammer','vortex','cryo','starfall'], ['overclock','solar','compass']
     ];
-    const related = (a,b) => a !== b && pairs.some(group => group.includes(a) && group.includes(b));
+    const related = (a,b) => a !== b && (pairs.some(group => group.includes(a) && group.includes(b)) || Object.keys(pools).slice(1).some(classId => owns(classId,a) && owns(classId,b)));
     function create() { return Array(4).fill(null) }
     function clone(slots) { return slots.map(s => s && { ...s, ids: [...s.ids], ranks: { ...s.ranks } }) }
     function tick(slots, dt) { for (const s of slots) if (s) s.left = Math.max(0, s.left - dt) }
@@ -43,9 +76,9 @@
         return true;
     }
     // Preserve loadout positions so a pilot can configure only the second unlock.
-    function normalizeExclusions(ids) {
+    function normalizeExclusions(ids, pilotClass) {
         if (!Array.isArray(ids)) return [null, null];
-        const safe = id => typeof id === 'string' && Object.hasOwn(catalog, id) ? id : null;
+        const safe = id => typeof id === 'string' && (pilotClass === undefined ? Object.hasOwn(catalog,id) : owns(pilotClass,id) && id!==innate(pilotClass)) ? id : null;
         const first = safe(ids[0]), second = safe(ids[1]);
         return [first, second !== first ? second : null];
     }
@@ -83,6 +116,11 @@
         const visualLine = (a, b, dots, size = 2) => {
             for (let i = 1; i <= dots; i++) c.fx(a.x + (b.x - a.x) * i / dots, a.y + (b.y - a.y) * i / dots, color, size, 22);
         };
+        if (Object.hasOwn(classSkills, id)) {
+            const f = classEffects[id];
+            if (f) f(p, rank, c, { color, boost, dist, ring, enemies, visualLine });
+            return !!f;
+        }
         switch (id) {
             case 'solar': {
                 const range = 340 + 18 * (rank - 1), half = .60 + .06 * (rank - 1);
@@ -184,26 +222,224 @@
             default: return false;
         }
     }
+    // Class abilities run in the authoritative combat loop. They use the existing
+    // cooldown/rank, projectile, damage-credit and replicated FX channels.
+    const living = (p,c,r) => c.allies.filter(a => a && !a.offline && a.hp > 0 && Math.hypot(a.x-p.x,a.y-p.y)<=r);
+    const missing = a => Math.max(0, 1-a.hp/a.max);
+    const heal = (a,v) => { a.hp=Math.min(a.max,a.hp+v); };
+    const shield = (a,v,t) => { a.shield=Math.max(a.shield||0,v); a.shieldTime=Math.max(a.shieldTime||0,t); };
+    const nearPoint = (a,q,d) => ({x:a.x+Math.cos(q)*d,y:a.y+Math.sin(q)*d});
+    function slide(a,q,d,c) {
+        const start={x:a.x,y:a.y};
+        for(let i=0;i<d;) {
+            const step=Math.min(d-i,10), end=nearPoint(a,q,step);
+            if(c.solid(end.x,end.y,a.r)) break;
+            Object.assign(a,end); i+=step;
+        }
+        return start;
+    }
+    function along(a,b,e,r) {
+        const x=b.x-a.x,y=b.y-a.y,d=x*x+y*y;
+        const t=d?Math.max(0,Math.min(1,((e.x-a.x)*x+(e.y-a.y)*y)/d)):0;
+        return Math.hypot(e.x-a.x-x*t,e.y-a.y-y*t)<=r+(e.r||0);
+    }
+    const canMove = (e,c) => e!==c.boss && !e.echo;
+    function bolt(c,p,o,q,vel,damage,color,{pierce=0,hunt=0,life=1.2}={}) {
+        if(c.projectiles.length>=380) return;
+        c.projectiles.push({owner:p.id,x:o.x,y:o.y,vx:Math.cos(q)*vel,vy:Math.sin(q)*vel,r:hunt?6:4,life,d:damage,pi:pierce,hm:hunt,c:color});
+    }
+    const classEffects = Object.freeze({
+        aurora_lattice(p,n,c,h) {
+            const r=220+n*18;
+            h.ring(p,r);
+            for(const a of living(p,c,r)) {
+                heal(a,a.max*(.1+.2*missing(a))*h.boost);
+                h.visualLine(p,a,8); c.fx(a.x,a.y,h.color,12,95);
+            }
+        },
+        aurora_tonic(p,n,c,h) {
+            const r=270+n*25, a=living(p,c,r).sort((a,b)=>missing(b)-missing(a)||Number(!!b.corrosion)-Number(!!a.corrosion))[0]||p;
+            a.corrosion=null; heal(a,a.max*.28*h.boost);
+            h.visualLine(p,a,13); h.ring(a,67); c.fx(a.x,a.y,h.color,16,115);
+        },
+        aurora_prism(p,n,c,h) {
+            const r=205+n*22;
+            h.ring(p,r);
+            for(const a of living(p,c,r)) {shield(a,(10+a.max*.11)*h.boost,3.8+n*.45);h.ring(a,32); c.fx(a.x,a.y,h.color,9,65);}
+        },
+        aurora_sanctum(p,n,c,h) {
+            const r=170+n*23;
+            h.ring(p,r);h.ring(p,r*.62);
+            for(const a of living(p,c,r)) heal(a,a.max*.09*h.boost);
+            for(const e of h.enemies()) if(canMove(e,c)&&h.dist(e,p)<=r+(e.r||0)) {e.slow=Math.max(e.slow||0,2.4+n*.4); c.fx(e.x,e.y,h.color,5,55);}
+        },
+        aurora_pulse(p,n,c,h) {
+            const r=220+n*26;
+            for(const a of living(p,c,r)) {
+                h.ring(a,83+n*9);c.fx(a.x,a.y,h.color,11,100);
+                for(const e of h.enemies()) if(h.dist(a,e)<86+n*9+(e.r||0)) c.damage(e,12*h.boost*p.dmg,p);
+            }
+        },
+        aurora_suture(p,n,c,h) {
+            const prior=missing(p);p.corrosion=null;
+            heal(p,p.max*(.12+.40*prior)*h.boost);
+            p.inv=Math.max(p.inv||0,.25+.14*n);h.ring(p,60+n*12);c.fx(p.x,p.y,h.color,22,145);
+        },
+        bastion_bulwark(p,n,c,h) {
+            const r=120+n*19; shield(p,(21+p.max*.28)*h.boost,5+n*.45);h.ring(p,r);
+            for(const e of h.enemies()) if(h.dist(p,e)<r+(e.r||0)) {
+                if(canMove(e,c)) slide(e,Math.atan2(e.y-p.y,e.x-p.x),27+n*12,c);
+                c.fx(e.x,e.y,h.color,7,90);
+            }
+        },
+        bastion_aegis(p,n,c,h) {
+            const r=180+n*23; let budget=9+n*5;
+            for(let i=c.bullets.length-1;i>=0&&budget;i--) {
+                const b=c.bullets[i];if(h.dist(p,b)>r)continue;
+                c.bullets.splice(i,1);budget--;c.fx(b.x,b.y,h.color,5,60);
+            }
+            for(const a of living(p,c,r)) shield(a,(7+a.max*.08)*h.boost,3.2+n*.3);
+            h.ring(p,r);h.ring(p,r*.71);
+        },
+        bastion_ram(p,n,c,h) {
+            const q=c.aim, start=slide(p,q,85+n*15,c);p.inv=Math.max(p.inv||0,.36+.06*n);
+            h.visualLine(start,p,14,3);c.fx(p.x,p.y,h.color,18,120);
+            for(const e of h.enemies()) if(along(start,p,e,40)) {
+                c.damage(e,24*h.boost*p.dmg,p);
+                if(canMove(e,c)) slide(e,q,35+n*8,c);
+            }
+        },
+        bastion_quake(p,n,c,h) {
+            const spots=[52,112,175].map(d=>nearPoint(p,c.aim,d+n*5));
+            for(const o of spots) {h.ring(o,57+n*4);c.fx(o.x,o.y,h.color,18,105);}
+            for(const e of h.enemies()) {
+                const hits=spots.filter(o=>h.dist(o,e)<58+n*4+(e.r||0)).length;
+                if(hits)c.damage(e,(12+hits*7)*h.boost*p.dmg,p);
+            }
+        },
+        bastion_ricochet(p,n,c,h) {
+            const r=139+n*13;let remaining=2+n*2;
+            for(let i=c.bullets.length-1;i>=0&&remaining&&c.projectiles.length<380;i--) {
+                const b=c.bullets[i];if(h.dist(p,b)>r)continue;
+                c.bullets.splice(i,1);remaining--;
+                bolt(c,p,b,c.aim,560,12*h.boost*p.dmg,h.color,{pierce:1});
+                c.fx(b.x,b.y,h.color,8,105);
+            }
+            if(remaining===2+n*2) c.shot(c.aim,520,11,1);
+            h.ring(p,r);
+        },
+        bastion_contract(p,n,c,h) {
+            const a=living(p,c,285+n*28).filter(a=>a!==p).sort((a,b)=>missing(b)-missing(a))[0]||p;
+            shield(a,(18+a.max*.21)*h.boost,4+n*.55);
+            if(a!==p)shield(p,(5+p.max*.07)*h.boost,3.5);
+            h.ring(a,50+n*7);h.visualLine(p,a,14);c.fx(a.x,a.y,h.color,17,85);
+        },
+        vector_afterburn(p,n,c,h) {
+            const q=Math.hypot(p.dirX||0,p.dirY||0)>.01?Math.atan2(p.dirY||0,p.dirX||0):c.aim;
+            const start=slide(p,q,155+n*36,c);p.inv=Math.max(p.inv||0,.27+n*.035);
+            h.visualLine(start,p,17,3);c.fx(p.x,p.y,h.color,18,135);
+            for(const e of h.enemies())if(along(start,p,e,28))c.damage(e,14*h.boost*p.dmg,p);
+        },
+        vector_reversal(p,n,c,h) {
+            const initial=slide(p,c.aim+Math.PI,95+n*26,c);p.inv=Math.max(p.inv||0,.24+n*.045);
+            h.visualLine(initial,p,12);h.ring(initial,48+n*6);
+            for(let i=-1;i<=1;i++)bolt(c,p,initial,c.aim+i*.16,700,(9+n)*h.boost*p.dmg,h.color,{pierce:1});
+        },
+        vector_lens(p,n,c,h) {
+            const r=102+n*15;p.inv=Math.max(p.inv||0,.54+n*.17);h.ring(p,r);
+            for(const b of c.bullets) if(h.dist(p,b)<r) {
+                const q=Math.atan2(b.y-p.y,b.x-p.x), v=Math.hypot(b.vx,b.vy);
+                b.vx=Math.cos(q)*v;b.vy=Math.sin(q)*v;c.fx(b.x,b.y,h.color,5,68);
+            }
+        },
+        vector_slingshot(p,n,c,h) {
+            const heading=Math.atan2(p.dirY||0,p.dirX||1);
+            const cross=Math.sin(heading-c.aim)>=0?1:-1,q=c.aim+cross*Math.PI*.53;
+            const start=slide(p,q,143+n*29,c);p.inv=Math.max(p.inv||0,.27+n*.035);
+            h.visualLine(start,p,15);h.ring(p,56+n*8);
+            for(const e of h.enemies())if(h.dist(p,e)<66+n*8+(e.r||0))c.damage(e,17*h.boost*p.dmg,p);
+        },
+        vector_split(p,n,c,h) {
+            for(const side of [-1,1]) {
+                const o=nearPoint(p,c.aim+side*Math.PI/2,36+n*7);
+                if(c.solid(o.x,o.y,4))Object.assign(o,{x:p.x,y:p.y});
+                const a=c.aim+(side>0?Math.PI:0);
+                for(let i=-1;i<=1;i++)bolt(c,p,o,a+i*.21,620,12*h.boost*p.dmg,h.color,{pierce:2});
+                h.visualLine(p,o,6);c.fx(o.x,o.y,h.color,10,75);
+            }
+        },
+        vector_overdrive(p,n,c,h) {
+            p.paralyzed=0;p.corrosion=null;p.shoot=Math.min(p.shoot||0,0);
+            for(const slot of p.slots)if(slot&&!slot.ids.includes('vector_overdrive'))slot.left=Math.max(0,slot.left-(1.4+n*.67));
+            h.ring(p,82+n*10);c.fx(p.x,p.y,h.color,25,130);
+        },
+        harpoon_tether(p,n,c,h) {
+            const e=c.target;
+            if(!e||!c.targetable(e)){c.shot(c.aim,840,24,1);return;}
+            h.visualLine(p,e,18,3);
+            if(canMove(e,c)) {const d=h.dist(p,e);slide(e,c.aim+Math.PI,Math.min(d*.34+n*10,Math.max(0,d-p.r-e.r-80)),c);e.slow=Math.max(e.slow||0,.8+n*.23);}
+            c.damage(e,37*h.boost*p.dmg,p);c.fx(e.x,e.y,h.color,18,119);
+        },
+        harpoon_needle(p,n,c,h) {
+            const o=nearPoint(p,c.aim,665+n*32);
+            h.visualLine(p,o,29,3);
+            for(const e of h.enemies())if(along(p,o,e,11+n*2))c.damage(e,26*h.boost*p.dmg,p);
+        },
+        harpoon_salvo(p,n,c,h) {
+            const o=c.target||nearPoint(p,c.aim,260);
+            for(let i=0;i<4+n;i++){
+                const q=c.aim+Math.PI*2*i/(4+n), launch=nearPoint(o,q,105+n*8);
+                const from=c.solid(launch.x,launch.y,5)?p:launch;
+                const aim=Math.atan2(o.y-from.y,o.x-from.x);
+                bolt(c,p,from,aim,375,7*h.boost*p.dmg,h.color,{hunt:1,life:1.75});
+                c.fx(from.x,from.y,h.color,7,75);
+            }
+        },
+        harpoon_lance(p,n,c,h) {
+            const e=c.target;
+            if(!e||!c.targetable(e)){c.shot(c.aim,770,30,0);return;}
+            const range=h.dist(p,e), mult=1+Math.min(1,range/650)*.7;
+            c.damage(e,38*h.boost*mult*p.dmg,p);h.visualLine(p,e,19,3);h.ring(e,48+n*7);c.fx(e.x,e.y,h.color,26,135);
+        },
+        harpoon_mine(p,n,c,h) {
+            const o=nearPoint(p,c.aim,c.target?Math.min(465,h.dist(p,c.target)*.66):240);
+            const r=111+n*17;h.ring(o,r);h.ring(o,r*.41);c.fx(o.x,o.y,h.color,24,139);
+            for(const e of h.enemies()) {
+                const d=h.dist(o,e); if(d<r+(e.r||0))c.damage(e,(d<r*.41+(e.r||0)?43:19)*h.boost*p.dmg,p);
+            }
+        },
+        harpoon_scatter(p,n,c,h) {
+            let o=c.target||nearPoint(p,c.aim,230);
+            if(c.solid(o.x,o.y,5))o=p;
+            const count=7+n*2;
+            for(let i=0;i<count;i++)bolt(c,p,o,c.aim+Math.PI*2*i/count,480,9*h.boost*p.dmg,h.color,{pierce:1,life:.63});
+            h.ring(o,79+n*8);c.fx(o.x,o.y,h.color,21,128);
+        }
+    });
     // Front-load the four slots, then reserve at least every other level for passive-only cards.
-    function battleOffer(slots, level, random = Math.random, exclusions = null) {
+    function battleOffer(slots, level, random = Math.random, exclusions = null, pilotClass = 'explorer') {
         if (level < 2 || (level > 5 && level % 2 !== 0)) return null;
-        const blocked = normalizeExclusions(exclusions), owned = idsOf(slots).filter(id => !blocked.includes(id));
-        const fresh = slots.includes(null) ? Object.keys(catalog).filter(id => !blocked.includes(id) && !owned.includes(id)) : [];
+        const blocked = normalizeExclusions(exclusions,pilotClass), pool = poolFor(pilotClass);
+        const owned = idsOf(slots).filter(id => pool.includes(id) && !blocked.includes(id));
+        const fresh = slots.includes(null) ? pool.filter(id => !blocked.includes(id) && !owned.includes(id)) : [];
         const upgrades = owned.map(id => ({ id, rank: rank(slots.find(s => s?.ids.includes(id)), id) }))
             .filter(x => x.rank < MAX);
         if (fresh.length) return { id: fresh[Math.floor(random() * fresh.length)], type: 'new' };
         if (!upgrades.length) return null;
         const minRank = Math.min(...upgrades.map(x => x.rank));
-        const pool = upgrades.filter(x => x.rank === minRank);
-        return { id: pool[Math.floor(random() * pool.length)].id, type: 'rank' };
+        const rankPool = upgrades.filter(x => x.rank === minRank);
+        return { id: rankPool[Math.floor(random() * rankPool.length)].id, type: 'rank' };
     }
     function xpForLevel(level) {
         const n = Math.max(0, Math.floor(level) - 1);
-        return 4 + Math.floor(n * 1.65) + Math.max(0, n - 29) * 2;
+        const cost = 4 + Math.floor(n * 1.65) + Math.max(0, n - 29) * 2;
+        // The first three rewards still introduce the build quickly; after that
+        // require about 12% more XP rather than making enemy rewards feel weaker.
+        return n < 3 ? cost : Math.round(cost * 1.12);
     }
     const rankName = n => n >= MAX ? 'MÁX.' : 'NV. ' + n;
     const label = slot => slot?.ids.map(id => catalog[id].name + ' · ' + rankName(rank(slot,id))).join(' + ') || 'Hueco vacío';
-    const api = Object.freeze({ catalog, MAX, create, clone, tick, acquire, normalizeExclusions, upgrade, castExtra, canFuse, fuse, use, label, rank, maxed, power, cooldown, idsOf, related, battleOffer, xpForLevel, rankName });
+    const api = Object.freeze({ catalog, poolFor, owns, innate, MAX, create, clone, tick, acquire, normalizeExclusions, upgrade, castExtra, canFuse, fuse, use, label, rank, maxed, power, cooldown, idsOf, related, battleOffer, xpForLevel, rankName });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else window.NeonSkills = api;
 })();

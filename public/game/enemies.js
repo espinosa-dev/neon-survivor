@@ -12,6 +12,7 @@
         splitter: define(15, 8, 66, '#8ced7b', 3, 9, 240, 'pursuit', 110, 14),
         pincher: define(10, 4, 100, '#fa92ff', 2, 9, 180, 'pincher', 97, 8),
         charger: define(14, 12, 70, '#ff7652', 4, 14, 350, 'charge', 155, 16),
+        medic: define(14, 8, 74, '#78ffad', 4, 0, 420, 'medic', 216, 6),
         sniper: define(14, 11, 48, '#ffd576', 4, 12, 420, 'sniper', 240, 13),
         leech: define(11, 7, 108, '#6eeed9', 3, 10, 290, 'weave', 340, 16),
         warden: define(22, 32, 51, '#63abff', 7, 17, 570, 'burst', 470, 12),
@@ -22,53 +23,66 @@
         arc: define(15, 15, 77, '#aca8ff', 5, 10, 530, 'arc', 640, 7),
         harrier: define(13, 13, 102, '#fc83ad', 5, 12, 550, 'harrier', 740, 7),
         pulse: define(19, 22, 62, '#ff7291', 6, 12, 640, 'pulse', 840, 6),
+        projector: define(18, 15, 54, '#83cbff', 5, 0, 510, 'projector', 303, 6),
+        sweeper: define(15, 12, 88, '#ff997c', 4, 9, 505, 'sweeper', 510, 6),
+        twister: define(13, 14, 80, '#eabaff', 5, 11, 565, 'twister', 690, 6),
         herald: define(29, 82, 61, '#ff72bc', 15, 22, 1250, 'minibossBurst', Infinity, 0),
         reaver: define(25, 68, 87, '#ff9258', 13, 24, 1100, 'minibossCharge', Infinity, 0),
         oracle: define(25, 63, 56, '#aff5ff', 13, 22, 1100, 'minibossSnipe', Infinity, 0)
     });
 
+    const WAVE_FREQUENCY_MULTIPLIER = 1.75, WAVE_ACTIVE_MULTIPLIER = 1.20, WAVE_CAP_FACTOR = 4;
+    function isReinforcementBatch(batch) {
+        return Math.floor(batch/WAVE_FREQUENCY_MULTIPLIER) === Math.floor((batch-1)/WAVE_FREQUENCY_MULTIPLIER);
+    }
     const crewSize = count => clamp(Math.floor(Number(count) || 1), 1, 4);
     // Each connected seat adds the same share of the wave budget; individual
     // normal enemies keep solo health, speed and damage.
     function wavePlan(wave, playerCount = 1) {
         const stage = Math.max(0, wave - 1), crew = crewSize(playerCount);
-        const interval = .22 + .58 * Math.exp(-stage * .21);
+        // Keep the 1.75× reinforcement pace. Only the live cap is quadrupled,
+        // starting from the previous cap's already-rounded per-pilot value.
+        const interval = (.22 + .58 * Math.exp(-stage * .21)) / WAVE_FREQUENCY_MULTIPLIER;
         const unitPack = 1 + 3.5 * (1 - Math.exp(-stage / 9));
-        const cap = Math.floor(48 + 90 * (1 - Math.exp(-stage / 10))) * crew;
+        const cap = Math.floor(Math.floor(48 + 90 * (1 - Math.exp(-stage / 10))) * WAVE_ACTIVE_MULTIPLIER) * crew * WAVE_CAP_FACTOR;
         return { interval, pack: unitPack * crew, unitPack, cap, crew };
     }
 
-    // Only check overlapping neighbors. A full roster in a four-pilot run can
-    // exceed 500 enemies; checking every pair at 60 Hz used to grow quadratically.
+    // Spatial partition + bounded sampling in saturated cells. Every sparse
+    // pair is still checked once; a pile at one coordinate cannot become O(n²).
     function separateCrowd(enemies, resolve) {
-        const size = 96, buckets = new Map(), cells = [];
+        const size = 64, denseLimit = 12, buckets = new Map(), cells = [];
         let largest = 0;
         for (const e of enemies) {
             if (!(e.hp > 0) || e.leap) continue;
             const x = Math.floor(e.x / size), y = Math.floor(e.y / size);
             const key = x + ':' + y, cell = buckets.get(key) || [];
-            cell.push({ e, index:cells.length }); buckets.set(key,cell);
-            cells.push({e,x,y}); largest = Math.max(largest,e.r);
+            const entry = { e, x, y, index:cells.length, moved:false };
+            cell.push(entry); buckets.set(key,cell);
+            cells.push(entry); largest = Math.max(largest,e.r);
         }
-        for (let i=0; i<cells.length; i++) {
-            const {e,x,y}=cells[i], reach=Math.ceil((e.r+largest)/size);
-            let contact=false;
+        for (const a of cells) {
+            const {e,x,y,index}=a, reach=Math.ceil((e.r+largest)/size), sourceDense=buckets.get(x+':'+y).length>denseLimit;
+            // Shift the dense sample as enemies advance; all entries get a turn
+            // without a separate scheduler or mutating the visual snapshots.
+            const rotation = index + Math.floor((e.ph || 0) * 157);
             for (let yy=y-reach; yy<=y+reach; yy++) for (let xx=x-reach; xx<=x+reach; xx++) {
                 const neighbors=buckets.get(xx+':'+yy);
                 if (!neighbors) continue;
-                for (const entry of neighbors) {
-                    const f=entry.e;
-                    if (entry.index<=i || e.echo && f.echo) continue;
+                const count=neighbors.length, dense=count>denseLimit;
+                const offset=dense?((rotation % count)+count)%count:0;
+                for(let j=0,limit=dense?denseLimit:count;j<limit;j++) {
+                    const b=neighbors[dense?(offset+Math.floor(j*count/denseLimit))%count:j], f=b.e;
+                    if ((dense || sourceDense ? b===a : b.index<=index) || (e.echo && f.echo)) continue;
                     const dx=e.x-f.x,dy=e.y-f.y,r=e.r+f.r,d2=dx*dx+dy*dy;
                     if (d2>=r*r) continue;
                     const d=Math.sqrt(d2), push=(r-d)*.5;
                     const ox=d ? dx/d*push : push, oy=d ? dy/d*push : 0;
-                    e.x+=ox;e.y+=oy;f.x-=ox;f.y-=oy;contact=true;
-                    resolve?.(f);
+                    e.x+=ox;e.y+=oy;f.x-=ox;f.y-=oy;a.moved=b.moved=true;
                 }
             }
-            if (contact) resolve?.(e);
         }
+        if(resolve)for(const {e,moved} of cells)if(moved)resolve(e);
     }
 
     function choose(time, wave, random = Math.random) {
@@ -104,6 +118,97 @@
         arc: { distance: 515, ideal: 310, wind: .52, interval: 4.3, strafe: .72, aim: 365 },
         pulse: { distance: 275, ideal: 200, wind: .73, interval: 5.2, strafe: .38, radius: 82 }
     });
+    const supportRules = Object.freeze({
+        medic: Object.freeze({ rate: .30, maxTotal: .55, range: 235, windup: .78, cooldown: 4.8, color: '#78ffad', kind: 'heal' }),
+        projector: Object.freeze({ rate: .32, maxTotal: .62, range: 250, windup: .92, cooldown: 5.3, duration: 4, color: '#83cbff', kind: 'shield' })
+    });
+    const castTarget = new WeakMap(), reservations = new WeakMap();
+    const eligible = (t, e, spec) => t !== e && t.hp > 0 && t.max > 0 && !t.echo && !t.brood && !t.final &&
+        !Object.hasOwn(supportRules,t.t) && (catalog[t.t]?.weight ?? 0) > 0 &&
+        (t.x-e.x)**2 + (t.y-e.y)**2 <= spec.range**2;
+    function tickSupport(e, crowd, dt, onCast = () => {}) {
+        if (e.enemyShield > 0) {
+            e.shieldLeft = Math.max(0, (e.shieldLeft || 0) - dt);
+            if (!e.shieldLeft) { delete e.enemyShield; delete e.shieldLeft; }
+        }
+        const spec = supportRules[e.t];
+        if (!spec || e.hp <= 0) return;
+        const isHeal=spec.kind==='heal', spent=isHeal?'healedByEnemy':'shieldedByEnemy';
+        if (e.supportMark) {
+            const t=castTarget.get(e);
+            const clear = () => {
+                if(t && reservations.get(t)?.[spec.kind] === e) delete reservations.get(t)[spec.kind];
+                delete e.supportMark; castTarget.delete(e);
+            };
+            // Saved snapshots contain the telegraph, not object references. Replay
+            // safely cancels an in-flight cast and lets the supporter target again.
+            if (!t || !eligible(t,e,spec)) { clear(); e.supportWait=.7; return; }
+            e.supportMark.x=t.x; e.supportMark.y=t.y; e.supportMark.r=t.r; e.supportMark.left-=dt;
+            if (e.supportMark.left > 0) return;
+            clear(); e.supportWait=spec.cooldown;
+            if (!crowd.includes(t) || (!isHeal && t.enemyShield > 0)) return;
+            const budget=Math.max(0,t.max*spec.maxTotal-(t[spent]||0));
+            const delta=Math.min(Math.max(1,t.max*spec.rate), budget, isHeal ? t.max-t.hp : Infinity);
+            if (!(delta>.1)) return;
+            t[spent]=(t[spent]||0)+delta;
+            if (isHeal) t.hp=Math.min(t.max,t.hp+delta);
+            else { t.enemyShield=delta; t.shieldLeft=spec.duration; }
+            onCast(t,spec.kind,spec.color,delta);
+            return;
+        }
+        e.supportWait=(e.supportWait ?? .6)-dt;
+        if (e.supportWait>0) return;
+        e.supportWait=.28;
+        let pick=null, best=-Infinity;
+        for(const t of crowd) {
+            if(!eligible(t,e,spec)||t.max*spec.maxTotal-(t[spent]||0)<.1) continue;
+            const claimed=reservations.get(t)?.[spec.kind];
+            if (claimed?.hp>0 && claimed.supportMark && crowd.includes(claimed)) continue;
+            const ratio=t.hp/t.max;
+            if (isHeal ? ratio>.83 : t.enemyShield>0) continue;
+            const distance=Math.hypot(t.x-e.x,t.y-e.y);
+            const merit=isHeal?(1-ratio)*150-distance*.20:Math.min(t.max,100)*.36-distance*.21;
+            if(merit>best){best=merit;pick=t;}
+        }
+        if(!pick) return;
+        let handoff=reservations.get(pick);
+        if(!handoff){handoff={};reservations.set(pick,handoff);}
+        handoff[spec.kind]=e; castTarget.set(e,pick);
+        e.supportMark={x:pick.x,y:pick.y,r:pick.r,left:spec.windup,total:spec.windup,kind:spec.kind};
+    }
+    function absorbShield(e, amount) {
+        const shield=e.shieldLeft>0?e.enemyShield||0:0;
+        if (!(shield>0)) return { damage:amount, absorbed:0 };
+        const absorbed=Math.min(shield, amount);
+        e.enemyShield-=absorbed;
+        if (e.enemyShield<=1e-8) { delete e.enemyShield; delete e.shieldLeft; }
+        return { damage:amount-absorbed, absorbed };
+    }
+    function drawSupport(c,e,t) {
+        const w=e.supportMark;
+        if (w?.left>0) {
+            const hue=supportRules[e.t]?.color || e.c, progress=1-clamp(w.left/w.total,0,1);
+            c.save(); c.strokeStyle=hue; c.fillStyle=hue; c.lineWidth=1+2*progress;
+            c.globalAlpha=.72+.23*Math.sin(t*16); c.setLineDash(w.kind==='heal'?[3,5]:[9,5]);
+            c.beginPath(); c.moveTo(e.x,e.y); c.lineTo(w.x,w.y); c.stroke();
+            c.beginPath(); c.arc(w.x,w.y,w.r+11-4*progress,0,TAU); c.stroke(); c.setLineDash([]);
+            const x=Math.round(w.x), y=Math.round(w.y-w.r-14);
+            if(w.kind==='heal'){c.fillRect(x-4,y-1,9,3); c.fillRect(x-1,y-4,3,9);}
+            else {c.strokeRect(x-4,y-4,8,7); c.fillRect(x-2,y+2,4,3);}
+            c.restore();
+        }
+        if (e.enemyShield>0 && e.shieldLeft>0) {
+            c.save(); c.strokeStyle='#83cbff';c.fillStyle='#83cbff';c.lineWidth=2;
+            c.globalAlpha=Math.min(.91,e.shieldLeft*1.6); c.beginPath();
+            const r=e.r+6, yaw=t*.46;
+            for(let i=0;i<6;i++) {
+                const a=yaw+i*TAU/6, x=e.x+r*Math.cos(a), y=e.y+r*Math.sin(a);
+                if(i)c.lineTo(x,y); else c.moveTo(x,y);
+            }
+            c.closePath(); c.stroke();
+            c.globalAlpha*=.13;c.fill();c.restore();
+        }
+    }
     function steer(e, { dx, dy, d, dt }, emit = () => {}) {
         const type = e.pattern ?? (Object.hasOwn(catalog, e.t) ? catalog[e.t].pattern : 'pursuit');
         const ux = dx / (d || 1), uy = dy / (d || 1), a = Math.atan2(dy, dx);
@@ -139,6 +244,26 @@
             }
             if (e.atk <= 0 && d < 380) { e.wind = .55; e.guideAngle = a + (Math.sin((e.ph || 0) * 2) < 0 ? -.38 : .38); e.atk = 5.8; }
             return orbit(245, e.wind > 0 ? 0 : 1.1, .95);
+        }
+        if (Object.hasOwn(supportRules,type))
+            return orbit(245,e.supportMark?.left>0?.12:.9,.43);
+        if (type==='sweeper' || type==='twister') {
+            if (e.wind>0) {
+                if ((e.wind-=dt)<=0) {
+                    const aim=e.guideAngle;
+                    if(type==='sweeper') {
+                        for(let i=0;i<7;i++) line(aim+.25+i*TAU/7,198,5,e.d*.72,e.c,{curve:.53,life:2.7});
+                    } else {
+                        const side=(e.serial=(e.serial||0)+1)%2?-1:1;
+                        for(const spread of [-.25,0,.25]) line(aim+spread-side*.29,235,5,e.d*.8,e.c,{curve:side*.86,life:2.05});
+                    }
+                }
+                return orbit(250,.12,.48);
+            }
+            if(e.atk<=0 && d<(type==='sweeper'?365:465)) {
+                e.atk=type==='sweeper'?4.65:3.85;e.wind=type==='sweeper'?.66:.54;e.guideAngle=a;
+            }
+            return orbit(type==='sweeper'?210:308,e.wind>0?0:1.04,.71);
         }
         const move = Object.hasOwn(volley, type) ? volley[type] : null;
         if (move) {
@@ -227,6 +352,10 @@
     }
 
     function stepShot(b, target, dt) {
+        if (b.curve) {
+            const turn=b.curve*dt, vx=b.vx;
+            b.vx=vx*Math.cos(turn)-b.vy*Math.sin(turn); b.vy=vx*Math.sin(turn)+b.vy*Math.cos(turn);
+        }
         if (b.turn && target) {
             const speed = Math.hypot(b.vx, b.vy), current = Math.atan2(b.vy, b.vx);
             const aim = Math.atan2(target.y - b.y, target.x - b.x) - current;
@@ -312,6 +441,10 @@
         arc: ['001111000','012222100','123332110','123220210','123104321','012221232','001222321','000123210','000011100'],
         harrier: ['000111000','001232100','012343210','123333321','210121012','100232001','001212100','010101010','110000011'],
         pulse: ['001111100','012323210','123222321','132111231','121343121','132111231','123222321','012323210','001111100'],
+        medic: ['001010100','012121210','123232321','123444321','124343421','123444321','012333210','100121001','000111000'],
+        projector: ['110000011','122000221','123101321','123242321','012434210','001242100','123333321','123222321','001111100'],
+        sweeper: ['111100001','122210012','123221123','012333321','001343210','012331000','123210000','122100000','111000000'],
+        twister: ['000010010','001121121','012323210','003333321','100343210','210333210','321212100','012121000','001010000'],
         herald: ['00010001000','00121012100','01232123210','12323232321','12333233321','12233433221','01234343210','12333433321','12123232121','01221212210','10001010001'],
         reaver: ['10010001001','12121012121','13232123231','01323232310','01233433210','12334443321','12333433321','01223232210','00122222100','01101110110','10000000001'],
         oracle: ['00000100000','00001210000','00012321000','00123332100','01233433210','12334443321','01233433210','00123332100','00012321000','00001210000','00000100000'],
@@ -343,9 +476,9 @@
     }
     function drawWarning(ctx, e, time) {
         const key = e.t, c = e.c || catalog[key]?.c || '#d994ff', x = Math.round(e.x), y = Math.round(e.y);
-        if (e.wind > 0 && (e.targetMark || key === 'pulse')) {
+        if (e.wind > 0 && (e.targetMark || key === 'pulse' || key === 'sweeper')) {
             const mark = e.targetMark || e, move = volley[key];
-            drawShotField(ctx, { x: mark.x, y: mark.y, area: move?.radius || 55, color: c, arm: e.wind }, time);
+            drawShotField(ctx, { x: mark.x, y: mark.y, area: move?.radius || (key === 'sweeper' ? 77 : 55), color: c, arm: e.wind }, time);
         } else if (e.wind > 0 && Number.isFinite(e.guideAngle)) {
             const length = ['sniper', 'oracle'].includes(key) ? 670 : volley[key]?.aim || (key === 'harrier' ? 185 : 245);
             const attacks = globalThis.window?.NeonCombatArt;
@@ -358,7 +491,7 @@
         }
     }
 
-    const api = Object.freeze({ catalog, choose, stats, steer, stepShot, shotRadius, drawShotField, crewSize, wavePlan, separateCrowd, draw, drawWarning, finalStart, vulnerableAt, exposedHealth, exposedDamageFactor, finalHealth, finalPhase, finalRage, summonTypes, echoBroods, echoPressure, echoType });
+    const api = Object.freeze({ catalog, choose, stats, steer, tickSupport, absorbShield, drawSupport, stepShot, shotRadius, drawShotField, crewSize, wavePlan, isReinforcementBatch, separateCrowd, draw, drawWarning, finalStart, vulnerableAt, exposedHealth, exposedDamageFactor, finalHealth, finalPhase, finalRage, summonTypes, echoBroods, echoPressure, echoType });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else window.NeonEnemies = api;
 })();

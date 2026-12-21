@@ -249,6 +249,188 @@
         line(-6,-7,-3,-5,c.mid); line(5,-6,8,-8,c.metal);
         dot(-7,-18,c.light); dot(5,-20,c.edge); dot(-8,-5,c.warm); dot(-6,-4,c.shade); dot(5,-6,c.warm);
     }
+    // Flight models have unique machinery, helmet silhouettes and proportions.
+    // 54px painter leaves room for antennas, wings and the powered boot cycle.
+    const blend = (hex, target, amount) => {
+        const a = parseInt(hex.slice(1),16), b = parseInt(target.slice(1),16);
+        const channels = [16,8,0].map(shift => Math.round(((a>>>shift)&255)*(1-amount)+((b>>>shift)&255)*amount));
+        return '#' + channels.map(n=>n.toString(16).padStart(2,'0')).join('');
+    };
+    function classPalette(hex, glow) {
+        return { ink:'#0a1020', shadow:blend(hex,'#12182c',.76), shade:blend(hex,'#202947',.48), shell:hex,
+            light:blend(hex,'#f3f8ff',.53), glow, white:'#f6ffff' };
+    }
+    function classPlate(p, points, fill, ink) {
+        p.poly(points, fill);
+        for(let i=0;i<points.length;i++){
+            const [x,y]=points[i], [xx,yy]=points[(i+1)%points.length];
+            p.line(x,y,xx,yy,ink);
+        }
+    }
+    function paintBadge(p, pattern, c, x=0, y=4) {
+        if(pattern==='base') return;
+        const {rect,poly,line,dot}=p, a=c.glow, l=c.white, d=c.ink;
+        const trace = (points,color=a,width=1) => {
+            for(let i=1;i<points.length;i++) line(x+points[i-1][0],y+points[i-1][1],x+points[i][0],y+points[i][1],color,width);
+        };
+        rect(x-6,y-4,13,9,d); rect(x-5,y-3,11,7,c.shadow);
+        if(pattern==='bloom') {
+            p.ellipse(x,y,2,3,a); p.ellipse(x,y,4,1,a); dot(x,y,l);
+            for(const q of [-1,1]) dot(x+q*3,y+1,c.light);
+        } else if(pattern==='pulsewave') trace([[-5,0],[-2,0],[-1,-3],[0,2],[2,-1],[5,-1]],l);
+        else if(pattern==='droplets') {
+            for(const q of [-3,0,3]) poly([[x+q,y-3],[x+q+1,y],[x+q+1,y+2],[x+q-1,y+2],[x+q-1,y]],q? a:l);
+        } else if(pattern==='checker') {
+            for(let row=0;row<2;row++) for(let col=0;col<4;col++) rect(x-4+col*2,y-2+2*row,2,2,(row+col)%2 ? d:l);
+        } else if(pattern==='stripes') {
+            for(const q of [-4,0,4]) trace([[q-1,2],[q+1,-2]],a,2);
+        } else if(pattern==='plate') {
+            poly([[x-4,y-2],[x+4,y-2],[x+3,y+1],[x,y+3],[x-3,y+1]],a);
+            rect(x-1,y-1,3,2,l); dot(x-3,y-1,d); dot(x+3,y-1,d);
+        } else if(pattern==='racer') {
+            for(const q of [-1,1]) trace([[-4,q-1],[0,q-2],[4,q+1]],q>0 ? l:a);
+        } else if(pattern==='arrow') {
+            trace([[-4,2],[0,-3],[4,2]],a,2); dot(x,y-2,l);
+        } else if(pattern==='signal') {
+            for (const [q,h] of [[-4,1],[-1,3],[2,5],[4,6]]) rect(x+q,y+2-h,1,h,q===4 ? l:a);
+        } else if(pattern==='reticle') {
+            p.ellipse(x,y,3,2,a); rect(x-1,y-1,3,3,d); dot(x,y,l);
+            trace([[-5,0],[-2,0]]); trace([[2,0],[5,0]]); dot(x,y-3,l); dot(x,y+3,l);
+        } else if(pattern==='runes') {
+            trace([[-4,2],[-4,-2],[-2,0],[-1,-2],[-1,2]],l);
+            trace([[1,2],[2,-2],[4,2]],a);
+        } else if(pattern==='bandolier') {
+            trace([[-5,2],[5,-2]],c.shell,2);
+            for(const q of [-3,0,3]) rect(x+q,y-Math.sign(q)-2,2,3,l);
+        }
+    }
+    function auroraModel(p,c,phase,shape,pattern) {
+        const {ellipse,poly,line,rect,dot}=p, {ink,shadow,shade,shell,light,glow,white}=c;
+        const drift=[0,1,0,-1][phase], arm=(s,points,fill)=>classPlate(p,points.map(([x,y])=>[x*s,y]),fill,ink);
+        if(shape==='halo') {
+            const segments=[[-21,-9],[-21,-15],[-16,-21],[-8,-24],[8,-24],[16,-21],[21,-15],[21,-9]];
+            for(let i=1;i<segments.length;i++){
+                const [x,y]=segments[i-1],[xx,yy]=segments[i];
+                line(x,y,xx,yy,ink,4); line(x,y,xx,yy,i<4?shade:shell,2);
+            }
+            line(-16,-21,-8,-24,light,2); line(8,-24,16,-21,glow,2);
+            for(const s of [-1,1]){ rect(s*21-1,-11,3,4,ink); dot(s*21,-10,white); }
+        }
+        if(shape==='wings') for(const s of [-1,1]){
+            arm(s,[[8,-1],[22,-11],[23,-7],[20,4],[12,12],[8,9]],shade);
+            line(s*12,4,s*21,-7,shell,2); dot(s*21,-6,white);
+        }
+        // External translucent medical cylinders and a short exosuit frame.
+        for(const s of [-1,1]) {
+            arm(s,[[10,-8],[16,-6],[19,-2],[18,10],[14,14],[10,10]],shadow);
+            ellipse(s*15,2,4,9,ink); ellipse(s*15,0,3,7,shade);
+            line(s*15,-4,s*15,5,glow,3); line(s*14,-3,s*14,2,light);
+            rect(s*15-2,7,4,2,shell); dot(s*15,10,white);
+            const py=drift*s;
+            arm(s,[[2,6],[9,9],[9,14+py],[12,18+py],[10,21+py],[4,21+py],[3,15+py]],shadow);
+            line(s*6,12+py,s*9,19+py,shell,2); line(s*4,20+py,s*10,20+py,glow);
+        }
+        classPlate(p,[[-9,-7],[10,-7],[12,0],[8,11],[0,14],[-8,10],[-12,0]],shade,ink);
+        poly([[-8,-5],[8,-5],[9,0],[7,5],[-5,8],[-9,2]],shell); line(-8,0,-4,4,light);
+        rect(-3,4,7,3,shadow); rect(0,2,1,6,white); rect(-2,4,5,1,white);
+        paintBadge(p,pattern,c,0,6);
+        ellipse(0,-13,13,12,ink); ellipse(0,-13,11,10,shell); ellipse(1,-12,9,8,shade);
+        ellipse(0,-12,10,6,shadow); ellipse(0,-12,8,4,glow);
+        line(-6,-14,2,-14,white,2); line(3,-11,7,-11,shade,2); dot(-7,-15,white);
+        line(-9,-17,-5,-20,light,2); line(5,-20,9,-18,shell);
+        rect(-12,-9,3,4,ink); rect(9,-9,3,4,ink); dot(-11,-9,glow); dot(10,-9,glow);
+    }
+    function bastionModel(p,c,phase,shape,pattern) {
+        const {poly,line,rect,dot}=p, {ink,shadow,shade,shell,light,glow,white}=c, shift=[0,1,0,-1][phase];
+        for(const s of [-1,1]){
+            const py=shift*s, side=points=>points.map(([x,y])=>[s*x,y]);
+            if(shape==='tower') {
+                classPlate(p,side([[15,-18],[22,-19],[24,-12],[24,12],[19,19],[15,11]]),shade,ink);
+                line(s*22,-14,s*22,10,shell,2); line(s*20,-13,s*20,11,shadow,2);
+                for(const y of [-12,0,12]) dot(s*22,y,glow);
+            }
+            if(shape==='crawler') {
+                classPlate(p,side([[3,11],[16,10],[20,14],[20,22],[16,24],[4,24],[2,18]]),shadow,ink);
+                line(s*6,22,s*17,22,shell,2); for(const x of [6,10,14,18])dot(s*x,22,light);
+            }
+            classPlate(p,side([[9,-8],[16,-12],[21,-7],[20,3],[15,9],[11,8],[9,2]]),shade,ink);
+            poly(side([[11,-6],[16,-10],[19,-7],[18,-2],[11,0]]),shell);
+            line(s*12,-6,s*17,-8,light,2); rect(s*16-1,2,3,4,shadow); dot(s*16,3,glow);
+            classPlate(p,side([[2,7],[10,7],[12,14+py],[15,17+py],[15,23+py],[4,23+py],[3,18+py]]),shade,ink);
+            line(s*5,14+py,s*10,14+py,shell,2); line(s*5,20+py,s*12,20+py,light,2);
+            dot(s*12,18+py,glow);
+        }
+        classPlate(p,[[-10,-10],[10,-10],[13,-4],[11,6],[7,13],[-7,13],[-11,7],[-13,-5]],shell,ink);
+        poly([[-9,-4],[9,-4],[9,4],[5,10],[-5,10],[-9,4]],shade);
+        rect(-7,1,14,2,shadow); rect(-4,1,8,1,glow); line(-9,6,-6,8,light);
+        paintBadge(p,pattern,c,0,5);
+        classPlate(p,[[-10,-23],[10,-23],[14,-19],[14,-8],[9,-3],[-9,-3],[-14,-8],[-14,-19]],shadow,ink);
+        classPlate(p,[[-9,-22],[9,-22],[12,-18],[12,-8],[8,-5],[-8,-5],[-12,-8],[-12,-18]],shell,ink);
+        rect(-9,-19,18,3,light); rect(-11,-15,22,7,shadow); rect(-8,-14,16,3,glow);
+        rect(-7,-13,14,1,white); rect(-2,-15,4,5,shade);
+        dot(-10,-17,white); dot(10,-17,white);
+    }
+    function vectorModel(p,c,phase,shape,pattern) {
+        const {poly,line,rect,dot}=p, {ink,shadow,shade,shell,light,glow,white}=c, shift=[0,2,0,-2][phase];
+        for(const s of [-1,1]){
+            const py=shift*s, side=points=>points.map(([x,y])=>[x*s,y]);
+            if(shape==='needles') {
+                classPlate(p,side([[11,-8],[24,-22],[22,-5],[19,2],[14,3]]),shell,ink);
+                line(s*15,-5,s*23,-19,light,2); dot(s*22,-20,white);
+            }
+            classPlate(p,side([[4,-8],[17,-12],[23,-2],[25,7],[16,8],[7,3]]),shade,ink);
+            poly(side([[7,-6],[16,-10],[20,-3],[23,5],[16,6],[9,0]]),shell);
+            line(s*10,-6,s*18,-6,light,2); line(s*17,4,s*23,6,glow,2);
+            classPlate(p,side([[2,5],[7,6],[8,12+py],[10,18+py],[7,22+py],[4,20+py],[2,12+py]]),shadow,ink);
+            line(s*5,9+py,s*7,16+py,shell,2);
+            line(s*6,17+py,s*7,20+py,glow,2); dot(s*7,20+py,white);
+        }
+        if(shape==='fin'){
+            classPlate(p,[[-3,-18],[3,-25],[7,-24],[7,-12],[3,-6],[-2,-7]],shade,ink);
+            line(3,-23,4,-18,light,2); dot(4,-22,white);
+        }
+        classPlate(p,[[-8,-7],[8,-7],[10,-1],[6,9],[0,14],[-6,9],[-10,-1]],shadow,ink);
+        poly([[-7,-6],[7,-6],[8,-1],[3,9],[-3,9],[-8,-1]],shell);
+        line(-6,-3,-1,6,light,2); line(6,-2,2,6,shade,2);
+        rect(-2,2,4,3,ink); rect(-1,2,2,2,glow);
+        paintBadge(p,pattern,c,0,4);
+        classPlate(p,[[0,-23],[6,-19],[10,-12],[9,-7],[4,-3],[-4,-3],[-9,-7],[-10,-12],[-6,-19]],shell,ink);
+        poly([[0,-21],[5,-17],[7,-11],[3,-6],[-3,-6],[-7,-11],[-5,-17]],shade);
+        poly([[-7,-12],[0,-10],[7,-12],[6,-8],[0,-5],[-6,-8]],shadow);
+        line(-6,-10,0,-8,glow,2); line(0,-8,6,-10,glow,2);
+        line(0,-20,-4,-16,light,2); dot(-3,-9,white);
+    }
+    function harpoonModel(p,c,phase,shape,pattern) {
+        const {poly,line,rect,dot}=p, {ink,shadow,shade,shell,light,glow,white}=c, shift=[0,1,0,-1][phase];
+        // Bare left shoulder and exposed asymmetric right rail pack.
+        classPlate(p,[[-9,-7],[-17,-9],[-21,-4],[-20,7],[-15,11],[-9,6]],shadow,ink);
+        line(-18,-5,-15,-7,light,2); line(-18,1,-17,6,shell,2); rect(-17,5,3,2,glow);
+        classPlate(p,[[9,-18],[16,-21],[21,-19],[22,-12],[20,10],[16,14],[11,13],[10,5]],shade,ink);
+        if(shape==='antenna') {
+            line(16,-17,19,-26,ink,3); line(16,-17,19,-26,glow);
+            line(11,-12,10,-22,ink,2); dot(19,-26,white); dot(10,-22,glow);
+        }
+        if(shape==='bayonet') {
+            classPlate(p,[[17,-18],[24,-19],[25,-13],[22,-3],[20,6],[16,11],[17,0]],light,ink);
+            line(23,-17,21,-9,glow,2); line(20,-4,18,6,shade,2);
+        }
+        line(13,-16,12,11,shadow,3); line(18,-16,17,7,light,2);
+        for(const y of [-11,-4,3]) rect(14,y,4,2,y===-4 ? white:glow);
+        for(const [x,py] of [[-7,shift],[4,-shift]]) {
+            classPlate(p,[[x-2,6],[x+4,6],[x+4,14],[x+6,21+py],[x-1,23+py],[x-4,18+py]],shade,ink);
+            line(x,13,x-1,19+py,shell,2); dot(x+3,19+py,glow);
+        }
+        classPlate(p,[[-8,-7],[8,-8],[11,-4],[8,7],[3,14],[-6,11],[-10,1]],shade,ink);
+        poly([[-7,-5],[7,-7],[8,-3],[5,6],[-5,7],[-8,0]],shell);
+        line(-6,-3,4,-5,light,2); line(7,0,5,6,shadow,2);
+        paintBadge(p,pattern,c,-1,5);
+        classPlate(p,[[-7,-23],[6,-22],[10,-18],[10,-7],[6,-4],[-6,-4],[-12,-9],[-11,-18]],shell,ink);
+        poly([[-8,-21],[5,-20],[7,-18],[2,-15],[-10,-14],[-9,-18]],light); rect(6,-17,4,9,shade);
+        poly([[-11,-12],[-7,-16],[7,-15],[8,-10],[4,-7],[-7,-7],[-11,-9]],shadow);
+        line(-8,-12,5,-12,glow,2); rect(-5,-13,4,3,white); dot(6,-13,shell);
+    }
+    const modelByClass = Object.freeze({ aurora: auroraModel, bastion: bastionModel, vector: vectorModel, harpoon: harpoonModel });
+
     function makeCanvas(size) {
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = size;
@@ -281,11 +463,19 @@
     }
     function drawPilot(ctx, x, y, look='default', time=0, opts={}) {
         const catalog=window.NeonSuits;
+        const phase=opts.moving?Math.floor(Math.max(0,time)*13)%4:0;
+        const id=typeof opts.pilotClass==='string'?opts.pilotClass:'explorer';
+        if (Object.hasOwn(modelByClass,id) && catalog?.pilotLooks?.[id]) {
+            const fit=catalog.normalizePilotLook(id,opts.pilotLook);
+            const hue=catalog.pilotLooks[id].colors[fit.color], model=modelByClass[id];
+            const key=['class',id,fit.color,fit.pattern,fit.shape,phase].join(':');
+            return blit(ctx,bake(key,54,p=>model(p,classPalette(hue.hex,hue.accent),phase,fit.shape,fit.pattern)),
+                x,y,(opts.size||45)*54/48,opts);
+        }
         const mix=look==='ally'?{helmet:'ally',body:'ally',boots:'ally',visor:'ally',pattern:'none',shape:'standard'}
             :catalog?.normalize(look,typeof look==='string'?look:'default')
                 ||{helmet:'default',body:'default',boots:'default',visor:'default',pattern:'none',shape:'standard'};
         const {helmet,body,boots,visor,pattern,shape}=mix;
-        const phase=opts.moving?Math.floor(Math.max(0,time)*13)%4:0;
         const key=[helmet,body,boots,visor,pattern,shape,phase].join(':');
         const parts={helmet:suits[helmet],body:suits[body],boots:suits[boots],visor:suits[visor],pattern,shape};
         return blit(ctx,bake('pilot:'+key,helmet==='holiday'?56:48,p=>pilot(p,parts,phase)),x,y,(opts.size||45)*(helmet==='holiday'?56/48:1),opts);

@@ -33,15 +33,16 @@ function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile
     const window = { NeonSpriteArt: {drawPilot: (_ctx,_x,_y,suit)=>portraits.push(suit)}, NeonCloud: cloud, dispatchEvent() {}, addEventListener() {} };
     const context = createContext({ window, document: doc, CustomEvent: class {}, ...timers,
         localStorage: { getItem: k => values.get(k), setItem: (k, v) => values.set(k, v) } });
-    for(const f of ['game/suits.js','game/ship-encounters.js','game/skills.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
+    for(const f of ['game/suits.js','game/pilots.js','game/ship-encounters.js','game/skills.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
     return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), wallet: id('wallet'), status: id('hangarMessage'), name:id('pilotName'), portraits, triggers, values };
 }
 const itemStarts = (view, name) => view.body.find(e => e.tag === 'article' && e.text.trimStart().startsWith(name)).find(e => e.tag === 'button');
 
-test('hangar modules overlay the pixel canvas, without preview scores or a separate header', () => {
+test('hangar modules overlay the pixel canvas, with a persistent navigation header and no preview scores', () => {
     const html = source('index.html');
-    assert.doesNotMatch(html.split('id="game"')[0], /<header\b|id="preview(Time|Score)"|id="stationStatus"/);
+    assert.doesNotMatch(html.split('id="game"')[0], /id="preview(Time|Score)"|id="stationStatus"/);
     assert.doesNotMatch(html, /<dialog[^>]+hangar/);
+    assert.match(html, /<header class="station-header">[\s\S]*id="playHomeBtn"[^>]+aria-current="page"[\s\S]*class="top-actions"[\s\S]*<\/header>/);
     assert.match(html, /class="station-console"[\s\S]*id="hangarPanel"/);
     assert.match(html, /id="settingsBtn"[^>]+data-panel="settings"/);
     assert.match(html, /id="coverCanvas"[\s\S]*class="station-nav[^"]*"[\s\S]*data-panel="shop"[\s\S]*data-panel="locker"/);
@@ -187,7 +188,7 @@ test('Nochebuena appears in Tienda for 2.000 neons, previews for free and persis
     const view = hangar({ neons: 2101 });
     const find = (label,root=view.body) => root.find(e=>e.tag==='button' && e.textContent===label);
     const row = () => view.body.find(e=>e.tag==='article' && e.text.trimStart().startsWith('Nochebuena'));
-    view.triggers.shop.click();
+    view.triggers.shop.click(); find('Aspectos').click();
     assert.match(row().text,/ESPECIAL DE NAVIDAD/);
     assert.match(row().text,/2\.000 neones/);
     find('Ver y probar',row()).click();
@@ -203,7 +204,7 @@ test('Nochebuena appears in Tienda for 2.000 neons, previews for free and persis
     await find('Equipar',row()).click();
     assert.equal(view.portraits.at(-1).helmet,'holiday', 'el retrato cambia al equipar');
     assert.equal(hangar({},null,view.values).portraits.at(-1).helmet,'holiday');
-    const empty=hangar({neons:1999}); empty.triggers.shop.click();
+    const empty=hangar({neons:1999}); empty.triggers.shop.click(); find('Aspectos',empty.body).click();
     empty.body.find(e=>e.tag==='article' && e.text.trimStart().startsWith('Nochebuena')).find(e=>e.tag==='button').click();
     assert.equal(find('2.000',empty.body).disabled,true);
     assert.match(empty.body.text,/VISTA PREVIA/);
@@ -422,4 +423,98 @@ test('a lost purchase response refreshes account state without replaying the cha
     await Promise.all([hp.click(),hp.click(),hp.click()]);
     assert.equal(calls,1); assert.equal(view.wallet.textContent,'540'); assert.equal(view.api.loadout().hp,1);
     assert.equal(view.status.textContent,'Conexión interrumpida');
+});
+
+test('Tienda shows transparent neon-only recruitment and clears the pool without duplicates', async () => {
+    const view=hangar({neons:6000});
+    const draw=()=>view.body.find(e=>e.tag==='button' && e['aria-label']==='Reclutar un piloto por 1.500 neones');
+    view.triggers.shop.click();
+    assert.match(view.body.text,/1 de 4 · 25 %/);
+    assert.match(view.body.text,/No se pueden comprar con dinero real/);
+    const names=[];
+    for (let i=0;i<4;i++) {
+        assert.equal(draw().disabled,false);
+        await draw().click();
+        const reveal=view.body.find(e=>e.className==='recruit-reveal');
+        assert.ok(reveal);
+        names.push(reveal.find(e=>e.tag==='b').textContent);
+    }
+    assert.equal(new Set(names).size,4);
+    assert.equal(view.wallet.textContent,'0');
+    assert.equal(draw(),undefined);
+    assert.match(view.body.text,/Ya has reclutado a todos/);
+});
+test('pilot detail previews locks, selects independent seats and applies class looks', async () => {
+    const view=hangar({neons:50,pilotsUnlocked:['explorer','aurora','bastion']});
+    const b=name=>view.body.find(e=>e.tag==='button' && (e.textContent===name || e['aria-label']===name));
+    view.triggers.locker.click();
+    b('Ver pilotos y roles').click();
+    b('Ver ficha de Vector').click();
+    assert.match(view.body.text,/VISTA PREVIA · BLOQUEADO/);
+    assert.equal(b('Equipar Vector'),undefined);
+    b('Ver ficha de Aurora').click();
+    await b('Equipar Aurora').click();
+    assert.equal(view.api.loadout().pilotClass,'aurora');
+    await b('Sakura').click();
+    await b('Flor médica').click();
+    assert.equal(view.api.loadout().pilotLook.color,'sakura');
+    assert.equal(view.api.loadout().pilotLook.pattern,'bloom');
+    b('Segundo jugador local').click();
+    b('Ver ficha de Bastión').click();
+    await b('Equipar Bastión').click();
+    const saved=hangar({},null,view.values);
+    assert.equal(saved.api.loadout().pilotClass,'aurora');
+    assert.equal(saved.api.loadout(1).pilotClass,'bastion');
+    assert.equal(saved.api.loadout().pilotLook.color,'sakura');
+    assert.equal(saved.wallet.textContent,'50');
+});
+
+test('guest stats, starter, weapon choice and exclusions are specific to the equipped pilot', async () => {
+    const view=hangar({neons:22000,hp:3,pilotsUnlocked:['explorer','aurora','vector'],
+        pilotSeats:['aurora','vector'],pilotConfigs:{aurora:{starterSlots:1,starter:['aurora_tonic']},vector:{hp:1,primaryUnlocked:true,primaryWeapon:'lance'}}});
+    const b=name=>view.body.find(e=>e.tag==='button' && (e.textContent===name || e['aria-label']===name));
+    await view.triggers.upgrades.click();
+    assert.match(view.body.text,/Biorreparación.*0,45/s);
+    const rehab=itemStarts(view,'Biorreparación');
+    await rehab.click(); await rehab.click();
+    await b('Desbloquear exclusión 1 por 3.000 neones').click();
+    const select=view.body.find(e=>e.tag==='select'&&e['aria-label']==='Exclusión 1');
+    assert.equal(select.children.some(o=>o.value==='aegis' || o.value==='aurora_lattice'),false);
+    assert.equal(select.children.find(o=>o.value==='aurora_tonic').disabled,true);
+    select.value='aurora_prism';select.listeners.change();await new Promise(r=>setImmediate(r));
+    assert.deepEqual(Array.from(view.api.loadout().skillExclusions),['aurora_prism',null]);
+    assert.equal(view.api.loadout().regen,2);
+    assert.equal(view.api.loadout(1).regen,0);
+    assert.equal(view.api.loadout(1).weapon,'lance');
+    assert.equal(view.api.loadout().weapon,'standard');
+    assert.deepEqual(Array.from(view.api.loadout().starter),['aurora_tonic',null]);
+    view.triggers.locker.click(); b('Ver pilotos y roles').click();
+    b('Ver ficha de Explorador').click(); await b('Equipar Explorador').click();
+    assert.equal(view.api.loadout().hp,3);
+    assert.equal(view.api.loadout().regen,0);
+    b('Ver ficha de Aurora').click(); await b('Equipar Aurora').click();
+    assert.equal(view.api.loadout().hp,0);
+    assert.equal(view.api.loadout().regen,2);
+    assert.equal(view.wallet.textContent,'18.820');
+});
+
+test('specialist rapid purchases update only that pilot and preserve stored account roster', async () => {
+    let source={neons:370,hp:4,pilotsUnlocked:['explorer','bastion','aurora'],pilotSeats:['bastion','aurora'],
+        pilotConfigs:{bastion:{hp:0},aurora:{hp:2}}};
+    const args=[];
+    const cloud={status:()=>({configured:true,signedIn:true}),ready:async()=>{},ranking:async()=>null,profile:async()=>source,
+        configurePilot:async(pilot,act,slot,value)=>{
+            args.push([pilot,act,slot,value]);
+            const level=source.pilotConfigs[pilot][slot], cost=60*(level+1);
+            await new Promise(r=>setTimeout(r,10));
+            source={...source,neons:source.neons-cost,pilotConfigs:{...source.pilotConfigs,[pilot]:{...source.pilotConfigs[pilot],[slot]:level+1}}};
+            return source;
+        }};
+    const view=hangar({},cloud,undefined,{setTimeout,clearTimeout});
+    await new Promise(r=>setTimeout(r,5)); view.triggers.upgrades.click();
+    const upgrade=itemStarts(view,'Fuselaje reforzado');
+    await Promise.all(Array.from({length:7},()=>upgrade.click()));
+    assert.deepEqual(args,Array.from({length:3},()=>['bastion','buy','hp',null]));
+    assert.equal(view.api.loadout().hp,3); assert.equal(view.api.loadout(1).hp,2);
+    assert.equal(view.wallet.textContent,'10');
 });

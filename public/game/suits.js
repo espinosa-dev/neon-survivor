@@ -28,6 +28,37 @@
         bulwark: { name: 'Bastión', text: 'Hombreras macizas y botas reforzadas.', price: 160 },
         spectre: { name: 'Espectro', text: 'Capucha angular y manto rasgado.', price: 190 }
     });
+    // Class wardrobes are intentionally isolated from Explorer's purchased parts.
+    // Once a gameplay pilot is unlocked, every entry in its wardrobe is available.
+    const options = items => Object.freeze(Object.fromEntries(items.map(([id, name, hex, accent]) =>
+        [id, Object.freeze({ name, ...(hex ? { hex, accent } : {}) })])));
+    function wardrobe(colors, stamps, frames) {
+        return Object.freeze({ colors: options(colors), patterns: options(stamps), shapes: options(frames) });
+    }
+    const pilotLooks = Object.freeze({
+        aurora: wardrobe(
+            [['base','Menta clínica','#80ead1','#b6fff1'],['sakura','Sakura','#e58cb1','#ffd7ea'],['sunlit','Polen solar','#e6bb65','#fff2ab'],['tidal','Turquesa lunar','#53bde0','#b6efff']],
+            [['base','Sin estampado'],['bloom','Flor médica'],['pulsewave','Electrocardiograma'],['droplets','Gotas de suero']],
+            [['base','Cúpula médica'],['halo','Aro de rescate'],['wings','Alas de evacuación']]),
+        bastion: wardrobe(
+            [['base','Cobre de asedio','#d88d66','#ffcd91'],['granite','Granito blindado','#889cae','#d1e4ff'],['acid','Lima industrial','#a3ac52','#e8f58f'],['emergency','Alerta roja','#c45b64','#ffb18e']],
+            [['base','Sin estampado'],['checker','Damero de blindaje'],['stripes','Bandas de asedio'],['plate','Escudo remachado']],
+            [['base','Armadura de choque'],['tower','Escudos torre'],['crawler','Botas de anclaje']]),
+        vector: wardrobe(
+            [['base','Azul iónico','#7ba8ef','#ceedff'],['thermal','Calor de escape','#f08953','#fff1a7'],['neon','Rosa fotónico','#d77bd6','#ffc6ed'],['jade','Jade orbital','#55c4a4','#b9fff0']],
+            [['base','Sin estampado'],['racer','Líneas de carrera'],['arrow','Flecha cinética'],['signal','Señal de ión']],
+            [['base','Ala delta'],['fin','Timón de carrera'],['needles','Puntas de salto']]),
+        harpoon: wardrobe(
+            [['base','Lila de francotirador','#ab83e7','#f2d5ff'],['dusk','Bronce del ocaso','#c59473','#fed4ab'],['polar','Polar profundo','#69b7d6','#ccf8ff'],['phantom','Granate fantasma','#b66a8a','#ffbfd6']],
+            [['base','Sin estampado'],['reticle','Retícula de mira'],['runes','Runas de alcance'],['bandolier','Banda de cartuchos']],
+            [['base','Cañón de riel'],['antenna','Mástil de precisión'],['bayonet','Bayoneta orbital']])
+    });
+    function normalizePilotLook(id, value) {
+        const look = Object.hasOwn(pilotLooks, id) ? pilotLooks[id] : null;
+        const choose = (group, item) => typeof item === 'string' && group && Object.hasOwn(group, item) ? item : 'base';
+        return { color: choose(look?.colors, value?.color), pattern: choose(look?.patterns, value?.pattern),
+            shape: choose(look?.shapes, value?.shape) };
+    }
     const catalogFor = slot => slot === 'shape' ? shapes : slot === 'pattern' ? patterns : colours;
     const colourPrices = { default: 0, ember: 35, ion: 60, void: 80, aurora: 90, eclipse: 100 };
     const setPattern = { default: 'none', ember: 'stripe', ion: 'circuit', void: 'stars' };
@@ -80,7 +111,7 @@
             regen: .3 * lv('regen'), armor: .04 * lv('armor'), cooldownMod: 1 - .05 * lv('ability'),
             xpGain: 1 + .08 * lv('xp'), mag: 95 + 14 * lv('mag') };
     }
-    const api = Object.freeze({ slots, colours, patterns, shapes, catalogFor, fullSet, normalize, price, owns, cleanParts, token, shotBase, startingStats, starterIds, starterPrices, normalizeStarter });
+    const api = Object.freeze({ slots, colours, patterns, shapes, catalogFor, fullSet, normalize, price, owns, cleanParts, token, shotBase, startingStats, starterIds, starterPrices, normalizeStarter, pilotLooks, normalizePilotLook });
     if (typeof module === 'object' && module.exports) module.exports = api;
     else window.NeonSuits = api;
 })();

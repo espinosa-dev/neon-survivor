@@ -104,3 +104,44 @@ test('all seven embroidered patterns are recognizable on light and dark suits', 
         assert.equal(new Set(footprints).size,7,skin + ' has distinct spatial geometry, not only different colours');
     }
 });
+
+test('the four class wardrobes own distinct silhouettes, colors, shapes and patches', () => {
+    const { art, draws, ctx } = setup();
+    const S = require('../public/game/suits.js');
+    const classes = ['aurora','bastion','vector','harpoon'];
+    assert.deepEqual(Object.keys(S.pilotLooks), classes);
+    const mask = s => [...s.colors.keys()].sort((a,b)=>a-b).join(',');
+    const pixels = s => JSON.stringify([...s.colors.entries()].sort((a,b)=>a[0]-b[0]));
+    const portrait = (pilotClass, pilotLook, extra={}) => {
+        assert.equal(art.drawPilot(ctx,30,30,'default',extra.t||0,{pilotClass,pilotLook,...extra}),true);
+        return draws.at(-1)[0];
+    };
+    const bases = new Set([mask(portrait('explorer'))]);
+    for (const id of classes) {
+        const {colors,patterns,shapes} = S.pilotLooks[id], base = portrait(id);
+        const first = portrait(id,{color:'__proto__',pattern:'not-real',shape:'toString'});
+        assert.equal(base,first,'invalid look restores cached default ' + id);
+        assert.equal(bases.has(mask(base)),false,id+' must have a unique baseline');
+        bases.add(mask(base));
+        const dims = [Object.keys(colors).length,Object.keys(patterns).length,Object.keys(shapes).length];
+        assert.deepEqual(dims,[4,4,3]);
+        for(const [group, entries, signature] of [['color',colors,pixels],['pattern',patterns,pixels],['shape',shapes,mask]]) {
+            const results=[];
+            for(const val of Object.keys(entries)) {
+                const s=portrait(id,{[group]:val});
+                assert.ok(s.colors.size>450 && s.colors.size<s.width*s.height*.8,id+'/'+val+': '+s.colors.size);
+                if(group==='color') assert.equal(mask(s),mask(base),id+'/'+val+' only affects paint');
+                results.push(signature(s));
+            }
+            assert.equal(new Set(results).size,results.length,id+'/'+group+' variants change actual rendered pixels');
+        }
+        assert.notEqual(portrait(id,{}, {moving:true,t:.17}), base);
+    }
+    const aurora=S.normalizePilotLook('aurora',{color:'sakura',pattern:'bloom',shape:'halo'});
+    assert.deepEqual(aurora,{color:'sakura',pattern:'bloom',shape:'halo'});
+    for(const id of ['explorer','vector',undefined]) assert.deepEqual(S.normalizePilotLook(id,aurora),{color:'base',pattern:'base',shape:'base'});
+    art.drawPilot(ctx,30,30,'holiday',0,{pilotClass:'explorer',pilotLook:{color:'sakura'}});
+    const old = draws.at(-1)[0];
+    art.drawPilot(ctx,30,30,'holiday',0);
+    assert.equal(draws.at(-1)[0],old,'the same Explorer cosmetic cache is used');
+});

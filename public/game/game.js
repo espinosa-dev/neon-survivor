@@ -16,6 +16,7 @@
     let continuation = null;
     let best = 0; try { best = +localStorage.getItem(BK) || 0 } catch (_) { }
     let st = 'menu', paused = false, P, players = [], mode = 'solo', seed = 0, run = 0, remoteBrief = null, replicateAt = 0, remoteKeys = {}, netWasActive = false, sector = '', hostTimer = 0, E, B, EB, G, PK, FX, FT, RG, keys = {}, T = 0, last = 0, wave, waveT, kills, score, boss, spawnT, shake, cam = { x: 0, y: 0 }, vw = 900, vh = 500, fr = 0, au = null, opts = [], hurtF = 0;
+    let waveSpawnPacks = 0;
     const show = w => { Object.values(SC).forEach(s => s.classList.add('hidden')); SC[w].classList.remove('hidden') };
     function resize() { const r = cv.getBoundingClientRect(); vw = r.width || 900; vh = r.height || 500; const scale = prefs().graphics === 'low' ? .52 : Math.min(Math.max(1, (window.devicePixelRatio || 1) * .85), 1.35, Math.sqrt(2500000 / (vw * vh))); cv.width = Math.max(1, Math.round(vw * scale)); cv.height = Math.max(1, Math.round(vh * scale)); cx.setTransform(cv.width / vw, 0, 0, cv.height / vh, 0, 0); cx.imageSmoothingEnabled = false }
     new ResizeObserver(resize).observe(cv);
@@ -27,7 +28,7 @@
     const crewLevel = () => Math.max(1, ...players.filter(p => !p.offline).map(p => p.lvl));
     function closestPlayer(x, y) { let chosen = null, d = Infinity; for (const p of players) { if (p.hp <= 0 || p.offline) continue; const q = (p.x - x) ** 2 + (p.y - y) ** 2; if (q < d) { d = q; chosen = p } } return chosen }
     const Pilots = window.NeonPilots;
-    function makePlayer(id, provided = {}) { const pilotClass = Pilots?.normalize(provided.pilotClass) || 'explorer', base = window.NeonSuits.startingStats(provided), spec = Pilots?.stats(base,pilotClass) || base, slots = Skills.create(), skillExclusions = Skills.normalizeExclusions?.(provided.skillExclusions) || [null, null]; const opening = Pilots?.initialSkills(provided.starter,pilotClass,skillExclusions) || (Array.isArray(provided.starter) ? provided.starter.slice(0,2) : []); opening.forEach((skill,index) => { if (skill && !skillExclusions.includes(skill)) Skills.acquire(slots,skill,index); }); return { id, pilotClass, ...spec, skillExclusions, suit: window.NeonSuits?.normalize(provided.suit, provided.skin), skin: Object.hasOwn(window.NeonSuits.colours, provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp: spec.max, lvl: 1, xp: 0, next: Skills.xpForLevel(1), runUpgrades: {}, eternityDamage: 0, combat: { damageDealt: 0, damageTaken: 0, shotsFired: 0, skillsUsed: 0, echoKills: 0 }, baseStats: { ...spec }, inv: 0, dash: 0, slots, shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, rate: 1, multi: 1, pierce: 0, mag: spec.mag || 95, weapon: Ships.normalizeWeapon(provided.weapon), autoSkill: provided.autoSkill === true, burstLeft: 0, corrosion: null, orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
+    function makePlayer(id, provided = {}) { const pilotClass = Pilots?.normalize(provided.pilotClass) || 'explorer', base = window.NeonSuits.startingStats(provided), spec = Pilots?.stats(base,pilotClass,provided) || base, slots = Skills.create(), skillExclusions = Skills.normalizeExclusions?.(provided.skillExclusions,pilotClass) || [null, null]; const opening = Pilots?.initialSkills(provided.starter,pilotClass,skillExclusions) || (Array.isArray(provided.starter) ? provided.starter.slice(0,2) : []); opening.forEach((skill,index) => { if (skill && !skillExclusions.includes(skill)) Skills.acquire(slots,skill,index); }); return { id, pilotClass, pilotLook:window.NeonSuits?.normalizePilotLook?.(pilotClass,provided.pilotLook), ...spec, skillExclusions, suit: window.NeonSuits?.normalize(provided.suit, provided.skin), skin: Object.hasOwn(window.NeonSuits.colours, provided.skin) ? provided.skin : 'default', x: 96 + id * 44, y: 96, r: 13, hp: spec.max, lvl: 1, xp: 0, next: Skills.xpForLevel(1), runUpgrades: {}, eternityDamage: 0, combat: { damageDealt: 0, damageTaken: 0, shotsFired: 0, skillsUsed: 0, echoKills: 0 }, baseStats: { ...spec }, inv: 0, dash: 0, slots, shield: 0, shieldTime: 0, phaseTime: 0, phaseBurst: false, aim: 0, shoot: 0, rate: 1, multi: 1, pierce: 0, mag: spec.mag || 95, weapon: Ships.normalizeWeapon(provided.weapon), autoSkill: provided.autoSkill === true, burstLeft: 0, corrosion: null, orbs: 0, orbA: 0, fusion: false, pulse: 0, pulseT: 2, miss: 0, missT: 1, revive: 0, moving: false, dirX: 1, dirY: 0 } }
     const moves = {
         solo: ['KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft', 'KeyS', 'ArrowDown', 'KeyW', 'ArrowUp'],
         p1: ['KeyD', null, 'KeyA', null, 'KeyS', null, 'KeyW', null],
@@ -72,13 +73,13 @@
     const sfx = k => ({ shot: () => tone(520, .05, 'sawtooth', .01), hit: () => tone(170, .05, 'square', .015), boom: () => { tone(100, .2, 'sawtooth', .04); tone(48, .25, 'triangle', .04) }, hurt: () => tone(90, .25, 'sawtooth', .05), lvl: () => { tone(523, .15); tone(784, .25, 'sine', .03) } })[k]?.();
     window.addEventListener('neon:settings', resize);
     const bn = t => { const e = $('levelBanner'); e.textContent = t; e.classList.add('show'); clearTimeout(bn.t); bn.t = setTimeout(() => e.classList.remove('show'), e.dataset.kind === 'portal' ? 3500 : 2400) };
-    function spawn(t, around, anchor) {
+    function spawn(t, around, anchor, reinforcement = false) {
         if (riftMode || !Foes.catalog[t]) return;
         const list = anchor ? null : active(), p = around || anchor || (list.length ? list[(R() * list.length) | 0] : P), angle = R() * TAU;
         const d = around ? 170 + R() * 110 : cl(Math.max(vw, vh) * .59 + 55, 570, 900);
         const { unlock, weight, ...s } = Foes.stats(t, wave, mainTime);
         const u = { x: p.x + Math.cos(angle) * d, y: p.y + Math.sin(angle) * d, r: s.r }; resolveBattle(u);
-        E.push({ ...s, x: u.x, y: u.y, t, hit: 0, cd: 0, atk: 1 + R() * 1.5, ph: R() * 6 });
+        E.push({ ...s, x: u.x, y: u.y, t, hit: 0, cd: 0, atk: 1 + R() * 1.5, ph: R() * 6, ...(reinforcement ? { reinforcement: true } : {}) });
     }
     const UPS = [
         { n: 'CAÑÓN PESADO', iconId: 'cannon', d: '+18% del daño inicial.', f: () => P.dmg += .18 * P.baseStats.dmg },
@@ -125,7 +126,9 @@
         describe: p => Skills.label(p.slots[a]) + ' + ' + Skills.label(p.slots[b]) + ' · irreversible; ocupa la ranura ' + (a + 1),
         allowed: p => Skills.canFuse(p.slots, a, b), f: () => Skills.fuse(P.slots, a, b)
     });
-    const rewards = [...UPS, ...RIFT_UPS, ...Object.values(skillRewards).flatMap(v => Object.values(v)), ...fuseRewards, fuseMenu, fuseBack, ...WEAPON_UPS];
+    const baseSkillIds = Skills.poolFor?.("explorer") || Object.keys(skillRewards);
+    const rewards = [...UPS, ...RIFT_UPS, ...baseSkillIds.flatMap(id => Object.values(skillRewards[id])), ...fuseRewards, fuseMenu, fuseBack, ...WEAPON_UPS,
+        ...Object.keys(skillRewards).filter(id => !baseSkillIds.includes(id)).flatMap(id => Object.values(skillRewards[id]))];
     const rewardOptions = list => list.map(o => ({ ...o, i: rewards.indexOf(o) }));
     function refreshLayers() { ['lvlMenu', 'pauseMenu', 'bossBar'].forEach(i => $(i).classList.add('hidden')); $('levelBanner').classList.remove('show') }
     function stellarPractice() { return mode === 'solo' && seed === World.STELLAR_TEST_SEED; }
@@ -135,7 +138,7 @@
     function start(next = 'solo', worldSeed = (R() * 0x7fffffff) | 0, coopLoadout = {}) {
         run++; mode = next; seed = next === 'solo' && wantsStellarPractice() ? World.STELLAR_TEST_SEED : worldSeed; sector = ''; remoteBrief = null; remoteKeys = {}; replicateAt = 0; netWasActive = false;
         au = au || (window.AudioContext ? new AudioContext() : null); au?.resume().catch(() => { });
-        abandonedRun = false; guestInspect = false; continuation = null;
+        abandonedRun = false; guestInspect = false; continuation = null; waveSpawnPacks = 0;
         wirePacker?.reset(); wireMotion?.reset(); netKeysSignature = ''; lastInputSent = -Infinity; guestFrameAt = null;
         show('game'); resize(); st = 'playing'; paused = false; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = []; keys = {}; T = 0; wave = 1; waveT = 0; kills = 0; score = 0; boss = null; spawnT = .65; shake = 0; hurtF = 0; opts = []; portal = null; arena = null; riftMode = false; riftWins = 0; mainTime = 0; nextPortalAt = RIFT_EVERY; nextPortalLevel = 7; portalGateAt = RIFT_MIN_GAP; riftPhase = ''; world = World.createRun?.(); finalStarted = false; rewarding = false; pickSerial = 0; upgradeFor = 0; rewardSeats = []; splitView = false; shipInside = ''; shipCleared = new Set(); shipRetryAt = 0; openingShip = stellarPractice() ? null : pickOpeningShip(seed); arenaLeft = 0; syncPortalHint();
         if (!stellarPractice()) try { void Promise.resolve(window.NeonCloud?.beginRun?.()).catch(console.error) } catch (e) { console.error(e) }
@@ -157,7 +160,7 @@
         if (!paused || st !== 'playing' || net || !['solo','local'].includes(mode) ||
             seed === World.STELLAR_TEST_SEED || !active().length) return null;
         return { version: 1, mode, seed, T, mainTime, wave, waveT, kills, score, spawnT, riftWins, nextPortalAt,
-            nextPortalLevel, portalGateAt, arenaLeft, shipRetryAt, pickSerial, players, E, B, EB, G, PK, FX, FT, RG, boss,
+            nextPortalLevel, portalGateAt, arenaLeft, shipRetryAt, pickSerial, waveSpawnPacks, players, E, B, EB, G, PK, FX, FT, RG, boss,
             portal, arena, riftMode, riftPhase, finalStarted, shipInside, shipCleared: [...shipCleared], openingShip,
             world: world?.snapshot() };
     }
@@ -185,6 +188,7 @@
         ({ T, mainTime, wave, waveT, kills, score, spawnT, riftWins, nextPortalAt, nextPortalLevel, portalGateAt,
             arenaLeft, shipRetryAt, pickSerial, players, E, B, EB, G, PK, FX, FT, RG, boss, portal, arena, riftMode,
             riftPhase, finalStarted, shipInside, openingShip } = s);
+        waveSpawnPacks = Number.isSafeInteger(s.waveSpawnPacks) && s.waveSpawnPacks >= 0 ? s.waveSpawnPacks : 0;
         P = players[0]; shipCleared = new Set(s.shipCleared); world = World.createRun?.(); world?.restore(s.world);
         st = 'playing'; keys = {}; shake = 0; hurtF = 0; opts = []; rewarding = false; rewardSeats = []; upgradeFor = 0;
         splitView = false; resetUpgradeChoices();
@@ -232,6 +236,11 @@
             }
             t.flash = .08; return;
         }
+        if (t !== boss && t.hp > 0 && t.enemyShield > 0) {
+            const shield = Foes.absorbShield(t,d); d=shield.damage;
+            if(shield.absorbed>0) fx(t.x,t.y,'#83cbff',3,55);
+            if(d<=0) return;
+        }
         if (t.hp > 0 && p?.combat) { p.combat.damageDealt += Math.min(t.hp, d); t.lastHitBy = p.id; }
         t.hp -= d; if (t === boss) t.flash = .08; else t.hit = .1;
     }
@@ -241,14 +250,14 @@
         const e = E.splice(i, 1)[0], pilot = players.find(p => p.id === e.lastHitBy);
         if (e.echo && pilot?.combat) pilot.combat.echoKills++;
         kills++; score += e.pt;
-        if (!riftMode && !finalStarted) grantXp(pilot || (players.length === 1 ? P : null), 1);
-        G.push({ x: e.x, y: e.y, v: e.xp });
+        if (!riftMode && !finalStarted) grantXp(pilot || (players.length === 1 ? P : null), 1, e.reinforcement);
+        G.push({ x: e.x, y: e.y, v: e.xp, ...(e.reinforcement ? { reinforcement: true } : {}) });
         if (R() < .025) PK.push({ x: e.x, y: e.y });
         FT.push({ x: e.x, y: e.y - 8, t: '+' + e.pt, l: .8, c: e.c });
         fx(e.x, e.y, e.c, 12, 150); sfx('hit');
         if (e.t === 'splitter') {
             const limit = !riftMode && !finalStarted ? Math.min(2, Foes.wavePlan(wave, crewCount()).cap - E.length) : 2;
-            for (let k=0; k<limit; k++) E.push({ x: e.x + (k ? 12 : -12), y: e.y, t: 'runner', r: 8, hp: 2, max: 2, sp: 135, c: '#7dff6a', xp: 1, d: 6, pt: 50, hit: 0, cd: 0, atk: 9, ph: 0 });
+            for (let k=0; k<limit; k++) E.push({ x: e.x + (k ? 12 : -12), y: e.y, t: 'runner', r: 8, hp: 2, max: 2, sp: 135, c: '#7dff6a', xp: 1, d: 6, pt: 50, hit: 0, cd: 0, atk: 9, ph: 0, ...(e.reinforcement ? { reinforcement: true } : {}) });
         }
     }
     function killB() {
@@ -360,13 +369,18 @@
         }
         cx.stroke(); cx.restore();
     }
+    const pilotGun = p => (p.weapon && p.weapon !== 'standard') ? Ships?.firePlan(p.weapon) : Pilots?.kits[p.pilotClass];
+    const pilotGunName = p => pilotGun(p)?.name || Ships?.firePlan(p.weapon)?.name || '';
+    const pilotSupplyRate = p => p.pilotClass==='vector' && p.supplyUntil>0 ? .8 : 1;
+    const pilotSupplyPierce = p => p.pilotClass==='harpoon' && p.supplyUntil>0 ? 2 : 0;
     function primary(p, angle) {
-        const gun = Ships?.firePlan(p.weapon), boost = 1 + .15 * (p.runUpgrades.velocity || 0);
-        if (!gun || !p.weapon || p.weapon === 'standard') {
-            p.shoot = Math.max(.09,.32*p.rate);
+        const gun = pilotGun(p), boost = 1 + .15 * (p.runUpgrades.velocity || 0);
+        const rate=p.rate*pilotSupplyRate(p), extraPierce=pilotSupplyPierce(p);
+        if (!gun) {
+            p.shoot = Math.max(.09,.32*rate);
             for (let i=0;i<Math.min(p.multi,10);i++) {
                 const q = angle+(i-(p.multi-1)/2)*.16;
-                if (B.length < 380) B.push({owner:p.id,x:p.x,y:p.y,vx:Math.cos(q)*640*boost,vy:Math.sin(q)*640*boost,r:4,life:.9,d:window.NeonSuits.shotBase*p.dmg,pi:p.pierce,c:RIM[p.id]});
+                if (B.length < 380) B.push({owner:p.id,x:p.x,y:p.y,vx:Math.cos(q)*640*boost,vy:Math.sin(q)*640*boost,r:4,life:.9,d:window.NeonSuits.shotBase*p.dmg,pi:p.pierce+extraPierce,c:RIM[p.id]});
             }
             return;
         }
@@ -375,10 +389,10 @@
             if (B.length >= 380) break;
             const a = angle + offset +(m-(Math.min(p.multi,3)-1)/2)*.1;
             B.push({owner:p.id,x:p.x,y:p.y,vx:Math.cos(a)*gun.speed*boost,vy:Math.sin(a)*gun.speed*boost,r:gun.radius,life:gun.life,
-                d:gun.damage*p.dmg,pi:gun.pierce+p.pierce,c:gun.color,splash:gun.splash,splashFactor:gun.splashFactor});
+                d:gun.damage*p.dmg,pi:gun.pierce+p.pierce+extraPierce,c:gun.color,splash:gun.splash,splashFactor:gun.splashFactor});
         }
         p.burstLeft--;
-        p.shoot = Math.max(.035,(p.burstLeft ? gun.burstGap : gun.interval)*p.rate);
+        p.shoot = Math.max(.035,(p.burstLeft ? gun.burstGap : gun.interval)*rate);
     }
     function explodePrimary(b, skip) {
         if (!b.splash) return;
@@ -780,9 +794,16 @@
         if (rewardSeats.length) openLvl(true, players.find(p => p.id === rewardSeats[0]) || P);
         else openLvl(true);
     }
-    function grantXp(pilot, value) {
+    function grantXp(pilot, value, reinforcement = false) {
         if (!pilot || pilot.offline || !Number.isFinite(value) || value <= 0) return 0;
-        const earned = Math.max(1, Math.round(value * (pilot.xpGain || 1)));
+        let earned = Math.max(1, Math.round(value * (pilot.xpGain || 1)));
+        if (reinforcement && pilot.lvl >= 4) {
+            // Fixed-point carry preserves fractional XP across kills/pickups and checkpoints.
+            // Early pilots get full credit from any foe until their first three upgrades.
+            const credit = (pilot.reinforcementXp || 0) + earned * 8;
+            earned = Math.floor(credit / 100);
+            pilot.reinforcementXp = credit % 100;
+        }
         pilot.xp += earned;
         return earned;
     }
@@ -798,7 +819,7 @@
                 : recipient.lvl > 3 && recipient.lvl % 3 === 0 && arsenal.length ? arsenal[(R() * arsenal.length) | 0] : null;
             const pool = [...passives, ...arsenal].filter(o => o !== extra);
             for (let i = pool.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]] }
-            const skill = Skills.battleOffer(recipient.slots, recipient.lvl, R, recipient.skillExclusions);
+            const skill = Skills.battleOffer(recipient.slots, recipient.lvl, R, recipient.skillExclusions, recipient.pilotClass);
             const fixed = [...(skill ? [skillRewards[skill.id][skill.type]] : []), ...(extra ? [extra] : [])];
             return rewardOptions([...fixed, ...pool.slice(0, 3 - fixed.length)]);
         }
@@ -868,7 +889,7 @@
             const tick = Ships.tickStatus(P.corrosion, dt); P.corrosion = tick.status;
             if (tick.damage > 0) { const inv = P.inv; P.inv = 0; hurt(P, tick.damage, true); P.inv = inv; if (P.hp <= 0) return; }
         }
-        P.inv -= dt; P.dash -= dt; Skills.tick(P.slots, dt); P.shieldTime = Math.max(0, P.shieldTime - dt);
+        P.inv -= dt; P.dash -= dt; Skills.tick(P.slots, dt); P.shieldTime = Math.max(0, P.shieldTime - dt); if(P.supplyUntil>0) P.supplyUntil=Math.max(0,P.supplyUntil-dt);
         if (P.phaseTime > 0) { P.phaseTime -= dt; if (P.phaseTime <= 0 && P.phaseBurst) { blast(P, 195, 13 * P.phaseBurst, '#8bb7ff'); P.phaseBurst = false; } } P.shoot -= dt; P.orbA += dt * 2.6; P.hp = Math.min(P.max, P.hp + P.regen * dt);
         if (p.paralyzed > 0) {
             p.paralyzed = Math.max(0, p.paralyzed - dt);
@@ -964,11 +985,14 @@
             if (spawnT <= 0) {
                 const { interval, unitPack, cap, crew } = Foes.wavePlan(wave, crewCount());
                 if (E.length < cap) {
-                    spawnT = interval;
+                    // Preserve frame overshoot without spawning an unbounded catch-up burst.
+                    spawnT = Math.max(0, spawnT + interval);
                     const whole = Math.floor(unitPack), burst = crew * (whole + (unitPack > whole && R() < unitPack - whole ? 1 : 0));
                     const pilots = crew > 1 ? active() : [], at = pilots.length > 1 ? (R() * pilots.length) | 0 : 0;
-                    for (let n = 0, size = Math.min(burst, cap - E.length); n < size; n++) spawn(Foes.choose(mainTime, wave, R), null, pilots.length ? pilots[(at+n) % pilots.length] : undefined);
-                }
+                    // Four ordinary batches plus three reinforcements replace four old batches.
+                    const reinforcement = Foes.isReinforcementBatch(waveSpawnPacks++);
+                    for (let n = 0, size = Math.min(burst, cap - E.length); n < size; n++) spawn(Foes.choose(mainTime, wave, R), null, pilots.length ? pilots[(at+n) % pilots.length] : undefined, reinforcement);
+                } else spawnT = 0;
             }
             if (waveT >= 33) nextWave();
         }
@@ -978,6 +1002,11 @@
         if (st === 'ended') return;
         for (let i = 0; i < E.length; i++) {
             const e = E[i]; if (e.echo) { echoAI(e, dt); continue; } e.hit = Math.max(0, e.hit - dt); e.cd -= dt; e.oh = (e.oh || 0) - dt; e.ph += dt; const p = closestPlayer(e.x, e.y); if (!p) break; const dx = p.x - e.x, dy = p.y - e.y, d = hyp(dx, dy) || 1; if (d > Math.max(1600, Math.max(vw, vh) * 1.6)) { E.splice(i--, 1); continue } const { ux, uy, pace, contact } = Foes.steer(e, { dx, dy, d, dt }, b => { if (EB.length < 230) EB.push(b) });
+            Foes.tickSupport(e,E,dt,(target,kind,color,amount)=>{
+                fx(target.x,target.y,color,8,95);
+                if(FT.length<64) FT.push({x:target.x,y:target.y-target.r-14,
+                    t:(kind==='heal'?'+':'ESCUDO +')+Math.ceil(amount),l:.68,c:color});
+            });
             e.slow = Math.max(0, (e.slow || 0) - dt);
             const speed = e.sp * pace * (e.slow ? .48 : 1); let courseX = ux, courseY = uy;
             if (battleSolid(e.x + ux * (e.r + 7), e.y + uy * (e.r + 7), e.r)) {
@@ -1034,13 +1063,13 @@
         if (st === 'ended') return;
         for (let i = G.length - 1; i >= 0; i--) {
             const g = G[i], p = closestPlayer(g.x, g.y); if (!p) break; const d = hyp(p.x - g.x, p.y - g.y);
-            if (d < p.r + 6) { G.splice(i, 1); grantXp(p, g.core ? Math.max(12, p.next - p.xp + g.v) : g.v); score += 5; if (g.core) riftPhase = 'upgrades'; continue }
+            if (d < p.r + 6) { G.splice(i, 1); grantXp(p, g.core ? Math.max(12, p.next - p.xp + g.v) : g.v, !g.core && g.reinforcement); score += 5; if (g.core) riftPhase = 'upgrades'; continue }
             if (d < (g.core ? 140 : p.mag) || g.m) { g.m = 1; const a = Math.min(d, (420 + Math.max(0, p.mag - 95) * .8) * dt) / d; g.x += (p.x - g.x) * a; g.y += (p.y - g.y) * a }
             if (!g.core && d > Math.max(1800, Math.max(vw, vh) * 1.8)) G.splice(i, 1);
         }
         for (let i = PK.length - 1; i >= 0; i--) {
             const k = PK[i], p = closestPlayer(k.x, k.y); if (!p) break; const d = hyp(k.x - p.x, k.y - p.y);
-            if (d < p.r + 12) { PK.splice(i, 1); p.hp = Math.min(p.max, p.hp + 25); FT.push({ x: p.x, y: p.y - 20, t: '+25 HP', l: .9, c: '#8bffbd' }) }
+            if (d < p.r + 12) { PK.splice(i, 1); const t=Pilots?.fieldSupply(p,players) || '+25 HP'; FT.push({ x: p.x, y: p.y - 20, t, l: 1.15, c: Pilots?.kits[p.pilotClass]?.color || '#8bffbd' }) }
             else if (d > 1800) PK.splice(i, 1)
         }
         for (let i = E.length - 1; i >= 0; i--)if (E[i].hp <= 0) killE(i); if (boss && !boss.final && boss.hp <= 0) { killB(); if (st === 'levelup') return }
@@ -1098,6 +1127,8 @@
         Foes.draw(cx, { ...model, x: flight.x, y: flight.y, r: b.r * flight.scale }, t, { bob: low ? 0 : flight.bob });
     }
     function drawE(e) {
+        if (e.supportMark && (vis(e.x,e.y,270) || vis(e.supportMark.x,e.supportMark.y,30)) ||
+            e.enemyShield > 0 && vis(e.x,e.y)) Foes.drawSupport(cx,e,T);
         if (!vis(e.x, e.y)) {
             if (e.wind > 0 && (e.targetMark ? vis(e.targetMark.x, e.targetMark.y, 90) : vis(e.x, e.y, 670)))
                 Foes.drawWarning(cx, e, T);
@@ -1120,7 +1151,7 @@
             if (thrust) drawJets(x, y + bob, Math.atan2(p.dirY, p.dirX), 11, c, p.dash > 0 ? 2 : 1);
             // Keep the floats/boots in one pose: the jet does the work, not a walk cycle.
             cx.save(); cx.translate(x,y); cx.rotate(p.lean || 0); cx.translate(-x,-y);
-            if (!window.NeonSpriteArt?.drawPilot(cx, x, y, (Pilots?.appearance(p.suit,p.pilotClass) || p.suit || (p.skin === 'default' && p.id ? 'ally' : p.skin)), T, { flip: Math.cos(p.aim) < 0, bob })) Art.sprite(cx, 'player', x, y, 2, outfits[p.skin] || COLOR[p.id], { flip: Math.cos(p.aim) < 0, bob });
+            if (!window.NeonSpriteArt?.drawPilot(cx, x, y, (Pilots?.appearance(p.suit,p.pilotClass) || p.suit || (p.skin === 'default' && p.id ? 'ally' : p.skin)), T, { flip: Math.cos(p.aim) < 0, bob, pilotClass:p.pilotClass, pilotLook:p.pilotLook })) Art.sprite(cx, 'player', x, y, 2, outfits[p.skin] || COLOR[p.id], { flip: Math.cos(p.aim) < 0, bob });
             const dx = Math.cos(p.aim), dy = Math.sin(p.aim);
             for (let a = 10; a <= 17; a += 2) { block(x + dx * a - 2, y + dy * a + bob + 2, 4, 4, '#141727'); if (a > 12) block(x + dx * a - 1, y + dy * a + bob + 2, 3, 2, c) }
             cx.restore(); cx.globalAlpha = 1;
@@ -1196,12 +1227,19 @@
             vw = w; vh = h; cam = { x: p.x - w / 2, y: p.y - h / 2 };
             drawFrame();
             const t = portal || (riftPhase === 'loot' ? G.find(d => d.core) : null);
-            if (t && (Math.abs(t.x - p.x) > w / 2 - 30 || Math.abs(t.y - p.y) > h / 2 - 30)) {
-                const a = Math.atan2(t.y - p.y, t.x - p.x);
-                const px = cl(w / 2 + Math.cos(a) * (w / 2 - 90), 65, w - 65);
-                const py = cl(h / 2 + Math.sin(a) * (h / 2 - 55), 42, h - 48);
-                cx.font = 'bold 12px monospace'; cx.textAlign = 'center'; cx.fillStyle = '#11122a'; cx.fillRect(px - 66, py - 15, 132, 21);
-                cx.fillStyle = '#f7d8ff'; cx.fillText((portal ? 'AGUJERO NEGRO' : 'NÚCLEO') + ' ' + direction(a), px, py);
+            if (t) {
+                const relativeX = t.x - cam.x, relativeY = t.y - cam.y;
+                const currentDeck = i ? p2Deck : deck;
+                const bottom = currentDeck?.offsetTop > y ? currentDeck.offsetTop - y : h - 68;
+                cx.font = 'bold 11px monospace'; cx.textAlign = 'center';
+                const title = portal ? 'AGUJERO NEGRO' : 'NÚCLEO';
+                const text = title + ' ' + direction(Math.atan2(relativeY - h / 2, relativeX - w / 2));
+                const labelW = Math.min(w - 12, (cx.measureText?.(text)?.width || 114) + 12);
+                const place = markerPlacement(relativeX, relativeY, w, h, labelW, 20, bottom, portal ? 51 : 28);
+                if (place.directional) {
+                    cx.fillStyle = '#140e29'; cx.fillRect(place.x - labelW / 2, place.y - 10, labelW, 20);
+                    cx.fillStyle = '#f7d8ff'; cx.fillText(text, place.x, place.y + 4, labelW - 8);
+                }
             }
             cx.font = 'bold 13px monospace'; cx.textAlign = 'left'; cx.fillStyle = i ? '#ff8ab7' : '#5af4f5';
             cx.fillText('P' + (i + 1) + ' · ' + Math.ceil(p.hp) + '/' + p.max + ' HP', 15, 88);
@@ -1240,7 +1278,17 @@
             block(g.x - p, g.y - p, 2 * p, 2 * p, '#ead0ff'); block(g.x - 3, g.y - 3, 6, 6, '#fff');
             continue;
         } block(g.x - 4, g.y - 2, 8, 4, '#29a5b0'); block(g.x - 2, g.y - 4, 4, 8, '#5af4f5'); block(g.x - 1, g.y - 1, 2, 2, '#d7ffff') }
-        for (const item of PK) if (vis(item.x, item.y)) { const p = { ...item, y: item.y + Math.sin(T * 2.8 + item.x * .05) * 4 }; block(p.x - 8, p.y - 7, 16, 14, '#142d35'); block(p.x - 5, p.y - 2, 10, 4, '#8bffbd'); block(p.x - 2, p.y - 5, 4, 10, '#8bffbd') }
+        for (const item of PK) if (vis(item.x, item.y)) {
+            const x=item.x, y=item.y+Math.sin(T*2.8+x*.05)*4, kit=Pilots?.kits[actor()?.pilotClass];
+            block(x-8,y-7,16,14,'#142d35');
+            const c=kit?.color || '#8bffbd';
+            switch(kit?.pickupType) {
+                case 'shield': block(x-5,y-4,10,5,c); block(x-3,y+1,6,3,c); block(x-1,y+4,2,2,c); break;
+                case 'boost': block(x-2,y-5,4,4,c);block(x-5,y-1,10,3,c);block(x-1,y+2,2,4,c);break;
+                case 'pierce': block(x-2,y-5,4,10,c);block(x-5,y-2,10,4,c);block(x-1,y-1,2,2,'#142d35');break;
+                default: block(x-5,y-2,10,4,c);block(x-2,y-5,4,10,c);break;
+            }
+        }
         for (const b of B) if (vis(b.x, b.y)) { const d = b.splash ? 9 : b.hm ? 8 : Math.max(4,b.r || 4); block(b.x - b.vx * .012 - d / 2, b.y - b.vy * .012 - d / 2, d, d, b.c); block(b.x - d / 2, b.y - d / 2, d, d, '#e6ffff') }
         for (const b of EB) if (vis(b.x, b.y, b.area || 16)) {
             if (b.area) Foes.drawShotField(cx, b, T);
@@ -1306,7 +1354,7 @@
         paintClock(); syncPortalHint();
         $('sHp').textContent = Math.ceil(p.hp) + '/' + p.max;
         $('sXp').textContent = p.xp + '/' + p.next;
-        $('sLvl').textContent = p.lvl; const w = $('weaponName'); if (w) w.textContent = Ships?.firePlan(p.weapon).name || ''; $('sScore').textContent = score;
+        $('sLvl').textContent = p.lvl; const w = $('weaponName'); if (w && w.textContent!==pilotGunName(p)) w.textContent=pilotGunName(p); $('sScore').textContent = score;
         if (ally) {
             $('allyState').textContent = ally.hp > 0 ? 'P' + (ally.id + 1) + ' · ' + Math.ceil(ally.hp) + '/' + ally.max + ' HP' : 'P' + (ally.id + 1) + ' CAÍDO · ACÉRCATE';
             $('allyFill').style.width = (ally.hp > 0 ? 100 * ally.hp / ally.max : 50 * ally.revive) + '%';
@@ -1371,16 +1419,26 @@
     }
     function paintPilotStats(p) {
         const base = p.baseStats || {};
-        const shot = (Ships?.firePlan(p.weapon)?.damage ?? window.NeonSuits.shotBase) * p.dmg;
+        const gun = pilotGun(p), standard = !gun, fireRate = (p.rate || 1) * pilotSupplyRate(p);
+        const shot = (standard ? window.NeonSuits.shotBase : gun.damage) * p.dmg;
+        const mult = Math.min(p.multi || 1, standard ? 10 : 3);
+        const cycle = standard ? Math.max(.09,.32*fireRate)
+            : Math.max(.035,gun.interval*fireRate) + (gun.burst - 1)*Math.max(.035,gun.burstGap*fireRate);
+        const initialCadence = standard ? .32 : gun.interval + (gun.burst - 1)*gun.burstGap;
+        const volley = mult * (standard ? 1 : gun.offsets.length);
         const values = {
-            statDamage: number(shot) + ' · ' + pct(p.dmg / (base.dmg || 1)),
-            statRegen: number(p.regen) + '/s · ' + pct((p.regen || 0) / p.max),
-            statArmor: pct(p.armor || 0),
-            statCadence: pct(1 / (p.rate || 1)),
-            statSpeed: pct(p.speed / (base.speed || 1)),
-            statCooldown: pct((base.cooldownMod || 1) / (p.cooldownMod || 1)),
-            statXP: pct(p.xpGain || 1),
-            statMulti: '×' + (p.multi || 1)
+            statDamage: number(shot) + ' PV · ' + pct(p.dmg / (base.dmg || 1)),
+            statRegen: number(p.regen) + ' PV/s · ' + pct((p.regen || 0) / p.max),
+            statArmor: pct(p.armor || 0) + ' reducción',
+            statCadence: number((standard ? 1 : gun.burst) / cycle) + '/s · ' + pct(initialCadence / cycle),
+            statSpeed: number(p.speed) + ' m/s · ' + pct(p.speed / (base.speed || 1)),
+            statCooldown: pct((base.cooldownMod || 1) / (p.cooldownMod || 1)) + ' tasa',
+            statXP: pct(p.xpGain || 1) + ' XP',
+            statMagnet: number(p.mag) + ' m · ' + pct(p.mag / (base.mag || 95)),
+            statMulti: number(volley) + (volley === 1 ? ' proyectil' : ' proyectiles'),
+            statPierce: number((p.pierce || 0) + (standard ? 0 : gun.pierce || 0) + pilotSupplyPierce(p)) + ' extra',
+            statProjectile: number((standard ? 640 : gun.speed) * (1 + .15 * (p.runUpgrades?.velocity || 0))) + ' m/s',
+            statShield: number(p.shield || 0) + ' PV'
         };
         for (const [id, value] of Object.entries(values)) if ($(id)?.textContent !== value) $(id).textContent = value;
     }
@@ -1458,7 +1516,7 @@
         }
     }
     function activate(p, index) {
-        if (!p || p.hp <= 0 || p.offline || p.paralyzed > 0 || st !== 'playing' || paused) return false;
+        if (!p || p.hp <= 0 || p.offline || (p.paralyzed > 0 && !p.slots[index]?.ids.includes('vector_overdrive')) || st !== 'playing' || paused) return false;
         const ok = Skills.use(p.slots, index, p.cooldownMod, (id, rank) => skillEffect(p, id, rank));
         if (ok) { if (p.combat) p.combat.skillsUsed++; if (p === actor()) tone(280 + index * 90, .14, 'triangle', .05); return true }
         return false;
@@ -1516,21 +1574,33 @@
         }
     }
     const direction = angle => ['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(angle / (TAU / 8)) + 8) % 8];
+    // Project the bearing onto a safe HUD rectangle, respecting the actual top of both skill decks.
+    function markerPlacement(x, y, w, h, labelW, labelH, bottom, lift) {
+        const halfW = Math.min(w / 2, labelW / 2 + 9), halfH = labelH / 2;
+        const top = Math.min(h * .24, 81) + halfH;
+        const floor = Math.max(top, Math.min(h - halfH - 8, bottom - halfH - 9));
+        const right = w - halfW, anchorX = w / 2, anchorY = cl(h / 2, top, floor);
+        if (x >= halfW && x <= right && y - lift >= top && y <= floor) return { x, y: y - lift, directional: false };
+        const dx = x - anchorX, dy = y - anchorY;
+        const edgeX = dx > 0 ? right : halfW, edgeY = dy > 0 ? floor : top;
+        const t = Math.min(1, dx ? (edgeX - anchorX) / dx : Infinity, dy ? (edgeY - anchorY) / dy : Infinity);
+        return { x: cl(anchorX + dx * t, halfW, right), y: cl(anchorY + dy * t, top, floor), directional: true };
+    }
     function paintPortalMarker() {
         if (!marker) return;
         if (splitView) { marker.hidden = true; return }
         const core = riftPhase === 'loot' ? G.find(g => g.core) : null, target = portal || core;
         marker.hidden = !target; if (!target) return;
-        const x = target.x - cam.x, y = target.y - cam.y, dx = x - vw / 2, dy = y - vh / 2;
-        const outside = x < 42 || x > vw - 42 || y < 54 || y > vh - 52;
-        marker.classList.toggle('is-direction', outside);
-        if (!outside) { marker.style.left = x + 'px'; marker.style.top = y - (core ? 28 : 51) + 'px'; marker.textContent = core ? 'NÚCLEO · XP' : 'AGUJERO NEGRO'; return }
-        const p = actor() || P;
-        const text = (core ? 'Núcleo' : 'Agujero Negro') + ' ' + direction(Math.atan2(dy, dx)) + ' - ' + Math.round(hyp(target.x - p.x, target.y - p.y)) + ' m';
-        if (marker.textContent !== text) marker.textContent = text;
-        const marginX = Math.min(vw * .46, (marker.offsetWidth || 140) / 2 + 9), marginY = Math.min(vh * .43, 74);
-        const t = Math.min(1, (vw / 2 - marginX) / (Math.abs(dx) || 1), (vh / 2 - marginY) / (Math.abs(dy) || 1));
-        marker.style.left = (vw / 2 + dx * t) + 'px'; marker.style.top = (vh / 2 + dy * t) + 'px';
+        const x = target.x - cam.x, y = target.y - cam.y, p = actor() || P;
+        const title = core ? 'NÚCLEO' : 'AGUJERO NEGRO';
+        const text = (core ? 'Núcleo' : 'Agujero Negro') + ' ' + direction(Math.atan2(target.y - p.y, target.x - p.x)) + ' - ' + Math.round(hyp(target.x - p.x, target.y - p.y)) + ' m';
+        const bottom = Math.min(...[deck, p2Deck].filter(d => d && !d.classList.contains('hidden') && d.offsetTop > 0).map(d => d.offsetTop), vh - 18);
+        let place = markerPlacement(x, y, vw, vh, Math.min(vw - 18, 184), 30, bottom, core ? 28 : 51);
+        marker.classList.toggle('is-direction', place.directional);
+        const caption = place.directional ? text : core ? 'NÚCLEO · XP' : title;
+        if (marker.textContent !== caption) marker.textContent = caption;
+        if (place.directional) place = markerPlacement(x, y, vw, vh, marker.offsetWidth || 140, marker.offsetHeight || 30, bottom, core ? 28 : 51);
+        marker.style.left = place.x + 'px'; marker.style.top = place.y + 'px';
     }
     const emptyActions = () => ({ s0: 0, s1: 0, s2: 0, s3: 0, pick: 0 });
     let net = null, netGuestLoadout = {}, netGuestName = '', crewSeats = [], launching = false, guestActions = emptyActions(), hostActions = {};
@@ -1550,7 +1620,7 @@
             const loadout = pilot?.loadout || {};
             const role = Pilots?.get(loadout.pilotClass);
             const suit = window.NeonSuits.normalize(loadout.suit, loadout.skin);
-            const signature = JSON.stringify([pilot?.name, suit,role?.name]);
+            const signature = JSON.stringify([pilot?.name, suit,role?.name,loadout.pilotLook]);
             if (tile.dataset.painted === signature) continue;
             tile.dataset.painted = signature;
             tile.classList.toggle('is-waiting', !pilot);
@@ -1558,7 +1628,7 @@
             if (role && pilot) name.title = role.name; else name.removeAttribute('title');
             const ctx = c.getContext('2d');
             ctx.clearRect(0, 0, c.width, c.height);
-            window.NeonSpriteArt?.drawPilot(ctx, c.width / 2, c.height / 2, Pilots?.appearance(suit,loadout.pilotClass) || suit, 0, { size: 37 });
+            window.NeonSpriteArt?.drawPilot(ctx, c.width / 2, c.height / 2, Pilots?.appearance(suit,loadout.pilotClass) || suit, 0, { size: 37, pilotClass:loadout.pilotClass, pilotLook:loadout.pilotLook });
         }
     }
     function updateCrewLobby(info) {
@@ -1709,7 +1779,7 @@
             const player = players.find(p => p.id === slot);
             if (s.loadout && typeof s.loadout === 'object') {
                 if (net.transport !== 'cloud') { netGuestLoadout = s.loadout; netGuestName = cleanPilotName(s.pilotName) || netGuestName; if (player && netGuestName) player.name = netGuestName; }
-                if (hosting() && T < 2 && player && player.lvl === 1 && !player.remoteLoadoutSet && net.transport !== 'cloud') { const p = player, set = makePlayer(slot, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { pilotClass: set.pilotClass, skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod, baseStats: set.baseStats, xpGain: set.xpGain, mag: set.mag, slots: set.slots, skillExclusions: set.skillExclusions, weapon: set.weapon, autoSkill: set.autoSkill, burstLeft: 0, shoot: 0, remoteLoadoutSet: true }) }
+                if (hosting() && T < 2 && player && player.lvl === 1 && !player.remoteLoadoutSet && net.transport !== 'cloud') { const p = player, set = makePlayer(slot, s.loadout); const ratio = p.hp / p.max; Object.assign(p, { pilotClass: set.pilotClass, pilotLook: set.pilotLook, skin: set.skin, suit: set.suit, hp: set.max * ratio, max: set.max, dmg: set.dmg, speed: set.speed, armor: set.armor, regen: set.regen, cooldownMod: set.cooldownMod, baseStats: set.baseStats, xpGain: set.xpGain, mag: set.mag, slots: set.slots, skillExclusions: set.skillExclusions, weapon: set.weapon, autoSkill: set.autoSkill, burstLeft: 0, shoot: 0, remoteLoadoutSet: true }) }
             }
             if (!hosting() || !player || player.offline) return;
             const controls = remoteKeys[slot] = {}, actions = hostActions[slot] ||= emptyActions(); for (const k of Array.isArray(s.keys) ? s.keys : []) if (actionCodes.includes(k)) controls[k] = true;
