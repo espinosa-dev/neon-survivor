@@ -10,6 +10,8 @@ Consulta [¿Cómo jugar?](https://neon-survivor-beta.vercel.app/como-jugar.html)
 
 El campo de juego ocupa la ventana completa. El botón de pantalla completa durante la partida, o **Ajustes → Audio y vídeo → Modo pantalla completa**, permite ocultar también la interfaz del navegador si este lo admite. La pestaña usa un [favicon SVG del juego](public/favicon.svg), incluido en la compilación.
 
+**[Campaña de Andrómeda](#campaña-andrómeda):** derrota a La Eternidad en solitario para desbloquear otro mapa, cuatro biomas y un piloto exclusivo.
+
 ## Galería
 
 Capturas de esta versión, tomadas en Chrome con un perfil de prueba aislado. [Cómo repetir y actualizar las capturas](TESTING.md#capturas-del-readme).
@@ -146,9 +148,9 @@ El fondo del hangar simula una oleada con Explorador y Bastión. Usa el mapa, lo
 
 Durante la partida, Nano-Regen y el Núcleo del Vacío son más raros. Las habilidades que curan y sus mejoras también tienen menos probabilidad de salir; Aurora mantiene su habilidad inicial y mayor acceso a curaciones que el resto.
 
-### Atlas de galaxias (previa)
+### Atlas de galaxias
 
-En **Jugar** puedes recorrer Vía Láctea y Andrómeda con flechas o deslizamiento; **Mapas** también permite elegir la galaxia. Los cuatro biomas de cada galaxia se muestran como fichas informativas, no son destinos seleccionables. Las vistas de la Vía Láctea salen del propio motor. Es un mapa continuo y el vuelo inicial sigue despegando en Órbita Cero. Andrómeda todavía no es jugable en esta fase. [Selector](docs/media/actual/selector-de-galaxias.webp) · [Atlas](docs/media/actual/mapas-via-lactea.webp) · [Andrómeda bloqueada](docs/media/actual/andromeda-bloqueada.webp) · [Vista móvil](docs/media/actual/atlas-movil.webp).
+En **Jugar** puedes recorrer Vía Láctea y Andrómeda con flechas o deslizamiento; **Mapas** también permite elegir la galaxia. Los cuatro biomas de cada galaxia se muestran como fichas informativas, no son destinos seleccionables. Las vistas de la Vía Láctea salen del propio motor. Es un mapa continuo y el vuelo inicial sigue despegando en Órbita Cero. Andrómeda es jugable en solitario tras vencer a La Eternidad. Consulta la [campaña completa](#campaña-andrómeda). [Selector](docs/media/actual/selector-de-galaxias.webp) · [Atlas](docs/media/actual/mapas-via-lactea.webp) · [Indicador de bloqueo antes de la victoria](docs/media/actual/andromeda-bloqueada.webp) · [Vista móvil](docs/media/actual/atlas-movil.webp).
 
 ### Presión de oleadas y experiencia
 
@@ -190,7 +192,7 @@ Al **10:00** del vuelo normal aparece **«Alerta · Ruptura espacial inminente»
 
 <!-- ABILITIES-START -->
 
-Las **20 habilidades activas de Explorador** tienen cuatro rangos. Cada piloto especialista accede a su catálogo exclusivo, no a estas habilidades. La última columna indica la recarga base, sin reducciones de rango ni del piloto.
+Las **50 habilidades activas** tienen cuatro rangos. La última columna indica la recarga base, sin reducciones de rango ni del piloto.
 
 | Icono | Habilidad | Qué hace | Recarga base |
 | :---: | --- | --- | ---: |
@@ -214,6 +216,36 @@ Las **20 habilidades activas de Explorador** tienen cuatro rangos. Cada piloto e
 | <img src="docs/media/equipamiento/compass.svg" width="36" height="36" alt=""> | **Cruz sideral** | Dispara en cuatro direcciones a la vez. Ideal cuando te rodean. | 11 s |
 | <img src="docs/media/equipamiento/overclock.svg" width="36" height="36" alt=""> | **Relé de recarga** | Reduce la recarga restante de otras ranuras y prepara el próximo disparo. | 21 s |
 | <img src="docs/media/equipamiento/harpoon.svg" width="36" height="36" alt=""> | **Arpón de plasma** | Clava una lanza de plasma. Atrae y daña a un objetivo; no arrastra a jefes. | 9,5 s |
+| <img src="docs/media/equipamiento/refractor_pulse.svg" width="36" height="36" alt=""> | **Pulso Espejo** | Convierte las balas frontales cercanas en pares de fragmentos refractados. | 12 s |
+| <img src="docs/media/equipamiento/refractor_vortex.svg" width="36" height="36" alt=""> | **Vórtice Iónico** | Agrupa y ralentiza enemigos comunes alrededor de un campo adelantado. | 15 s |
+| <img src="docs/media/equipamiento/refractor_shear.svg" width="36" height="36" alt=""> | **Cizalla cromática** | Abre dos cortes cruzados que golpean una vez por enemigo. | 10 s |
+| <img src="docs/media/equipamiento/refractor_facet.svg" width="36" height="36" alt=""> | **Bóveda de facetas** | Refuerza al piloto y absorbe balas próximas para enviar fragmentos radiales. | 19 s |
+| <img src="docs/media/equipamiento/refractor_diffraction.svg" width="36" height="36" alt=""> | **Difracción** | Concentra fragmentos desde ambos flancos sobre el objetivo. | 13 s |
+| <img src="docs/media/equipamiento/refractor_spectrum.svg" width="36" height="36" alt=""> | **Espectro residual** | Rompe la formación: más daño contra enemigos ralentizados. | 16 s |
+| <img src="docs/media/equipamiento/aurora_lattice.svg" width="36" height="36" alt=""> | **Red vital** | Cura al equipo, con más efecto para quien tenga menos vida. | 24 s |
+| <img src="docs/media/equipamiento/aurora_tonic.svg" width="36" height="36" alt=""> | **Suero centella** | Cura y elimina la corrosión del aliado más herido. | 18 s |
+| <img src="docs/media/equipamiento/aurora_prism.svg" width="36" height="36" alt=""> | **Prisma de amparo** | Protege con un escudo a aliados cercanos. | 19 s |
+| <img src="docs/media/equipamiento/aurora_sanctum.svg" width="36" height="36" alt=""> | **Santuario polar** | Crea un anillo de auxilio que frena a los enemigos cercanos sin moverlos. | 21 s |
+| <img src="docs/media/equipamiento/aurora_pulse.svg" width="36" height="36" alt=""> | **Triaje celeste** | Dispara una descarga desde cada aliado vivo cercano. | 17 s |
+| <img src="docs/media/equipamiento/aurora_suture.svg" width="36" height="36" alt=""> | **Sutura de emergencia** | Devuelve más vida cuanto más herida esté Aurora; limpia su corrosión. | 23 s |
+| <img src="docs/media/equipamiento/bastion_bulwark.svg" width="36" height="36" alt=""> | **Baluarte** | Despliega un escudo pesado y lanza a los enemigos comunes hacia atrás. | 18 s |
+| <img src="docs/media/equipamiento/bastion_aegis.svg" width="36" height="36" alt=""> | **Testudo** | Intercepta proyectiles hostiles dentro de la formación. | 23 s |
+| <img src="docs/media/equipamiento/bastion_ram.svg" width="36" height="36" alt=""> | **Ariete de acero** | Carga de frente y desplaza a enemigos comunes sin atravesar obstáculos. | 12 s |
+| <img src="docs/media/equipamiento/bastion_quake.svg" width="36" height="36" alt=""> | **Fractura** | Rompe el terreno en tres pulsos de impacto frente al piloto. | 14 s |
+| <img src="docs/media/equipamiento/bastion_ricochet.svg" width="36" height="36" alt=""> | **Rebote de placa** | Recicla proyectiles cercanos en una salva de fragmentos propia. | 14 s |
+| <img src="docs/media/equipamiento/bastion_contract.svg" width="36" height="36" alt=""> | **Juramento orbital** | Refuerza al aliado cercano más herido y se protege si va solo. | 21 s |
+| <img src="docs/media/equipamiento/vector_afterburn.svg" width="36" height="36" alt=""> | **Postcombustión** | Impulso largo en la dirección del movimiento, con estela dañina. | 7 s |
+| <img src="docs/media/equipamiento/vector_reversal.svg" width="36" height="36" alt=""> | **Contravector** | Retrocede con una corta ventana de protección y dispara por delante. | 10 s |
+| <img src="docs/media/equipamiento/vector_lens.svg" width="36" height="36" alt=""> | **Esquiva cinética** | Esquiva brevemente y desvía los proyectiles cercanos. | 13 s |
+| <img src="docs/media/equipamiento/vector_slingshot.svg" width="36" height="36" alt=""> | **Honda inercial** | Salta de lado alrededor del objetivo sin atravesar obstáculos. | 10 s |
+| <img src="docs/media/equipamiento/vector_split.svg" width="36" height="36" alt=""> | **Doble trayectoria** | Dispara dos abanicos opuestos desde posiciones laterales. | 9 s |
+| <img src="docs/media/equipamiento/vector_overdrive.svg" width="36" height="36" alt=""> | **Motor de fase** | Elimina la parálisis y recorta la recarga de las otras ranuras. | 15 s |
+| <img src="docs/media/equipamiento/harpoon_tether.svg" width="36" height="36" alt=""> | **Ancla de caza** | Engancha al objetivo y arrastra enemigos comunes hacia el piloto. | 10 s |
+| <img src="docs/media/equipamiento/harpoon_needle.svg" width="36" height="36" alt=""> | **Aguja de vacío** | Perfora a los enemigos que estén alineados con el objetivo. | 11 s |
+| <img src="docs/media/equipamiento/harpoon_salvo.svg" width="36" height="36" alt=""> | **Caza de enjambre** | Rodea al objetivo con misiles rastreadores. | 12 s |
+| <img src="docs/media/equipamiento/harpoon_lance.svg" width="36" height="36" alt=""> | **Lanza de juicio** | Castiga a un solo objetivo, con potencia extra desde lejos. | 15 s |
+| <img src="docs/media/equipamiento/harpoon_mine.svg" width="36" height="36" alt=""> | **Mina de pulso** | Detona una carga a media distancia con dos zonas de impacto. | 12 s |
+| <img src="docs/media/equipamiento/harpoon_scatter.svg" width="36" height="36" alt=""> | **Flor de fragmentos** | Rocía metralla alrededor del objetivo en todas direcciones. | 9 s |
 
 ### Armas principales
 
@@ -431,32 +463,87 @@ Si Git avisa de «dubious ownership» en el disco G:, ejecuta solo para esa oper
 
 ## Campaña: Andrómeda
 
-En `http://127.0.0.1:4179/?andromeda-test=1` (o el puerto del servidor local), elige **Andrómeda** sobre **Mapas** y pulsa **Jugar en solitario**. Los cuatro biomas forman un solo mapa y se recorren volando. Esta entrada de prueba solo existe en interfaces de bucle local: no modifica los neones, el ranking, el historial ni los desbloqueos.
+### Cómo se desbloquea y qué se guarda
 
-| Bioma | Qué cambia |
+1. **Derrota a La Eternidad en solitario en la Vía Láctea.** Su núcleo queda expuesto al minuto **40**. Sobrevivir hasta entonces no basta: la partida debe terminar en victoria, sin reanudar una retirada ni usar un modo de prueba.
+2. En **Jugar**, cambia de galaxia con las flechas o con un deslizamiento; también puedes seleccionarla desde **Mapas**. Elige **Andrómeda** y pulsa **Jugar en solitario**. Los cuatro biomas son regiones de un mapa continuo; las fichas del atlas no son niveles ni puntos de aparición seleccionables.
+3. **Vence a El Prisma Viviente** para desbloquear a **Refractor**. No sale en la ruleta. La primera victoria contra La Eternidad concede **12 créditos de campaña**. La primera victoria contra el Prisma da **20**, y las siguientes dan **6**.
+
+La campaña de Andrómeda es solo para un jugador. Los desbloqueos, el piloto equipado para la campaña, los créditos y las mejoras se guardan en **ese navegador**, no se sincronizan entre dispositivos y no cambian los neones ni el ranking en línea. Las victorias antiguas no se importan automáticamente.
+
+### Biomas, armas y enemigos
+
+| Bioma | Terreno y peligro | Arma del bioma | Enemigo principal |
+| --- | --- | --- | --- |
+| **Mar de Cristal** | Rocas de cuarzo sólidas y cachés recuperables. | **Aguja de Cuarzo**: puede rebotar hasta dos veces entre objetivos. | **Depredador de cuarzo**: acelera cuando está herido y al caer se divide en dos esquirlas. |
+| **Cinturón Magnético** | Campos que atraen y ralentizan al piloto. | **Acople de Polaridad**: impacto con daño de área. | **Médula magnética**: lanza tres proyectiles que se curvan hacia el objetivo. |
+| **Falla Ionizada** | Conductos que avisan antes de emitir pulsos dañinos. | **Lanza de Iones**: dos disparos rápidos que perforan. | **Avispa de la falla**: zigzaguea y dispara hacia atrás al iniciar la embestida. |
+| **Corona Prismática** | Corrientes prismáticas que aceleran el movimiento. | **Abanico Especular**: tres disparos abiertos con hasta un rebote. | **Cometa de espejo**: toma distancia cuando te acercas y dispara dos proyectiles curvos. |
+
+La **Esquirla viva** también puede aparecer en cualquiera de los cuatro biomas: es pequeña, veloz y se acerca en zigzag. El arma de los pilotos normales cambia al cruzar el límite de un bioma; **Refractor no usa las armas regionales** y conserva su configuración. La niebla, el color y los detalles del fondo se mezclan gradualmente al pasar de una región a otra. [Captura de una frontera difuminada](docs/media/actual/andromeda-transicion.webp).
+
+| Mar de Cristal | Cinturón Magnético |
 | --- | --- |
-| [Mar de Cristal](docs/media/actual/andromeda-cristal.webp) | Formaciones sólidas que obligan a rodearlas, cachés recuperables y depredadores que se fragmentan. La Aguja de Cuarzo rebota hacia otros enemigos. |
-| [Cinturón Magnético](docs/media/actual/andromeda-magnetico.webp) | Campos que atraen y ralentizan. |
-| [Falla Ionizada](docs/media/actual/andromeda-ionizada.webp) | Conductos que avisan antes de emitir pulsos dañinos. |
-| [Corona Prismática](docs/media/actual/andromeda-prismatica.webp) | Corrientes prismáticas que aceleran el movimiento. |
+| [![Vuelo por el Mar de Cristal](docs/media/actual/andromeda-cristal.webp)](docs/media/actual/andromeda-cristal.webp) | [![Vuelo por el Cinturón Magnético](docs/media/actual/andromeda-magnetico.webp)](docs/media/actual/andromeda-magnetico.webp) |
+| **Falla Ionizada** | **Corona Prismática** |
+| [![Vuelo por la Falla Ionizada](docs/media/actual/andromeda-ionizada.webp)](docs/media/actual/andromeda-ionizada.webp) | [![Vuelo por la Corona Prismática](docs/media/actual/andromeda-prismatica.webp)](docs/media/actual/andromeda-prismatica.webp) |
 
-**[El Prisma Viviente](docs/media/actual/andromeda-prisma.webp)** tiene vida finita y cambia de fase. Para probarlo sin una partida larga, aparece a los dos minutos en la previa. Las imágenes se capturaron en el navegador durante la prueba del juego, no son ilustraciones conceptuales. En la web, **Andrómeda se desbloquea al vencer a La Eternidad en la Vía Láctea**. La campaña de Andrómeda es en solitario: su progreso se guarda en el navegador y no cambia los neones ni el ranking online. Las victorias antiguas no se importan automáticamente.
+<details>
+<summary>Capturas reales de los cinco enemigos</summary>
 
-### Transiciones y encuentros
+| Depredador de cuarzo y Esquirla viva | Médula magnética |
+| --- | --- |
+| [![Depredadores de cuarzo y esquirlas vivas en partida](docs/media/actual/andromeda-arte-depredadores.webp)](docs/media/actual/andromeda-arte-depredadores.webp) | [![Médula magnética en partida](docs/media/actual/andromeda-arte-medula.webp)](docs/media/actual/andromeda-arte-medula.webp) |
+| **Avispa de la falla** | **Cometa de espejo** |
+| [![Avispa de la falla en partida](docs/media/actual/andromeda-arte-avispa.webp)](docs/media/actual/andromeda-arte-avispa.webp) | [![Cometa de espejo en partida](docs/media/actual/andromeda-arte-cometa.webp)](docs/media/actual/andromeda-arte-cometa.webp) |
 
-- [Frontera difuminada](docs/media/actual/andromeda-transicion.webp): curva continua de 1.008 unidades, con niebla y decoración que se mezclan a ambos lados.
-- [Celador de Polaridad](docs/media/actual/andromeda-celador.webp): encuentro en el Cinturón Magnético; sus dos rieles anticipan por dónde convergerá el ataque.
-- [Nido Iónico](docs/media/actual/andromeda-nido-ionico.webp): encuentro en Falla Ionizada; marca las minas antes de detonarlas por turnos. Cada minijefe aparece una vez por partida. Su núcleo da hasta 22 PV y una perforación extra hasta el tope de esa mejora.
-- [Refractor](docs/media/actual/andromeda-refractor.webp): piloto de campaña con Emisor facetado, suministro Condensador óptico y seis habilidades propias: Pulso Espejo, Vórtice Iónico, Cizalla cromática, Bóveda de facetas, Difracción y Espectro residual. Se desbloquea con una victoria de campaña, no en la ruleta. El [equipamiento en Taquilla](docs/media/actual/andromeda-taquilla.webp) y el [entrenamiento](docs/media/actual/andromeda-mejoras.webp) son de campaña; los rangos ampliados no cambian la Vía Láctea.
+</details>
 
-### Objetos de Andrómeda
+### Minijefes y jefe final
 
-- [Asteroide facetado](docs/media/actual/andromeda-objeto-asteroid.webp): roca quebrada con fragmentos que orbitan; el núcleo es un obstáculo sólido.
-- [Pliegue bitonal](docs/media/actual/andromeda-objeto-wormhole.webp): dos aperturas enlazadas; desplazan al piloto entre puntos seguros del mapa y no encadenan saltos al salir.
-- [Estrella de pulso](docs/media/actual/andromeda-objeto-star.webp): avisa antes de liberar una descarga cercana.
-- [Sonda resonante](docs/media/actual/andromeda-objeto-relic.webp): se escanea al permanecer cerca y se recoge una vez.
-- [Nube de óxido vivo](docs/media/actual/andromeda-objeto-veneno-activo.webp): gas verde móvil que reduce la velocidad al 63 % y causa daño periódico dentro de la nube. Al salir termina la exposición; la Vía Láctea conserva su gas ralentizante.
+- **Celador de Polaridad:** aparece al recorrer el Cinturón Magnético a partir de **1:20**. Dos rieles visibles anuncian hacia dónde convergerá el ataque.
+- **Nido Iónico:** aparece al recorrer la Falla Ionizada a partir de **1:20**. Dibuja las zonas de impacto y detona las minas por turnos. Ambos minijefes aparecen una sola vez por partida. Al vencerlos consigues hasta **22 PV** de curación y **+1 de perforación**, sin superar el tope de esa mejora.
+- **El Prisma Viviente:** aparece al **20:00** en una expedición normal. Tiene **16.000 PV en solitario**, es vulnerable desde que aparece y cambia de fase al **67 %** y al **34 %** de vida. Alterna rayos que se desvían en pilares con ráfagas radiales. Sus trazos muestran por dónde irá el rayo antes del impacto.
 
-### Aspecto en partida
+| Celador de Polaridad | Nido Iónico |
+| --- | --- |
+| [![Ataque anunciado del Celador de Polaridad](docs/media/actual/andromeda-celador.webp)](docs/media/actual/andromeda-celador.webp) | [![Minas anunciadas del Nido Iónico](docs/media/actual/andromeda-nido-ionico.webp)](docs/media/actual/andromeda-nido-ionico.webp) |
 
-El rediseño usa sprites pixelados con varias capas de luz y sombra, sin cambiar colisiones ni ataques. Capturas del motor: [terreno de cuarzo](docs/media/actual/andromeda-arte-cuarzo.webp), [Depredadores y esquirlas](docs/media/actual/andromeda-arte-depredadores.webp), [Médula magnética](docs/media/actual/andromeda-arte-medula.webp), [Avispa](docs/media/actual/andromeda-arte-avispa.webp) y [Cometa](docs/media/actual/andromeda-arte-cometa.webp).
+[![El Prisma Viviente en combate](docs/media/actual/andromeda-prisma.webp)](docs/media/actual/andromeda-prisma.webp)
+
+### Objetos y peligros del mapa
+
+| Objeto | Cómo funciona |
+| --- | --- |
+| [Asteroide facetado](docs/media/actual/andromeda-objeto-asteroid.webp) | El núcleo es sólido, aunque los fragmentos flotan alrededor. Rodéalo. |
+| [Pliegue bitonal](docs/media/actual/andromeda-objeto-wormhole.webp) | Pareja de agujeros de gusano: entras por uno y sales en una posición segura junto al otro. No puedes encadenar saltos inmediatamente. |
+| [Estrella de pulso](docs/media/actual/andromeda-objeto-star.webp) | Avisa antes de cada descarga cercana. Sal de su radio antes del pulso. |
+| [Sonda resonante](docs/media/actual/andromeda-objeto-relic.webp) | Mantente cerca para completar el escaneo. Se reclama una vez y da XP y curación. |
+| [Nube de óxido vivo](docs/media/actual/andromeda-objeto-veneno-activo.webp) | Gas verde móvil que deja tu velocidad al **63 %** y causa daño periódico dentro. La exposición termina al salir; el gas de la Vía Láctea sigue ralentizando sin envenenar. |
+
+### Refractor: piloto exclusivo y entrenamiento
+
+[Refractor en partida](docs/media/actual/andromeda-refractor.webp) se especializa en el control de grupos. Su arma de serie, **Emisor facetado**, dispara un abanico de tres proyectiles perforantes. Su suministro **Condensador óptico** concede un escudo temporal de **14 PV**. Su habilidad innata es **Pulso Espejo**.
+
+| Habilidad | Qué hace |
+| --- | --- |
+| **Pulso Espejo** | Refleja proyectiles enemigos en un cono frontal; si no encuentra ninguno, dispara dos fragmentos. |
+| **Vórtice Iónico** | Proyecta un campo que atrae y ralentiza enemigos comunes. |
+| **Cizalla cromática** | Lanza dos cortes cruzados que solo golpean una vez a cada enemigo. |
+| **Bóveda de facetas** | Da un escudo y convierte proyectiles cercanos absorbidos en una descarga radial. |
+| **Difracción** | Lanza fragmentos desde ambos flancos hacia el objetivo. |
+| **Espectro residual** | Crea una descarga de área que hace más daño a los enemigos ya ralentizados. |
+
+Tiene su propio aspecto, equipamiento y mejoras. En **Mejoras** puedes gastar créditos de campaña en vida, daño, velocidad, regeneración, armadura, recarga, XP e imán, hasta el **rango 10** en Andrómeda. Los pilotos normales amplían una mejora una vez alcanzado el rango base 5; Refractor empieza desde cero y sigue su propio coste. Las mejoras de campaña no alteran las partidas de la Vía Láctea.
+
+| Refractor en Taquilla | Mejoras de campaña |
+| --- | --- |
+| [![Refractor en la Taquilla de campaña](docs/media/actual/andromeda-taquilla.webp)](docs/media/actual/andromeda-taquilla.webp) | [![Entrenamiento de Andrómeda con rangos ampliados](docs/media/actual/andromeda-mejoras.webp)](docs/media/actual/andromeda-mejoras.webp) |
+
+<details>
+<summary>Modo de prueba local y origen de las imágenes</summary>
+
+- Abre `http://127.0.0.1:4179/?andromeda-test=1` (o cambia el puerto al de tu servidor local). Selecciona **Andrómeda → Jugar en solitario**. El Prisma aparece a los **2 minutos** y los minijefes se habilitan a partir de los **20 segundos**. La entrada de prueba de bucle local no concede neones, no desbloquea contenido y no guarda el historial ni el ranking.
+- Las imágenes son capturas del juego en Chrome, no arte conceptual. Más detalle del terreno: [formaciones del Mar de Cristal](docs/media/actual/andromeda-arte-cuarzo.webp). Véase [el procedimiento para repetir las capturas](TESTING.md#capturas-del-readme).
+
+</details>
