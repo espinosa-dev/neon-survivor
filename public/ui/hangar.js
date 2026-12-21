@@ -1239,7 +1239,7 @@
   }
   function renderAutoSkillTraining(p) {
     const group = put(elem('section','starter-training loadout-training'), elem('h3','','AUTOHABILIDAD'),
-      elem('p','module-caption','Lanza tus habilidades activas al terminar su recarga.'));
+      elem('p','module-caption','Sin fusiones, lanza todas las habilidades al recargar. Con fusiones, solo lanza el grupo que marques como AUTO.'));
     const unavailable = isCloud() && !p.hasAutoSkill;
     const card = put(elem('article','shop-item'), elem('b','','Autohabilidad'));
     if (!p.autoSkillUnlocked) {

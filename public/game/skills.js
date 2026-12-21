@@ -70,8 +70,41 @@
     ];
     const related = (a,b) => a !== b && (pairs.some(group => group.includes(a) && group.includes(b)) || Object.keys(pools).slice(1).some(classId => owns(classId,a) && owns(classId,b)));
     function create() { return Array(4).fill(null) }
-    function clone(slots) { return slots.map(s => s && { ...s, ids: [...s.ids], ranks: { ...s.ranks } }) }
-    function tick(slots, dt) { for (const s of slots) if (s) s.left = Math.max(0, s.left - dt) }
+    function clone(slots) {
+        return slots.map(s => s && {
+            ...s, ids: [...s.ids], ranks: { ...s.ranks },
+            ...(s.timers ? { timers: Object.fromEntries(s.ids.map(id => [id, { ...timer(s, id) }])) } : {})
+        });
+    }
+    function timer(slot, id) {
+        const value = slot.timers?.[id];
+        return value && Number.isFinite(value.left) && Number.isFinite(value.total) ? value : slot;
+    }
+    function syncTimers(slot) {
+        const next = slot.ids.map(id => timer(slot, id)).reduce((a, b) => a.left <= b.left ? a : b);
+        slot.left = next.left; slot.total = next.total;
+    }
+    function transformCooldown(slot, fn) {
+        if (slot.ids.length === 1) { slot.left = Math.max(0, fn(slot.left)); return; }
+        // Older checkpoints have only the former shared timer. Start each from that remaining time.
+        slot.timers = Object.fromEntries(slot.ids.map(id => {
+            const old = timer(slot, id);
+            return [id, { left: Math.max(0, fn(old.left)), total: old.total }];
+        }));
+        syncTimers(slot);
+    }
+    function tick(slots, dt) {
+        for (const s of slots) if (s) {
+            if (!s.timers && s.ids.length === 1) s.left = Math.max(0, s.left - dt);
+            else if (s.timers) {
+                for (const id of s.ids) {
+                    const value = timer(s, id);
+                    if (value !== s && value.left > 0) value.left = Math.max(0, value.left - dt);
+                }
+                syncTimers(s);
+            } else transformCooldown(s, left => left - dt);
+        }
+    }
     const idsOf = slots => slots.flatMap(s => s?.ids || []);
     const rank = (slot, id) => slot?.ranks?.[id] || 1;
     const maxed = slot => !!slot && slot.ids.every(id => rank(slot,id) === MAX);
@@ -96,23 +129,55 @@
     }
     const power = lvl => 1 + .26 * (lvl - 1);
     function cooldown(ids, ranks, modifier = 1) {
-        return Math.max(2, Math.max(...ids.map(id => catalog[id].time * (1 - .16 * ((ranks[id] || 1) - 1)))) * (1 + (ids.length - 1) * .15) * modifier);
+        return Math.max(2, Math.max(...ids.map(id => catalog[id].time * (1 - .16 * ((ranks[id] || 1) - 1)))) * modifier);
     }
     function canFuse(slots, a, b) {
         return a !== b && !!slots[a] && !!slots[b] && slots[a].ids.length + slots[b].ids.length <= MAX;
     }
     function fuse(slots, a, b) {
         if (!canFuse(slots, a, b)) return false;
-        const x = slots[a], y = slots[b], slow = x.left >= y.left ? x : y;
-        slots[a] = { ids: [...x.ids, ...y.ids], ranks: { ...x.ranks, ...y.ranks }, left: slow.left, total: slow.total };
+        const x = slots[a], y = slots[b];
+        const ids = [...x.ids, ...y.ids], timers = Object.fromEntries([x, y].flatMap(slot => slot.ids.map(id => {
+            const prior = timer(slot, id);
+            return [id, { left: prior.left, total: prior.total }];
+        })));
+        slots[a] = { ids, ranks: { ...x.ranks, ...y.ranks }, timers, left: 0, total: 0 };
+        syncTimers(slots[a]);
         slots[b] = null; return true;
+    }
+    const isFused = slot => (slot?.ids.length || 0) > 1;
+    function autoFusionSlot(pilot) {
+        const slots = pilot.slots;
+        return isFused(slots[pilot.autoFusion]) ? pilot.autoFusion : slots.findIndex(isFused);
+    }
+    function fusePilot(pilot, a, b) {
+        const slots = pilot.slots, selected = slots[autoFusionSlot(pilot)], left = slots[a], right = slots[b];
+        if (!fuse(slots, a, b)) return false;
+        const fused = slots[a];
+        if (!isFused(left) && !isFused(right)) {
+            const first = slots.findIndex((slot, index) => index === a || !isFused(slot));
+            [slots[first], slots[a]] = [fused, slots[first]];
+        }
+        pilot.autoFusion = slots.indexOf(selected === left || selected === right || !selected ? fused : selected);
+        return true;
     }
     function use(slots, index, modifier, effect) {
         const s = slots[index];
         if (!s || s.left > 0) return false;
-        s.left = s.total = cooldown(s.ids, s.ranks, modifier);
-        for (const id of s.ids) effect(id, rank(s,id));
-        return true;
+        if (!isFused(s)) {
+            s.left = s.total = cooldown(s.ids, s.ranks, modifier);
+            effect(s.ids[0], rank(s, s.ids[0]));
+            return true;
+        }
+        if (!s.timers) transformCooldown(s, left => left);
+        const ready = s.ids.filter(id => timer(s, id).left === 0);
+        for (const id of ready) {
+            const value = timer(s, id);
+            value.left = value.total = cooldown([id], s.ranks, modifier);
+        }
+        syncTimers(s);
+        for (const id of ready) effect(id, rank(s, id));
+        return ready.length > 0;
     }
     function castExtra(p, id, rank, c) {
         const color = catalog[id]?.color, boost = power(rank), TAU = Math.PI * 2;
@@ -203,7 +268,7 @@
             case 'overclock': {
                 const remaining = .22 + .06 * (rank - 1);
                 for (const slot of p.slots)
-                    if (slot && !slot.ids.includes(id)) slot.left = Math.max(0, slot.left * (1 - remaining));
+                    if (slot && !slot.ids.includes(id)) transformCooldown(slot, left => left * (1 - remaining));
                 p.shoot = Math.min(0, p.shoot);
                 ring(p, 103); c.fx(p.x, p.y, color, 20, 135);
                 return true;
@@ -435,7 +500,7 @@
         },
         vector_overdrive(p,n,c,h) {
             p.paralyzed=0;p.corrosion=null;p.shoot=Math.min(p.shoot||0,0);
-            for(const slot of p.slots)if(slot&&!slot.ids.includes('vector_overdrive'))slot.left=Math.max(0,slot.left-(1.4+n*.67));
+            for(const slot of p.slots)if(slot&&!slot.ids.includes('vector_overdrive'))transformCooldown(slot, left => left - (1.4+n*.67));
             h.ring(p,82+n*10);c.fx(p.x,p.y,h.color,25,130);
         },
         harpoon_tether(p,n,c,h) {
@@ -508,7 +573,7 @@
     }
     const rankName = n => n >= MAX ? 'MÁX.' : 'NV. ' + n;
     const label = slot => slot?.ids.map(id => catalog[id].name + ' · ' + rankName(rank(slot,id))).join(' + ') || 'Hueco vacío';
-    const api = Object.freeze({ catalog, poolFor, owns, innate, MAX, create, clone, tick, acquire, normalizeExclusions, upgrade, castExtra, canFuse, fuse, use, label, rank, maxed, power, cooldown, idsOf, related, battleOffer, xpForLevel, rankName });
+    const api = Object.freeze({ catalog, poolFor, owns, innate, MAX, create, clone, tick, acquire, normalizeExclusions, upgrade, castExtra, canFuse, fuse, isFused, autoFusionSlot, fusePilot, timer, use, label, rank, maxed, power, cooldown, idsOf, related, battleOffer, xpForLevel, rankName });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else window.NeonSkills = api;
 })();

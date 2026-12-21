@@ -25,7 +25,7 @@ function setup(finalStart, weapon, autoSkill, pilotConfig = {}) {
         localStorage: { getItem() { return '0' }, setItem() { } }, location: { protocol: 'http:', origin: 'http://localhost:3000' }, console
     };
     vm.createContext(sandbox); vm.runInContext(art, sandbox); libs.forEach(code => vm.runInContext(code, sandbox)); vm.runInContext(game, sandbox);
-    return { g: sandbox.window.__test, skills: sandbox.window.NeonSkills, foes: sandbox.window.NeonEnemies, art: sandbox.window.NeonArt, world: sandbox.window.NeonWorld, el, reports, starts: () => starts };
+    return { g: sandbox.window.__test, listeners, skills: sandbox.window.NeonSkills, foes: sandbox.window.NeonEnemies, art: sandbox.window.NeonArt, world: sandbox.window.NeonWorld, el, reports, starts: () => starts };
 }
 function launchRift(g) {
     g.set({ mainTime: 186, spawnT: Infinity }); g.update(1 / 60);
@@ -128,10 +128,11 @@ test('rift completion waits for manual loot, XP upgrades, and irreversible skill
     while (g.get().st === 'levelup' && !g.get().rewarding) g.pickLv(0);
     assert.equal(g.get().riftMode, true); assert.equal(g.get().rewarding, true);
     assert.match(g.get().opts[0].n, /FUSIONAR/); g.pickLv(0);
-    assert.ok(g.get().opts.some(o => o.fusion === 'pair'));
+    assert.ok(g.get().opts.some(o => o.fusion === 'first'));
     g.pickLv(g.get().opts.findIndex(o => o.fusion === 'back'));
     assert.equal(g.get().opts[0].fusion, 'menu'); g.pickLv(0);
-    g.pickLv(g.get().opts.findIndex(o => o.fusion === 'pair'));
+    g.pickLv(g.get().opts.findIndex(o => o.fusion === 'first'));
+    g.pickLv(g.get().opts.findIndex(o => o.fusion === 'second'));
     const out = g.get(); assert.equal(out.riftWins, 1); assert.equal(out.riftMode, false); assert.ok(out.P.slots.some(s => s?.ids.length === 2));
     out.P.orbs = 3;
     for (let i = 0; i < 5; i++) { out.P.x += 38; out.P.y -= 17; g.orbits(out.P, (x, y) => assert.ok(Math.abs(Math.hypot(x - out.P.x, y - out.P.y) - 62) < 1e-6)) }
@@ -532,7 +533,7 @@ test('four online pilots pick simultaneously, wait by name, and reject stale/ext
     assert.deepEqual(frames.at(-1).choices.map(c=>c[0]),[1],'no cards for a pilot who has not levelled up');
     assert.equal(host.g.get().players[2].lvl,before);
 });
-test('a guest chooses a non-default fusion from all six pairs', () => {
+test('a guest chooses two abilities independently and their first fusion goes into slot one', () => {
     const host=setup(), guest=setup(), frames=[], inputs=[];
     const roster=[{slot:0,name:'Host'},{slot:1,name:'Guest'}];
     host.g.connect({isHost:true,transport:'cloud',send:f=>frames.push(structuredClone(f))});
@@ -544,9 +545,12 @@ test('a guest chooses a non-default fusion from all six pairs', () => {
     guest.g.onPacket(frames.at(-1)); assert.equal(guest.g.get().opts[0].fusion,'menu');
     guest.g.pickRemote(0); host.g.onPacket(inputs.at(-1)); host.g.sendSnapshot();
     guest.g.onPacket(frames.at(-1));
-    assert.equal(guest.g.get().opts.filter(o=>o.fusion==='pair').length,6);
-    guest.g.pickRemote(5); host.g.onPacket(inputs.at(-1)); host.g.sendSnapshot();
-    assert.deepEqual(Array.from(host.g.get().players[1].slots[2].ids),['aegis','rail']);
+    assert.equal(guest.g.get().opts.filter(o=>o.fusion==='first').length,4);
+    guest.g.pickRemote(2); host.g.onPacket(inputs.at(-1)); host.g.sendSnapshot();
+    guest.g.onPacket(frames.at(-1));
+    assert.equal(guest.g.get().opts.filter(o=>o.fusion==='second').length,3);
+    guest.g.pickRemote(2); host.g.onPacket(inputs.at(-1)); host.g.sendSnapshot();
+    assert.deepEqual(Array.from(host.g.get().players[1].slots[0].ids),['aegis','rail']);
     assert.equal(host.g.get().players[1].slots[3],null);
     assert.deepEqual(Array.from(host.g.get().players[0].slots[2].ids),['aegis']);
 });
@@ -855,17 +859,85 @@ test('XP carries over and the tenth-more curve applies independently to each pil
 
 test('a first non-lethal hit displays a pixel health bar even on a 3 HP drone', () => {
     const {g} = setup(); g.start('solo',17);
-    const e={x:100,y:100,r:12,hp:3,max:3};
+    const e={x:100,y:100,r:12,hp:3,max:3,c:"#9ed1ff"};
     const rectangles=[], ctx=g.paintContext();
     ctx.fillRect=(...rect)=>rectangles.push([ctx.fillStyle,...rect]);
     g.drawEnemyHealth(e);
     assert.deepEqual(rectangles,[]);
     g.dmg(e,2.2);
     g.drawEnemyHealth(e);
-    assert.equal(rectangles.length,4);
-    assert.equal(rectangles[1][3],27);
-    assert.equal(rectangles[2][3],7);
+    assert.equal(rectangles.length,2);
+    assert.deepEqual(rectangles[0].slice(3),[24,4]);
+    assert.deepEqual(rectangles[1].slice(3),[6,2]);
+    assert.equal(rectangles[1][0],e.c);
     assert.ok(rectangles[0][2] < e.y-e.r);
     e.hp=0; rectangles.length=0; g.drawEnemyHealth(e);
     assert.deepEqual(rectangles,[]);
+});
+
+test('two fusion groups retain their slots, and keyboard switching auto-casts only the selected group', () => {
+    const {g, skills, listeners} = setup(undefined, undefined, true);
+    g.start('solo',17); g.set({spawnT:Infinity});
+    const p = g.get().P;
+    for (const id of ['dash','nova','cryo','aegis']) skills.acquire(p.slots,id);
+    g.attackPlayer(.01,p);
+    assert.ok(p.slots.every(s=>s.left>0),'all four auto-fire before a fusion');
+    for (const slot of p.slots) slot.left=0;
+    assert.ok(skills.fusePilot(p,2,3));
+    assert.deepEqual(Array.from(p.slots[0].ids), ['cryo','aegis']);
+    g.attackPlayer(.01,p);
+    assert.ok(p.slots[0].left>0); assert.equal(p.slots[1].left,0); assert.equal(p.slots[2].left,0);
+    listeners.keydown({code:'Digit2'});
+    assert.ok(p.slots[1].left>0,'unfused abilities still cast manually');
+    assert.ok(skills.fusePilot(p,1,2));
+    assert.equal(skills.autoFusionSlot(p),0,'new group does not replace selected group');
+    listeners.keydown({code:'Digit2'});
+    assert.equal(skills.autoFusionSlot(p),1,'can switch even during cooldown');
+    for (const slot of [p.slots[0],p.slots[1]]) { slot.left=0; for (const timer of Object.values(slot.timers)) timer.left=0; }
+    g.attackPlayer(.01,p);
+    assert.equal(p.slots[0].left,0); assert.ok(p.slots[1].left>0);
+    listeners.keydown({code:'Digit1'});
+    assert.equal(skills.autoFusionSlot(p),0);
+    g.attackPlayer(.01,p); assert.ok(p.slots[0].left>0);
+});
+
+test('fusion menu extends the selected group in one pick, or offers a new independent group', () => {
+    const {g,skills} = setup(undefined, undefined, true);
+    g.start('solo',17);
+    const p=g.get().P;
+    for(const id of ['dash','nova','cryo','aegis']) skills.acquire(p.slots,id);
+    assert.ok(skills.fusePilot(p,0,1));
+    g.openLvl(true);
+    g.pickLv(0);
+    assert.equal(g.get().opts.filter(o=>o.fusion==='add').length,2);
+    assert.ok(g.get().opts.some(o=>o.fusion==='new'));
+    g.pickLv(g.get().opts.findIndex(o=>o.fusion==='add'));
+    assert.equal(p.slots[0].ids.length,3);
+});
+
+test('a fusion preserves each active cooldown and recasts only members that are ready', () => {
+    const {g,skills} = setup(undefined, undefined, true);
+    g.start('solo',17); g.set({spawnT:Infinity});
+    const p=g.get().P;
+    for(const id of ['dash','nova','cryo','aegis']) skills.acquire(p.slots,id);
+    p.slots[2].left=2; p.slots[2].total=4;
+    assert.ok(skills.fusePilot(p,2,3));
+    const fused=p.slots[0], shieldTime=skills.cooldown(['aegis'],fused.ranks,p.cooldownMod);
+    assert.equal(skills.timer(fused,'cryo').left,2);
+    assert.equal(skills.timer(fused,'aegis').left,0);
+    g.attackPlayer(.01,p);
+    assert.equal(skills.timer(fused,'cryo').left,2);
+    assert.equal(skills.timer(fused,'aegis').left,shieldTime);
+    skills.tick(p.slots,2);
+    g.attackPlayer(.01,p);
+    assert.equal(skills.timer(fused,'cryo').left,skills.cooldown(['cryo'],fused.ranks,p.cooldownMod));
+    assert.equal(skills.timer(fused,'aegis').left,shieldTime-2);
+    assert.equal(p.slots[1].left,0,'manual skill is not fired by group auto');
+    const copy=skills.clone(p.slots);
+    skills.tick(copy,.5);
+    assert.notEqual(skills.timer(copy[0],'cryo').left,skills.timer(fused,'cryo').left);
+    delete copy[0].timers; copy[0].left=3; copy[0].total=8;
+    skills.tick(copy,1);
+    assert.equal(skills.timer(copy[0],'cryo').left,2);
+    assert.equal(skills.timer(copy[0],'aegis').left,2);
 });

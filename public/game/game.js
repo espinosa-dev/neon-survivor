@@ -119,7 +119,7 @@
         new: { n: sk.name, icon: sk.icon, skill: id, d: 'Nueva habilidad · ' + sk.desc, f: () => Skills.acquire(P.slots, id) },
         rank: { n: sk.name, skill: id, nextRank: p => Skills.rank(p.slots.find(s => s?.ids.includes(id)), id) + 1, describe: p => {
             const slot = p.slots.find(s => s?.ids.includes(id)), next = Skills.rank(slot,id) + 1;
-            const before = Skills.cooldown(slot.ids, slot.ranks, p.cooldownMod), after = Skills.cooldown(slot.ids, { ...slot.ranks, [id]: next }, p.cooldownMod);
+            const before = Skills.cooldown([id], slot.ranks, p.cooldownMod), after = Skills.cooldown([id], { ...slot.ranks, [id]: next }, p.cooldownMod);
             const power = 'Potencia +' + Math.round(100 * (Skills.power(next) / Skills.power(next - 1) - 1)) + '%';
             return power + (after < before ? ' · Recarga ' + before.toFixed(1) + ' → ' + after.toFixed(1) + ' s' : ' · Recarga ' + after.toFixed(1) + ' s');
         }, f: () => Skills.upgrade(P.slots, id) }
@@ -134,15 +134,44 @@
     function iconMarkup(ids) {
         return ids.map(id => { const url = iconUrl(id); return url ? '<span class="pixel-icon-cell"><img alt="" decoding="async" src="' + url + '"></span>' : '<span class="pixel-icon-cell" aria-hidden="true"></span>' }).join('');
     }
-    const fuseMenu = { n: 'FUSIONAR HABILIDADES', d: 'Elige dos ranuras. Conservarás sus rangos y liberarás un hueco. Hasta cuatro efectos.', iconId: 'combine', fusion: 'menu' };
+    const fuseMenu = { n: 'FUSIONAR HABILIDADES', d: 'Combina habilidades en una ranura. Conservas sus rangos y liberas espacio.', iconId: 'combine', fusion: 'menu' };
     const fuseBack = { n: 'VOLVER AL BOTÍN', d: 'Aún no has fusionado nada.', iconId: 'back', fusion: 'back' };
     const fuseRewards = [];
     for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) fuseRewards.push({
-        n: 'RANURAS ' + (a + 1) + ' + ' + (b + 1), fusion: 'pair',
+        n: 'RANURAS ' + (a + 1) + ' + ' + (b + 1), fusion: 'pair', a, b,
         art: p => [...p.slots[a].ids, ...p.slots[b].ids],
-        describe: p => Skills.label(p.slots[a]) + ' + ' + Skills.label(p.slots[b]) + ' · irreversible; ocupa la ranura ' + (a + 1),
-        allowed: p => Skills.canFuse(p.slots, a, b), f: () => Skills.fuse(P.slots, a, b)
+        describe: p => Skills.label(p.slots[a]) + ' + ' + Skills.label(p.slots[b]) + ' · conserva los rangos',
+        allowed: p => Skills.canFuse(p.slots, a, b), f: () => Skills.fusePilot(P, a, b)
     });
+    const firstFusionCards = Array.from({ length: 4 }, (_, a) => ({
+        n: 'RANURA ' + (a + 1), fusion: 'first', next: a,
+        art: p => p.slots[a]?.ids || [], describe: p => Skills.label(p.slots[a])
+    }));
+    const secondFusionCards = fuseRewards.flatMap(pair => [pair.a, pair.b].map(first => {
+        const second = pair.a === first ? pair.b : pair.a;
+        return { ...pair, n: 'RANURA ' + (second + 1), fusion: 'second', first, second,
+            art: p => p.slots[second]?.ids || [], describe: p => Skills.label(p.slots[second]),
+            f: () => Skills.fusePilot(P, first, second) };
+    }));
+    const addFusionCards = fuseRewards.flatMap(pair => [pair.a, pair.b].map(group => {
+        const single = pair.a === group ? pair.b : pair.a;
+        return { ...pair, n: 'AÑADIR RANURA ' + (single + 1), fusion: 'add', group, single,
+            art: p => p.slots[single]?.ids || [], describe: p => Skills.label(p.slots[single]) + ' → ranura ' + (group + 1),
+            f: () => Skills.fusePilot(P, group, single) };
+    }));
+    const fuseNew = { n: 'CREAR OTRA FUSIÓN', d: 'Elige dos habilidades sueltas y crea un grupo independiente.', iconId: 'combine', fusion: 'new', next: 'new' };
+    const isFusionCard = o => ['pair', 'first', 'second', 'add', 'new'].includes(o.fusion);
+    function fusionChoices(p, step) {
+        const slots = p.slots, group = Skills.autoFusionSlot(p);
+        const singles = slots.flatMap((slot, i) => slot && !Skills.isFused(slot) ? [i] : []);
+        if (Number.isInteger(step)) return [...secondFusionCards.filter(o => o.first === step && singles.includes(o.second) && o.allowed(p)), fuseBack];
+        const first = singles.length > 1 ? firstFusionCards.filter(o => singles.includes(o.next)) : [];
+        if (step === 'new' || group < 0) return [...first, fuseBack];
+        const available = addFusionCards.filter(o => Skills.isFused(slots[o.group]) && singles.includes(o.single) && o.allowed(p));
+        const active = available.filter(o => o.group === group);
+        const adds = active.length ? active : available.filter(o => o.group === available[0]?.group);
+        return [...adds, ...(first.length ? [fuseNew] : []), fuseBack];
+    }
     const baseSkillIds = Skills.poolFor?.("explorer") || Object.keys(skillRewards);
     const INCURSION_UPS = [
         { n:'ARSENAL PRISMÁTICO', d:'+45% del daño inicial y +1 perforación.', iconId:'cannon', incursion:true, f: () => { P.dmg += .45*P.baseStats.dmg; P.pierce++; } },
@@ -150,7 +179,7 @@
         { n:'RESONANCIA NULA', d:'+25% a la tasa de recarga y +15% de velocidad inicial.', iconId:'recharge', incursion:true, f: () => { P.cooldownMod /= 1.25;P.speed+=.15*P.baseStats.speed;P.riftRecharge=true; } }
     ];
     const rewards = [...UPS, ...RIFT_UPS, ...baseSkillIds.flatMap(id => Object.values(skillRewards[id])), ...fuseRewards, fuseMenu, fuseBack, ...WEAPON_UPS,
-        ...Object.keys(skillRewards).filter(id => !baseSkillIds.includes(id)).flatMap(id => Object.values(skillRewards[id])), ...INCURSION_UPS];
+        ...Object.keys(skillRewards).filter(id => !baseSkillIds.includes(id)).flatMap(id => Object.values(skillRewards[id])), ...INCURSION_UPS, ...firstFusionCards, ...secondFusionCards, ...addFusionCards, fuseNew];
     const rewardOptions = list => list.map(o => ({ ...o, i: rewards.indexOf(o) }));
     function refreshLayers() { ['lvlMenu', 'pauseMenu', 'bossBar'].forEach(i => $(i).classList.add('hidden')); $('levelBanner').classList.remove('show') }
     function stellarPractice() { return mode === 'solo' && seed === World.STELLAR_TEST_SEED; }
@@ -868,19 +897,19 @@
         ? 'Esperando a ' + new Intl.ListFormat('es', { style: 'long', type: 'conjunction' }).format(ids.map(pilotName))
         : 'Confirmando mejora…';
     function choiceMarkup(options, isRift, recipient, titleId = 'choiceTitle') {
-        const incursion = options.some(o => o.incursion), combining = options.some(o => o.fusion === 'pair');
-        const title = incursion ? 'BOTÍN DE LA INCURSIÓN' : combining ? 'ELIGE DOS RANURAS' : isRift ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + recipient.lvl + '!';
+        const incursion = options.some(o => o.incursion), combining = options.some(isFusionCard);
+        const title = incursion ? 'BOTÍN DE LA INCURSIÓN' : combining ? (options.some(o => o.fusion === 'second') ? 'ELIGE LA SEGUNDA HABILIDAD' : options.some(o => o.fusion === 'first') ? 'ELIGE LA PRIMERA HABILIDAD' : options.some(o => o.fusion === 'add') ? 'AMPLÍA LA FUSIÓN DE LA RANURA ' + (options.find(o => o.fusion === 'add').group + 1) : 'GESTIONA TUS FUSIONES') : isRift ? 'BOTÍN DEL VACÍO' : '¡NIVEL ' + recipient.lvl + '!';
         return '<section class="choice-console' + (combining ? ' choice-combining' : '') + '" data-choice-seat="' + recipient.id + '"><header><span>◆ ' + (incursion ? 'ELIGE UNA MEJORA PARA ESTA RUN' : isRift ? 'RECOMPENSA DE RUPTURA' : 'MEJORA DE COMBATE') + (players.length > 1 ? ' · ' + pilotName(recipient.id) : '') + '</span><h3 id="' + titleId + '">' + title + '</h3></header><div class="choice-rows">' + options.map((o, i) => {
             const nextRank = o.nextRank?.(recipient), maxRank = nextRank === Skills.MAX;
             const id = o.skill || o.iconId, ids = o.art?.(recipient) || (id ? [id] : []);
             const key = o.fusion === 'back' ? 'ESC' : mode === 'local' && recipient.id === 1 ? ['7','8','9','0','N5','N6'][i] : i + 1;
-            return '<button type="button" class="choice-row' + (o.fusion === 'pair' ? ' choice-fusion' : '') + (maxRank ? ' choice-max' : '') + '" data-i="' + i + '"><span class="choice-icon' + (ids.length ? ' pixel-icon-grid' : '') + (ids.length > 1 ? ' is-fused' : '') + '" aria-hidden="true">' + (ids.length ? iconMarkup(ids) : o.icon || (isRift ? '◈' : '◆')) + '</span><span class="choice-copy">' +
+            return '<button type="button" class="choice-row' + (isFusionCard(o) ? ' choice-fusion' : '') + (maxRank ? ' choice-max' : '') + '" data-i="' + i + '"><span class="choice-icon' + (ids.length ? ' pixel-icon-grid' : '') + (ids.length > 1 ? ' is-fused' : '') + '" aria-hidden="true">' + (ids.length ? iconMarkup(ids) : o.icon || (isRift ? '◈' : '◆')) + '</span><span class="choice-copy">' +
                 (nextRank ? '<span class="choice-rank">' + (maxRank ? 'NIVEL MÁXIMO' : 'SUBE A NIVEL ' + nextRank) + '</span>' : '') +
                 '<b>' + o.n + '</b><small>' + (o.describe ? o.describe(recipient) : o.d) + '</small></span><kbd>' + key + '</kbd></button>';
         }).join('') + '</div></section>';
     }
     function showUpgrade(options, isRift, pick, recipient = actor() || P) {
-        const m = $('lvlMenu'), combining = options.some(o => o.fusion === 'pair');
+        const m = $('lvlMenu'), combining = options.some(isFusionCard);
         m.innerHTML = choiceMarkup(options, isRift, recipient);
         m.classList.remove('has-choice-crew');
         m.classList.toggle('is-fusion-picker', combining); m.classList.remove('hidden');
@@ -962,9 +991,9 @@
     }
     function makeChoiceOptions(fromRift, recipient, combining = false) {
         if (fromRift) {
-            const fusions = fuseRewards.filter(o => o.allowed(recipient));
+            const fusions = fusionChoices(recipient, true);
             const runRewards = [RIFT_UPS[1], ...RIFT_UPS.filter((_, n) => n !== 1)];
-            return rewardOptions(combining && fusions.length ? [...fusions, fuseBack] : [...(fusions.length ? [fuseMenu] : []), ...runRewards].slice(0, 3));
+            return rewardOptions(combining !== false ? fusionChoices(recipient, combining) : [...(fusions.some(isFusionCard) ? [fuseMenu] : []), ...runRewards].slice(0, 3));
         } else {
             const passives = UPS.filter(o => o.n !== 'BOTIQUÍN ESTELAR' || recipient.hp < recipient.max * .8);
             const arsenal = WEAPON_UPS.filter(o => o.allowed(recipient));
@@ -1011,8 +1040,8 @@
             const offer = pendingChoices.get(seat), recipient = players.find(p => p.id === seat);
             if (st !== 'levelup' || !Number.isInteger(i) || i < 0 || !offer?.options[i] || !recipient || recipient.offline) return;
             const item = offer.options[i];
-            if (item.fusion === 'menu' || item.fusion === 'back') {
-                pendingChoices.set(seat, { serial: ++pickSerial, options: makeChoiceOptions(true, recipient, item.fusion === 'menu') });
+            if (item.fusion === 'menu' || item.fusion === 'back' || item.next !== undefined) {
+                pendingChoices.set(seat, { serial: ++pickSerial, options: makeChoiceOptions(true, recipient, item.next ?? (item.fusion === 'menu')) });
                 renderParallelChoices(); if (hosting()) sendSnapshot(); return;
             }
             if (item.allowed && !item.allowed(recipient)) return;
@@ -1022,7 +1051,7 @@
         if (st !== 'levelup' || seat !== upgradeFor || !Number.isInteger(i) || i < 0 || !opts[i]) return;
         const wasReward = rewarding, recipient = players.find(p => p.id === seat);
         if (recipient && !recipient.offline) {
-            if (opts[i].fusion === 'menu' || opts[i].fusion === 'back') { openLvl(true, recipient, opts[i].fusion === 'menu'); return; }
+            if (opts[i].fusion === 'menu' || opts[i].fusion === 'back' || opts[i].next !== undefined) { openLvl(true, recipient, opts[i].next ?? (opts[i].fusion === 'menu')); return; }
             if (opts[i].allowed && !opts[i].allowed(recipient)) return;
             P = recipient; const down = P.hp <= 0; opts[i].f(); if (down) P.hp = 0;
         }
@@ -1076,7 +1105,9 @@
         // Only the simulation owner casts: guests get the results with the normal snapshots.
         // Slots contain active skills (also when fused). Passive upgrades never enter this loop.
         if (p.autoSkill && !guests() && st === 'playing' && !paused && p.hp > 0 && !p.offline) {
-            for (let i = 0; i < p.slots.length; i++) if (p.slots[i]?.left === 0) activate(p, i);
+            const selected = Skills.autoFusionSlot(p);
+            if (selected >= 0) activate(p, selected);
+            else for (let i = 0; i < p.slots.length; i++) if (p.slots[i]?.left === 0) activate(p, i);
         }
         if (tg && targetable(tg) && P.shoot <= 0) {
             P.aim = Math.atan2(tg.y - P.y, tg.x - P.x);
@@ -1349,15 +1380,13 @@
     function drawEnemyHealth(e, x = e.x, y = e.y, r = e.r, always = false) {
         // The small drones start at 3 HP. A surviving hit must show even below 4 HP.
         if (!(e.hp > 0) || !Number.isFinite(e.max) || !(e.max > 0) || (!always && e.hp >= e.max)) return;
-        const width = Math.max(22, Math.min(92, Math.round(r * 2.25)));
+        const width = Math.max(14, Math.min(92, Math.round(r * 2)));
         const left = Math.round(x - width / 2);
         // Current mob art can extend beyond its collision radius.
         const top = Math.round(y - Math.max(15, r * 1.48) - (e.brood ? 11 : 8));
         const filled = Math.max(1, Math.min(width - (e.hp < e.max ? 1 : 0), Math.round(width * e.hp / e.max)));
-        block(left - 2, top - 1, width + 4, 7, '#050916');
-        block(left, top, width, 5, '#66344c');
-        block(left, top, filled, 5, '#ff668b');
-        block(left, top, filled, 1, '#ffc3d5');
+        block(left, top, width, 4, '#090d19');
+        block(left, top, filled, 2, e.c || '#ff668b');
     }
     function drawE(e) {
         if (e.deckGuard) {
@@ -1842,11 +1871,20 @@
         if (ok) { if (p.combat) p.combat.skillsUsed++; if (p === actor()) tone(280 + index * 90, .14, 'triangle', .05); return true }
         return false;
     }
+    function pressSkill(p, index) {
+        if (p?.autoSkill && p.hp > 0 && !p.offline && st === 'playing' && !paused && Skills.isFused(p.slots[index])) {
+            p.autoFusion = index;
+            if (p === actor()) paintSkillDeck(p);
+            else if (mode === 'local' && p.id === 1) paintSkillDeck(p, p2Deck);
+            return true;
+        }
+        return activate(p, index);
+    }
     let deck, p2Deck, marker;
     function triggerSlot(index) {
         if (st !== 'playing' || paused) return;
         if (guests()) { guestActions['s' + index]++; sendInput() }
-        else activate(players[0], index);
+        else pressSkill(players[0], index);
     }
     function ensureHud() {
         if (deck) return;
@@ -1859,7 +1897,7 @@
         }
         marker = document.createElement('div'); marker.className = 'neon-portal-marker'; marker.hidden = true; marker.setAttribute('aria-hidden', 'true');
         p2Deck = document.createElement('div'); p2Deck.className = 'neon-skill-deck neon-skill-deck-p2 hidden'; p2Deck.setAttribute('role','group'); p2Deck.setAttribute('aria-label','Habilidades de P2. Teclas 7 a 0');
-        for (let i=0;i<4;i++) { const b=document.createElement('button'); b.type='button'; b.className='neon-skill'; b.innerHTML='<i class="skill-charge"></i><kbd>' + ['7','8','9','0'][i] + '</kbd><span class="skill-symbol" aria-hidden="true"></span><span class="skill-seconds" aria-hidden="true"></span>'; b.onclick=()=>activate(players[1],i); p2Deck.appendChild(b); }
+        for (let i=0;i<4;i++) { const b=document.createElement('button'); b.type='button'; b.className='neon-skill'; b.innerHTML='<i class="skill-charge"></i><kbd>' + ['7','8','9','0'][i] + '</kbd><span class="skill-symbol" aria-hidden="true"></span><span class="skill-seconds" aria-hidden="true"></span>'; b.onclick=()=>pressSkill(players[1],i); p2Deck.appendChild(b); }
         for (const target of [deck, p2Deck]) {
             const tile = document.createElement('span');
             tile.className = 'neon-weapon-tile hidden';
@@ -1869,6 +1907,7 @@
     }
     function paintSkillDeck(p, targetDeck = deck) {
         if (!targetDeck || !p?.slots) return;
+        const auto = p.autoSkill ? Skills.autoFusionSlot(p) : -1;
         const tile = targetDeck.children[4];
         if (tile) {
             const gun = Ships?.firePlan(p.weapon), equipped = !!gun && p.weapon !== 'standard';
@@ -1882,14 +1921,31 @@
             const slot = p.slots[i], b = targetDeck.children[i], cooling = (slot?.left || 0) > 0;
             if (!b) continue;
             b.classList.toggle('is-cooling', cooling); b.classList.toggle('is-empty', !slot); b.classList.toggle('is-max', Skills.maxed(slot));
-            b.setAttribute('aria-disabled', String(!slot || cooling)); b.setAttribute('aria-label', (targetDeck === p2Deck ? ['7','8','9','0'][i] : i + 1) + '. ' + Skills.label(slot) + (cooling ? ', recargando' : ''));
-            b.title = Skills.label(slot); b.style.setProperty('--skill-tint', slot ? Skills.catalog[slot.ids[0]].color : '#8690a9');
+            const selectable = auto >= 0 && Skills.isFused(slot), selected = selectable && auto === i;
+            b.classList.toggle('is-auto-fusion', selected);
+            if (selectable) b.setAttribute('aria-pressed', String(selected)); else b.removeAttribute?.('aria-pressed');
+            b.setAttribute('aria-disabled', String(!slot || (cooling && !selectable)));
+            b.title = Skills.label(slot) + (selected ? ' · Fusión automática' : selectable ? ' · Seleccionar como fusión automática' : '');
+            b.setAttribute('aria-label', (targetDeck === p2Deck ? ['7','8','9','0'][i] : i + 1) + '. ' + b.title + (cooling ? ', recargando' : ''));
+            b.style.setProperty('--skill-tint', slot ? Skills.catalog[slot.ids[0]].color : '#8690a9');
             b.style.setProperty('--charge', (slot ? cooling ? cl(1 - slot.left / slot.total, 0, 1) * 100 : 100 : 0) + '%');
             const symbols = b.children[2], key = slot?.ids.join('/') || '';
             if (symbols.dataset.icons !== key) {
                 symbols.dataset.icons = key; symbols.classList.toggle('pixel-icon-grid', !!slot);
                 symbols.classList.toggle('is-fused', (slot?.ids.length || 0) > 1);
                 symbols.innerHTML = slot ? iconMarkup(slot.ids) : '–';
+            }
+            if (Skills.isFused(slot)) {
+                const remaining = slot.ids.map(id => Math.ceil(Skills.timer(slot, id).left));
+                const caption = slot.ids.map((id, j) => Skills.catalog[id].name + ': ' + (remaining[j] ? remaining[j] + ' s' : 'lista')).join(' · ');
+                for (let j = 0; j < slot.ids.length; j++) {
+                    const cell = symbols.children[j];
+                    if (cell && cell.dataset.wait !== (remaining[j] ? String(remaining[j]) : '')) cell.dataset.wait = remaining[j] ? String(remaining[j]) : '';
+                }
+                b.title += ' · ' + caption;
+                b.setAttribute('aria-label', (targetDeck === p2Deck ? ['7','8','9','0'][i] : i + 1) + '. ' + b.title);
+                b.children[3].textContent = '';
+                continue;
             }
             b.children[3].textContent = cooling ? Math.ceil(slot.left) + 's' : slot ? (Skills.maxed(slot) ? 'MÁX.' : (slot.ids.length === 1 ? Skills.rank(slot,slot.ids[0]) : '')) : '';
         }
@@ -2105,7 +2161,7 @@
             if (!hosting() || !player || player.offline) return;
             const controls = remoteKeys[slot] = {}, actions = hostActions[slot] ||= emptyActions(); for (const k of Array.isArray(s.keys) ? s.keys : []) if (actionCodes.includes(k)) controls[k] = true;
             for (const a of ['s0', 's1', 's2', 's3', 'pick']) if (Number.isSafeInteger(s[a]) && s[a] > actions[a]) {
-                actions[a] = s[a]; if (a === 'pick') { if (s.level === (pendingChoices.get(slot)?.serial ?? (pendingChoices.size ? null : pickSerial))) pickLv(s.choice, slot) } else activate(player, Number(a[1]))
+                actions[a] = s[a]; if (a === 'pick') { if (s.level === (pendingChoices.get(slot)?.serial ?? (pendingChoices.size ? null : pickSerial))) pickLv(s.choice, slot) } else pressSkill(player, Number(a[1]))
             }
             return;
         }
@@ -2187,7 +2243,7 @@
         if (p1 >= 0) triggerSlot(p1);
         if (mode === 'local' && players[1]) {
             const p2 = ({ ShiftRight: 0, Enter: 1, Digit7: 0, Digit8: 1, Digit9: 2, Digit0: 3 })[e.code] ?? (/^Numpad[1-4]$/.test(e.code) ? Number(e.code[6]) - 1 : -1);
-            if (p2 >= 0) activate(players[1], p2);
+            if (p2 >= 0) pressSkill(players[1], p2);
         }
     });
     window.addEventListener('keyup', e => { delete keys[e.code]; if (guests() && actionCodes.includes(e.code)) sendInput() });
