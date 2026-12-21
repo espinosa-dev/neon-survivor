@@ -41,6 +41,7 @@
     }
 
     const CORROSION = Object.freeze({ seconds: 3, damagePerSecond: 4, color: '#72ff73', label: 'CORROSIÓN' });
+    const SPORE_POISON = Object.freeze({ seconds: 2, damagePerSecond: 3, color: '#b8f957', label: 'VENENO' });
     const attack = (id, name, shape, color, windup, recovery, damage, props) => Object.freeze({
         id, name, shape, color, windup, recovery, damage, ...props
     });
@@ -49,7 +50,7 @@
         sparks: attack('sparks', 'CORONA DE CHISPAS', 'ring', '#ffc87b', .83, 1.66, 10, { radius: 5, count: 12, speed: 184, life: 3.2 }),
         vent: attack('vent', 'FRENTE TÉRMICO', 'fan', '#ff856e', .92, 1.5, 13, { radius: 6, count: 7, spread: 1.55, speed: 218, life: 3.2 }),
         acid: attack('acid', 'RAYO CORROSIVO', 'beam', '#72ff73', 1.18, 1.8, 8, { width: 23, radius: 0, status: CORROSION }),
-        spores: attack('spores', 'ESPORAS DE COBRE', 'fan', '#acffc9', .76, 1.64, 10, { radius: 5, count: 6, spread: 1.05, speed: 205, life: 3.3 }),
+        spores: attack('spores', 'ESPORAS VENENOSAS', 'fan', '#b8f957', .84, 1.64, 8, { radius: 6, count: 6, spread: 1.05, speed: 205, life: 3.3, status: SPORE_POISON }),
         bloom: attack('bloom', 'FLORACIÓN', 'circle', '#78f89e', 1.15, 1.46, 19, { radius: 105 }),
         echo: attack('echo', 'ECO DE FASE', 'ring', '#b5c3ff', .82, 1.52, 11, { radius: 5, count: 15, speed: 176, life: 3.5 }),
         seam: attack('seam', 'COSTURA DEL VACÍO', 'beam', '#a8a0ff', 1.2, 1.5, 19, { width: 26, radius: 0 }),
@@ -67,7 +68,7 @@
         const ids = Object.hasOwn(rotations, variant) ? rotations[variant] : rotations.crucible;
         const index = Math.max(0, Math.trunc(serial) || 0) % ids.length;
         const a = attacks[ids[index]], stage = clamp(Math.trunc(phase) || 0, 0, 2);
-        return { ...a, windup: Math.max(.65, a.windup - .09 * stage), recovery: a.recovery - .17 * stage,
+        return { ...a, windup: Math.max(.56, a.windup * .84 - .052 * stage), recovery: a.recovery - .17 * stage,
             damage: a.damage + 2 * stage, count: a.count ? a.count + stage : 0 };
     }
 
@@ -76,7 +77,7 @@
         const ring = a.shape === 'ring';
         return Array.from({ length: a.count }, (_, i) => {
             const q = angle + (ring ? TAU * i / a.count : a.count === 1 ? 0 : a.spread * (i / (a.count - 1) - .5));
-            return { angle: q, vx: Math.cos(q) * a.speed, vy: Math.sin(q) * a.speed, r: a.radius, life: a.life, damage: a.damage, color: a.color };
+            return { angle: q, vx: Math.cos(q) * a.speed, vy: Math.sin(q) * a.speed, r: a.radius, life: a.life, damage: a.damage, color: a.color, ...(a.status ? { status: a.status } : {}) };
         });
     }
 

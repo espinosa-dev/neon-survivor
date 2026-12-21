@@ -44,7 +44,17 @@ Los cuatro fondos se mezclan suavemente al cruzar los ejes. El color identifica 
 
 - **Sol.** El halo exterior tira de ti hacia el centro. La zona de daño queda más adentro y se vuelve más peligrosa cuanto más te acercas al disco.
 - **Agujero de gusano.** Su espiral azul y violeta señala otro pozo gravitatorio. Te desplaza y puede dañarte cerca del centro, pero **no transporta a ninguna arena**. No es el remolino violeta de una ruptura.
-- **TON 618.** Agujero negro con núcleo opaco y disco de acreción naranja inclinado. Solo hay uno por semilla y queda apartado de la salida. Las partículas que se hunden hacia el centro delatan un campo mucho más fuerte que el de otros pozos. Atrae a pilotos y enemigos; cruzar su horizonte lleva a la tripulación al duelo con **La Oscuridad**.
+- **TON 618.** Agujero negro con núcleo opaco y disco de acreción naranja inclinado. Solo hay uno por semilla y queda apartado de la salida. Las partículas que se hunden hacia el centro delatan un campo mucho más fuerte que el de otros pozos. Atrae a pilotos y enemigos; cruzar su horizonte lleva a la tripulación al duelo con **La Oscuridad**. Derrotarla en una run normal concede el aspecto **Horizonte Oscuro**.
+- **Betelgeuse.** Supergigante roja con una corona incandescente. Su duelo enfrenta a la tripulación al **Corazón de la Supernova**: avisa antes de cada erupción y lanza ráfagas de llamaradas.
+- **Sagitario A*.** Agujero negro de anillos cian con una arena propia. La **Serpiente del Centro Galáctico** dispara abanicos corrosivos y marca vórtices que arrastran hacia el centro.
+
+| Astro en el mapa | Arena del jefe |
+| :-- | :-- |
+| [![TON 618 en vuelo](media/actual/ton-618.webp)](media/actual/ton-618.webp) | [![La Oscuridad](media/actual/la-oscuridad.webp)](media/actual/la-oscuridad.webp) |
+| [![Betelgeuse en vuelo](media/actual/betelgeuse.webp)](media/actual/betelgeuse.webp) | [![Corazón de la Supernova](media/actual/betelgeuse-boss.webp)](media/actual/betelgeuse-boss.webp) |
+| [![Sagitario A* en vuelo](media/actual/sagitario-a.webp)](media/actual/sagitario-a.webp) | [![Serpiente del Centro Galáctico](media/actual/sagitario-a-boss.webp)](media/actual/sagitario-a-boss.webp) |
+
+Los tres focos son únicos por mapa. En la prueba local, abre `index.html?stellar-test=1`, elige solitario y vuela al este: TON 618 está a dos celdas del origen y el vuelo no cuenta para progreso ni ranking.
 
 ## Las cuatro naves de abordaje
 
@@ -55,7 +65,7 @@ Acércate al casco para iniciar el abordaje; no necesitas un portal de ruptura. 
 | Nave y cubierta | Jefe | Qué esquivar | Arma del botín |
 | :-- | :-- | :-- | :-- |
 | **Forja Nómada**, fundición ámbar y casco industrial | **Vigía de Escoria** | **Martillo de Escoria**, círculo de impacto; **Corona de Chispas**, anillo de proyectiles; **Frente Térmico**, abanico. | **Cometa**: cohete con explosión de área. |
-| **Arca Verdín**, cubierta verde y casco orgánico | **Corazón de Cobre** | **Rayo Corrosivo**, línea verde que quita vida durante **3 s** si te alcanza; **Esporas de Cobre**, abanico; **Floración**, círculo. | **Tríada**: tres pulsos rápidos en secuencia. |
+| **Arca Verdín**, cubierta verde y casco orgánico | **Corazón de Cobre** | **Rayo Corrosivo**, línea verde que quita vida durante **3 s** si te alcanza; **Esporas de Cobre**, abanico; **Floración**, círculo; **Salpicadura corrosiva**, proyectiles venenosos. | **Tríada**: tres pulsos rápidos en secuencia. |
 | **Eco Abisal**, cubierta azul violácea y casco prismático | **Custodio del Eco** | **Eco de Fase**, anillo; **Costura del Vacío**, rayo; **Campo Nulo**, círculo amplio. | **Hilo Estelar**: disparo estrecho que perfora dos objetivos adicionales. |
 | **Prisma Fugitivo**, cubierta magenta y silueta asimétrica | **Máscara del Prisma** | **Abanico Espectral**, descarga amplia; **Refracción**, anillo; **Campo Nulo**, círculo. | **Refractor**: cinco pulsos cortos en abanico. |
 

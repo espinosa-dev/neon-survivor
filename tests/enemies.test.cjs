@@ -115,3 +115,46 @@ test('fury and concurrent Echo capacity keep increasing past the vulnerable phas
     assert.ok(echo.at(-1).cap <= 9 && echo.at(-1).minionCap <= 24 && echo.at(-1).interval >= 2.9);
     assert.ok(rage.at(-1).warningScale >= .87);
 });
+
+test('eight reinforcement species enter gradually and carry eight distinct flight patterns', () => {
+    const ids = ['pincher','bomber','venom','seeker','miner','arc','harrier','pulse'];
+    const sample = t => new Set(Array.from({ length: 300 }, (_, i) => E.choose(t, 26, () => i / 300)));
+    assert.equal(new Set(ids.map(id => E.catalog[id].pattern)).size, ids.length);
+    for (const id of ids) {
+        const { unlock } = E.catalog[id];
+        assert.equal(sample(unlock - 1).has(id), false, id);
+        assert.equal(sample(unlock).has(id), true, id);
+    }
+    const p = E.steer({ t: 'pincher', ph: .1 }, { dx: 270, dy: 0, d: 270, dt: 1/60 });
+    assert.ok(p.uy !== 0 && p.contact);
+});
+
+test('reinforcement warning commits targets; each attack uses its own geometry', () => {
+    const results = {};
+    for (const id of ['bomber','venom','seeker','miner','arc','harrier','pulse']) {
+        const e = { ...E.stats(id, 12, 900), t: id, x: 0, y: 0, ph: .5 };
+        const shots = [], go = (x, y, dt) => E.steer(e, { dx: x, dy: y, d: Math.hypot(x,y), dt }, shot => shots.push(shot));
+        go(240, 0, .016);
+        assert.ok(e.wind > 0, id);
+        assert.deepEqual(shots, [], id);
+        go(0, 340, e.wind + .01);
+        if (id === 'arc') for (let i=0; i<3; i++) go(0, 340, .135);
+        if (id === 'harrier') go(0, 340, .56);
+        results[id] = shots;
+    }
+    const { bomber, venom, seeker, miner, pulse, arc, harrier } = results;
+    assert.deepEqual([bomber[0].x,bomber[0].y,bomber[0].flashArea], [240,0,true]);
+    assert.ok(miner[0].mine && miner[0].arm > 0 && miner[0].x < 240);
+    assert.ok(venom.length === 3 && venom.every(s => s.vx > 0 && s.status.label === 'VENENO'));
+    assert.equal(seeker[0].vy, 0);
+    E.stepShot(seeker[0], { x: 0, y: 500 }, .1);
+    assert.ok(seeker[0].vy > 0 && Math.atan2(seeker[0].vy,seeker[0].vx) < .14);
+    assert.equal(E.shotRadius(miner[0]), 0);
+    E.stepShot(miner[0], null, .9);
+    assert.equal(E.shotRadius(miner[0]), miner[0].area);
+    assert.equal(pulse.length, 8);
+    assert.ok(Math.abs(pulse.reduce((sum, s) => sum + s.vx, 0)) < 1e-8);
+    assert.equal(arc.length, 4);
+    assert.ok(new Set(arc.map(s => s.vy)).size === 4);
+    assert.ok(harrier.length === 2 && harrier.every(s => s.vx < 0));
+});

@@ -94,6 +94,7 @@
     .pilot-stats div { align-items:start; flex-direction:column; gap:2px; }
 }
 
+.actor-chip[data-skin="ton-darkness"],.suit-chip[data-colour="ton-darkness"] { background:linear-gradient(145deg,#2c1e39 20%,#ae68dc 48%,#100c19 61%); }
 .actor-chip[data-skin="holiday"],.suit-chip[data-colour="holiday"] { background:linear-gradient(135deg,#dc4c54 0 42%,#ffe8cf 42% 60%,#378b62 60%); }
 .shop-item.seasonal-suit { border-color:#586e68; background:radial-gradient(ellipse at 98% 20%,#28463d,transparent 58%),#24182a; }
 .seasonal-tag { display:inline-block; margin-top:.4rem; color:#ffe1a3; border:1px solid #6f5f4b; padding:2px 4px; font-size:9px; }

@@ -30,7 +30,7 @@ test('casts a readable fixed bind, damages once, paralyzes only unprotected pilo
 test('lances lock their heading with a warning and permit dodging to the side', () => {
     const b = Dark.create(), p = pilot(0,0,180), side = pilot(1,180,180);
     const h = cast(b,1,[p,side],{damage});
-    assert.equal(h.rays.length,3); assert.ok(h.duration > 1);
+    assert.equal(h.rays.length,3); assert.ok(h.duration >= .64 && h.duration < 1);
     const snapshot = JSON.parse(JSON.stringify(b));
     Dark.tick(snapshot,h.duration+.1,[p,side],{damage});
     assert.deepEqual([p.hp,side.hp],[268,300]);
@@ -42,7 +42,7 @@ test('tide sweeps once and leaves the telegraphed gap safe',()=>{
     const h = cast(b,2,[p],{damage}); assert.equal(h.kind,'tide');
     const safe = pilot(1,h.x+Math.cos(h.opening)*220,h.y+Math.sin(h.opening)*220);
     const unsafe = pilot(2,h.x-Math.cos(h.opening)*220,h.y-Math.sin(h.opening)*220);
-    for(let i=0;i<110;i++)Dark.tick(b,1/60,[safe,unsafe],{damage});
+    for(let i=0;i<82;i++)Dark.tick(b,1/60,[safe,unsafe],{damage});
     assert.equal(safe.hp,300); assert.equal(unsafe.hp,300,'wave has not crossed them yet');
     for(let i=0;i<100;i++)Dark.tick(b,1/60,[safe,unsafe],{damage});
     assert.equal(safe.hp,300); assert.equal(unsafe.hp,272);
@@ -72,4 +72,26 @@ test('all painted attacks and boss can draw with the browser Canvas API', () => 
         Dark.tick(b,h.duration+.02,[p],{}); Dark.drawHazard(c,b,3.4);
     }
     assert.ok(calls.get('arc') > 45 && calls.get('restore')===calls.get('save'));
+});
+
+test('Betelgeuse and Sagitario A* present distinct boss kits with shorter but real tells', () => {
+    const p = pilot(0,0,180);
+    const fire=Dark.create({type:'betelgeuse'}), voidSnake=Dark.create({type:'sagittarius'});
+    const t = Dark.create(), shots=[];
+    assert.match(fire.nm,/SUPERNOVA/); assert.match(voidSnake.nm,/SERPIENTE/);
+    const h=cast(fire,0,[p],{});
+    assert.equal(h.kind,'flare'); assert.ok(h.duration>=.64 && h.duration<1);
+    Dark.tick(fire,h.duration-.01,[p],{projectile:s=>shots.push(s)});
+    assert.equal(shots.length,0);
+    Dark.tick(fire,.02,[p],{projectile:s=>shots.push(s)});
+    assert.equal(shots.length,9); assert.ok(shots.every(s=>!s.status));
+    Dark.tick(fire,.3,[p],{projectile:s=>shots.push(s)});
+    assert.equal(shots.length,18);
+    const poison = cast(voidSnake,0,[p],{});
+    const out=[];
+    Dark.tick(voidSnake,poison.duration+.02,[p],{projectile:s=>out.push(s)});
+    assert.equal(out.length,5); assert.ok(out.every(s=>s.status.seconds===3 && s.status.damagePerSecond===4));
+    Dark.tick(voidSnake,.34,[p],{});
+    assert.equal(cast(voidSnake,1,[p],{}).kind,'singularity');
+    assert.equal(cast(t,0,[p],{}).kind,'bind');
 });

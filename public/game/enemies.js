@@ -10,10 +10,18 @@
         tank: define(19, 16, 43, '#a481ff', 4, 16, 300, 'pursuit', 55, 16),
         shooter: define(13, 6, 58, '#ffbd64', 2, 7, 220, 'shooter', 72, 15),
         splitter: define(15, 8, 66, '#8ced7b', 3, 9, 240, 'pursuit', 110, 14),
+        pincher: define(10, 4, 100, '#fa92ff', 2, 9, 180, 'pincher', 97, 8),
         charger: define(14, 12, 70, '#ff7652', 4, 14, 350, 'charge', 155, 16),
         sniper: define(14, 11, 48, '#ffd576', 4, 12, 420, 'sniper', 240, 13),
         leech: define(11, 7, 108, '#6eeed9', 3, 10, 290, 'weave', 340, 16),
         warden: define(22, 32, 51, '#63abff', 7, 17, 570, 'burst', 470, 12),
+        bomber: define(17, 13, 61, '#ff9a42', 4, 14, 405, 'bomber', 272, 9),
+        venom: define(14, 10, 67, '#b8f957', 4, 7, 430, 'venom', 380, 8),
+        seeker: define(12, 10, 62, '#83f2fb', 3, 10, 445, 'seeker', 455, 8),
+        miner: define(18, 19, 51, '#ffcf73', 5, 15, 500, 'miner', 540, 7),
+        arc: define(15, 15, 77, '#aca8ff', 5, 10, 530, 'arc', 640, 7),
+        harrier: define(13, 13, 102, '#fc83ad', 5, 12, 550, 'harrier', 740, 7),
+        pulse: define(19, 22, 62, '#ff7291', 6, 12, 640, 'pulse', 840, 6),
         herald: define(29, 82, 61, '#ff72bc', 15, 22, 1250, 'minibossBurst', Infinity, 0),
         reaver: define(25, 68, 87, '#ff9258', 13, 24, 1100, 'minibossCharge', Infinity, 0),
         oracle: define(25, 63, 56, '#aff5ff', 13, 22, 1100, 'minibossSnipe', Infinity, 0)
@@ -53,12 +61,21 @@
         return { ...base, hp, max: hp, xp, sp: base.sp * speedScale, d: base.d * damageScale };
     }
 
+    const VENOM = Object.freeze({ seconds: 3, damagePerSecond: 2, color: '#b8f957', label: 'VENENO' });
+    const volley = Object.freeze({
+        venom: { distance: 420, ideal: 280, wind: .63, interval: 3.8, strafe: .45, aim: 410 },
+        seeker: { distance: 480, ideal: 320, wind: .56, interval: 4.5, strafe: .35, aim: 300 },
+        bomber: { distance: 340, ideal: 250, wind: .8, interval: 4.9, strafe: .31, radius: 61 },
+        miner: { distance: 485, ideal: 275, wind: .7, interval: 6.7, strafe: .64, radius: 67 },
+        arc: { distance: 515, ideal: 310, wind: .52, interval: 4.3, strafe: .72, aim: 365 },
+        pulse: { distance: 275, ideal: 200, wind: .73, interval: 5.2, strafe: .38, radius: 82 }
+    });
     function steer(e, { dx, dy, d, dt }, emit = () => {}) {
         const type = e.pattern ?? (Object.hasOwn(catalog, e.t) ? catalog[e.t].pattern : 'pursuit');
         const ux = dx / (d || 1), uy = dy / (d || 1), a = Math.atan2(dy, dx);
-        const line = (aa, speed, r, damage, color = e.c) => emit({
+        const line = (aa, speed, r, damage, color = e.c, extra = {}) => emit({
             x: e.x, y: e.y, vx: Math.cos(aa) * speed, vy: Math.sin(aa) * speed,
-            r, damage, color, life: 3, art: type
+            r, damage, color, life: 3, art: type, ...extra
         });
         const orbit = (ideal, pace, strafe) => {
             const direction = d < ideal - 40 ? -1 : d > ideal + 35 ? 1 : 0;
@@ -66,6 +83,71 @@
             return { ux: direction * ux - side * uy * strafe, uy: direction * uy + side * ux * strafe, pace, contact: false };
         };
         e.atk = (e.atk || 0) - dt;
+        if (type === 'pincher') {
+            const side = Math.sin((e.ph || 0) * .55) < 0 ? -1 : 1;
+            const flank = d > 70 ? .85 : .2;
+            return { ux: ux * .68 - side * uy * flank, uy: uy * .68 + side * ux * flank, pace: 1.12, contact: true };
+        }
+        if (type === 'harrier') {
+            // Alternates a committed side pass with a readable powered retreat.
+            if (e.wind > 0) {
+                e.wind -= dt;
+                if (e.wind <= 0) e.burst = .54;
+                return { ux, uy, pace: 0, contact: false };
+            }
+            if (e.burst > 0) {
+                e.burst -= dt;
+                if (e.burst <= 0) {
+                    const tail = e.guideAngle + Math.PI;
+                    for (const spread of [-.24, .24]) line(tail + spread, 165, 6, e.d * .62, '#ff83aa', { life: 1.9 });
+                }
+                return { ux: Math.cos(e.guideAngle), uy: Math.sin(e.guideAngle), pace: 2.25, contact: true };
+            }
+            if (e.atk <= 0 && d < 380) { e.wind = .55; e.guideAngle = a + (Math.sin((e.ph || 0) * 2) < 0 ? -.38 : .38); e.atk = 5.8; }
+            return orbit(245, e.wind > 0 ? 0 : 1.1, .95);
+        }
+        const move = Object.hasOwn(volley, type) ? volley[type] : null;
+        if (move) {
+            if (e.wind > 0) {
+                e.wind -= dt;
+                if (e.wind <= 0) {
+                    const aim = e.guideAngle, mark = e.targetMark;
+                    if (type === 'venom') for (const spread of [-.15, 0, .15])
+                        line(aim + spread, 225, 6, e.d * .57, VENOM.color, { status: VENOM });
+                    if (type === 'seeker') line(aim, 205, 7, e.d * .76, '#83f2fb', { turn: 1.32, life: 3.2 });
+                    if (type === 'arc') {
+                        const side = Math.sin((e.ph || 0) * .73) < 0 ? -1 : 1;
+                        e.arcBurst = { left: 3, cooldown: .12, angle: aim, side };
+                        line(aim - side * .47, 272, 5, e.d * .69);
+                    }
+                    if (type === 'pulse') for (let k = 0; k < 8; k++)
+                        line(aim + (k + .5) * TAU / 8, 205, 5, e.d * .7, '#ff7291');
+                    if ((type === 'miner' || type === 'bomber') && mark) emit({
+                        x: mark.x, y: mark.y, vx: 0, vy: 0, r: 6, area: move.radius,
+                        mine: type === 'miner', flashArea: type === 'bomber',
+                        arm: type === 'miner' ? .85 : 0, life: type === 'miner' ? 5.8 : .24,
+                        damage: e.d * .9, color: e.c, art: type
+                    });
+                    e.targetMark = null;
+                }
+                return { ux, uy, pace: 0, contact: false };
+            }
+            if (e.arcBurst) {
+                const b = e.arcBurst;
+                if ((b.cooldown -= dt) <= 0) {
+                    line(b.angle + b.side * (.47 - (b.left - 1) * .31), 272, 5, e.d * .69);
+                    if (--b.left <= 0) e.arcBurst = null;
+                    else b.cooldown += .12;
+                }
+            }
+            if (e.atk <= 0 && d < move.distance) {
+                e.atk = move.interval; e.wind = move.wind; e.guideAngle = a;
+                e.targetMark = type === 'bomber' ? { x: e.x + dx, y: e.y + dy } :
+                    type === 'miner' ? { x: e.x + dx * .72, y: e.y + dy * .72 } : null;
+            }
+            return orbit(move.ideal, e.wind > 0 ? 0 : .96, move.strafe);
+        }
+
         if (type === 'charge' || type === 'minibossCharge') {
             const elite = type === 'minibossCharge';
             if (e.wind > 0) {
@@ -108,6 +190,28 @@
             return { ux: ux - uy * side, uy: uy + ux * side, pace: 1, contact: true };
         }
         return { ux, uy, pace: 1, contact: true };
+    }
+
+    function stepShot(b, target, dt) {
+        if (b.turn && target) {
+            const speed = Math.hypot(b.vx, b.vy), current = Math.atan2(b.vy, b.vx);
+            const aim = Math.atan2(target.y - b.y, target.x - b.x) - current;
+            const course = current + clamp(Math.atan2(Math.sin(aim), Math.cos(aim)), -b.turn * dt, b.turn * dt);
+            b.vx = Math.cos(course) * speed; b.vy = Math.sin(course) * speed;
+        }
+        b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+        if (b.arm > 0) b.arm = Math.max(0, b.arm - dt);
+    }
+    function shotRadius(b) { return b.arm > 0 ? 0 : b.area || b.r; }
+    function drawShotField(c, b, t) {
+        if (!b.area) return;
+        c.save(); c.strokeStyle = b.color; c.fillStyle = b.color;
+        c.globalAlpha = b.flashArea ? .22 : b.detonate ? .27 : .08;
+        c.beginPath(); c.arc(b.x, b.y, b.area, 0, TAU); c.fill();
+        c.globalAlpha = b.flashArea ? .82 : b.detonate ? .92 : .42 + Math.sin(t * (b.arm > 0 ? 10 : 5)) * .13;
+        c.lineWidth = b.flashArea || b.detonate ? 3 : 1.5;
+        if (b.arm > 0 || !b.flashArea && !b.detonate) c.setLineDash([6, 7]);
+        c.stroke(); c.restore();
     }
 
     const finalStart = 20 * 60, vulnerableAt = 40 * 60, exposedHealth = 4_500_000, exposedDamageFactor = 100;
@@ -166,6 +270,14 @@
         sniper: ['000010000','000121000','000131000','000121000','010121010','121232121','123343321','012333210','001121100','010000010','100000001'],
         leech: ['100000000','210010000','321121000','123232100','012343210','001232321','000121232','000011123','000000012','000000001'],
         warden: ['01000000010','12111111121','12322222321','12323332321','12423432421','12323332321','12322222321','12122322121','01123232110','00011111000','00110001100'],
+        pincher: ['100000001','210000012','321010123','033121330','003222300','001343100','012232210','100111001'],
+        bomber: ['000111000','001232100','012232210','122343221','123242321','122343221','012232210','010111010','110000011'],
+        venom: ['001000100','012101210','123212321','123343321','012333210','001242100','001232100','010111010','110000011'],
+        seeker: ['000010000','000121000','001232100','012343210','123333321','121343121','010131010','000121000','000010000'],
+        miner: ['011000110','122101221','123212321','012323210','001343100','012333210','123212321','122101221','011000110'],
+        arc: ['001111000','012222100','123332110','123220210','123104321','012221232','001222321','000123210','000011100'],
+        harrier: ['000111000','001232100','012343210','123333321','210121012','100232001','001212100','010101010','110000011'],
+        pulse: ['001111100','012323210','123222321','132111231','121343121','132111231','123222321','012323210','001111100'],
         herald: ['00010001000','00121012100','01232123210','12323232321','12333233321','12233433221','01234343210','12333433321','12123232121','01221212210','10001010001'],
         reaver: ['10010001001','12121012121','13232123231','01323232310','01233433210','12334443321','12333433321','01223232210','00122222100','01101110110','10000000001'],
         oracle: ['00000100000','00001210000','00012321000','00123332100','01233433210','12334443321','01233433210','00123332100','00012321000','00001210000','00000100000'],
@@ -177,16 +289,7 @@
         const c = e.c || catalog[key]?.c || '#d994ff';
         const pal = ['', '#252041', c, options.flash ? '#ffffff' : '#ffe9f7', '#101226'];
         const rowWidth = rows[0].length, x = Math.round(e.x), y = Math.round(e.y);
-        if (e.wind > 0 && Number.isFinite(e.guideAngle)) {
-            const length = ['sniper', 'oracle'].includes(key) ? 670 : 245;
-            const attacks = globalThis.window?.NeonCombatArt;
-            if (attacks) attacks.drawAim(ctx, { ...e, x, y, c }, length, time);
-            else {
-                ctx.save(); ctx.strokeStyle = c; ctx.globalAlpha = .35 + .35 * Math.abs(Math.sin(time * 16));
-                ctx.lineWidth = 2; ctx.setLineDash([8, 7]); ctx.beginPath(); ctx.moveTo(x, y);
-                ctx.lineTo(x + Math.cos(e.guideAngle) * length, y + Math.sin(e.guideAngle) * length); ctx.stroke(); ctx.restore();
-            }
-        }
+        if (!options.skipWarning) drawWarning(ctx, e, time);
         const bob = options.bob ?? Math.round(Math.sin(time * 9 + (e.ph || 0)) * 1.5);
         const hd = globalThis.window?.NeonSpriteArt;
         const modern = key === 'eternity'
@@ -204,8 +307,24 @@
             ctx.fillStyle = '#e0b0ff'; ctx.fillRect(px - 4, py - 4, 8, 8);
         }
     }
+    function drawWarning(ctx, e, time) {
+        const key = e.t, c = e.c || catalog[key]?.c || '#d994ff', x = Math.round(e.x), y = Math.round(e.y);
+        if (e.wind > 0 && (e.targetMark || key === 'pulse')) {
+            const mark = e.targetMark || e, move = volley[key];
+            drawShotField(ctx, { x: mark.x, y: mark.y, area: move?.radius || 55, color: c, arm: e.wind }, time);
+        } else if (e.wind > 0 && Number.isFinite(e.guideAngle)) {
+            const length = ['sniper', 'oracle'].includes(key) ? 670 : volley[key]?.aim || (key === 'harrier' ? 185 : 245);
+            const attacks = globalThis.window?.NeonCombatArt;
+            if (attacks) attacks.drawAim(ctx, { ...e, x, y, c }, length, time);
+            else {
+                ctx.save(); ctx.strokeStyle = c; ctx.globalAlpha = .35 + .35 * Math.abs(Math.sin(time * 16));
+                ctx.lineWidth = 2; ctx.setLineDash([8, 7]); ctx.beginPath(); ctx.moveTo(x, y);
+                ctx.lineTo(x + Math.cos(e.guideAngle) * length, y + Math.sin(e.guideAngle) * length); ctx.stroke(); ctx.restore();
+            }
+        }
+    }
 
-    const api = Object.freeze({ catalog, choose, stats, steer, wavePlan, draw, finalStart, vulnerableAt, exposedHealth, exposedDamageFactor, finalHealth, finalPhase, finalRage, summonTypes, echoBroods, echoPressure, echoType });
+    const api = Object.freeze({ catalog, choose, stats, steer, stepShot, shotRadius, drawShotField, wavePlan, draw, drawWarning, finalStart, vulnerableAt, exposedHealth, exposedDamageFactor, finalHealth, finalPhase, finalRage, summonTypes, echoBroods, echoPressure, echoType });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else window.NeonEnemies = api;
 })();

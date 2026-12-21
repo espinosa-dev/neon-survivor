@@ -23,6 +23,21 @@ Si solo quieres que salga como minijefe invocado, usa `Infinity, 0` en los dos �
 | `sniper` | Muestra la dirección del tiro antes de disparar. |
 | `minibossBurst` / `minibossCharge` / `minibossSnipe` | Variantes más exigentes para invocaciones. |
 
+### Refuerzos que aparecen en la partida
+
+| Desde | Enemigo | Ataque y cómo esquivarlo |
+| --- | --- | --- |
+| 1:37 | Pinza | Intenta adelantarte por los costados. Cambia de rumbo antes de que cierre el giro. |
+| 4:32 | Bombardero | Marca tu posición antes de detonar. Sal del círculo en cuanto aparezca. |
+| 6:20 | Venenoso | Dispara un abanico verde que envenena al hacer daño. Evita las esporas durante sus tres segundos de vuelo. |
+| 7:35 | Rastreador | Lanza un proyectil teledirigido con giro limitado. Muévete en perpendicular para que no pueda seguirte. |
+| 9:00 | Minador | Despliega una mina que se arma y explota poco después de detectar a un piloto. Evita su radio incluso después de que muera el Minador. |
+| 10:40 | Arco | Barre el área con cuatro disparos consecutivos, en vez de lanzar todo el abanico de golpe. |
+| 12:20 | Hostigador | Hace una pasada rápida y, al acabar, dispara dos ráfagas hacia atrás. |
+| 14:00 | Pulsador hostil | Enciende un aviso circular y dispara ocho pulsos en todas direcciones. Colócate entre trayectorias. |
+
+El Corazón de Cobre también aplica veneno durante dos segundos si alcanzan sus esporas; el Rayo Corrosivo mantiene sus tres segundos. Los efectos no se suman y un veneno débil no reemplaza una corrosión más fuerte.
+
 ## 2. Dibuja la silueta píxel a píxel
 
 Define una función con la misma clave en `mob-art.js` y añade su nombre al objeto `window.NeonMobArt` del final del archivo. El centro es `(0, 0)` en una rejilla de 48 × 48 píxeles. En `boss-art.js` la rejilla es de 96 × 96 y el registro es `window.NeonBossArt`.

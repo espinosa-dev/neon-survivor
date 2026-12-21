@@ -16,7 +16,8 @@
     ember: { name: 'Brasa', text: 'Cobre y rojo de una estrella moribunda.', price: 120 },
     ion: { name: 'Ion', text: 'Azul eléctrico para destacar entre las estrellas.', price: 220 },
     void: { name: 'Vacío', text: 'Aleación violeta y mapa de estrellas.', price: 340 },
-    holiday: { name: 'Nochebuena', text: 'Gorro de piloto, peto con abeto y visor verde menta.', price: 2000, festive: true }
+    holiday: { name: 'Nochebuena', text: 'Gorro de piloto, peto con abeto y visor verde menta.', price: 2000, festive: true },
+    'ton-darkness': { name: 'Horizonte Oscuro', text: 'Armadura de obsidiana y visor violeta. Vence a La Oscuridad dentro de TON 618 para desbloquearlo.', price: null, trophy: true }
   };
   const STATS = {
     xp: { name: 'Aprendizaje', text: '+8 % de EXP.' },
@@ -60,7 +61,8 @@
   function historyList(value) {
     return (Array.isArray(value) ? value : []).filter(x => x && typeof x === 'object').slice(0, 10).map(x => ({
       ...cleanResult(x), endedAt: typeof x.endedAt === 'string' && Number.isFinite(Date.parse(x.endedAt)) ? x.endedAt : null,
-      runReward: Number.isFinite(x.runReward) ? cap(x.runReward, 3000) : null
+      runReward: Number.isFinite(x.runReward) ? cap(x.runReward, 3000) : null,
+      localId: typeof x.localId === 'string' ? x.localId.slice(0, 80) : null, resumed: x.resumed === true
     }));
   }
   const stored = read(LOCAL_KEY);
@@ -75,6 +77,56 @@
   const isCloud = () => cloudStatus().signedIn;
   const flightOwner = () => cloud()?.flightOwner?.() ?? cloudStatus().name;
   const profile = () => isCloud() ? account || cleanProfile() : local;
+  // A checkpoint never crosses accounts or this browser. Use server-ended time plus canonical telemetry
+  // to tie an account checkpoint to the exact latest withdrawal, without reopening its settled ticket.
+  const resumeOwner = () => isCloud() ? 'account:' + String(flightOwner() || '') : 'guest';
+  const resumeStorage = owner => 'neon-survivor.resume.v1:' + owner;
+  const readResume = owner => read(resumeStorage(owner)) || {};
+  const writeResume = (owner, state) => save(resumeStorage(owner), state);
+  const rowKey = (row, owner) => !row ? null : owner === 'guest' ? row.localId :
+    row.endedAt ? JSON.stringify([row.endedAt, cleanResult(row)]) : null;
+  const resumer = () => window.NeonRunResume;
+  const validCheckpoint = checkpoint => resumer()?.valid(checkpoint) === true;
+  const localRunId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+  function newerResume(state, key, checkpoint, result = null) {
+    const past = [...(state.result && state.key !== key ? [{ key: state.key, result: state.result }] : []),
+      ...(Array.isArray(state.past) ? state.past : [])].filter(v => v?.key && v.key !== key && v.result).slice(0, 9);
+    return { key, checkpoint: validCheckpoint(checkpoint) ? checkpoint : null, result, past };
+  }
+  async function resumeLatest(row) {
+    const owner = resumeOwner(), key = rowKey(row, owner), api = resumer();
+    if (!key || !api?.canStart() || !row.abandoned || busy) return;
+    busy = true;
+    const start = () => {
+      const current = readResume(owner);
+      if (resumeOwner() !== owner || current.key !== key || !validCheckpoint(current.checkpoint) || !api.canStart())
+        return message('La partida ya no está disponible para reanudar.');
+      if (!writeResume(owner, { ...current, checkpoint: null }))
+        return message('No se pudo acceder al guardado de este navegador.');
+      if (!api.restore(current.checkpoint, { owner, key })) {
+        writeResume(owner,current); return message('No se pudo reanudar esta partida.');
+      }
+      closeModule();
+      $('resumeBtn')?.focus?.();
+    };
+    try {
+      if (owner !== 'guest') {
+        const rows = historyList(await cloud().history());
+        if (rowKey(rows[0], owner) !== key || !rows[0]?.abandoned) {
+          if (resumeOwner() === owner) { cloudHistory = rows; historyFailed = false; if (panel === 'partidas') render(); }
+          return message('Solo puedes reanudar la última retirada.');
+        }
+      } else {
+        const recent = historyList(read(LOCAL_KEY)?.history);
+        if (rowKey(recent[0],owner) !== key || !recent[0]?.abandoned) {
+          localHistory = recent; if (panel === 'partidas') render(); return message('Solo puedes reanudar la última retirada.');
+        }
+      }
+      if (typeof navigator !== 'undefined' && navigator.locks?.request) await navigator.locks.request(resumeStorage(owner), start);
+      else start();
+    } catch { if (panel === 'partidas') message('No se pudo comprobar el guardado. Vuelve a intentarlo.'); }
+    finally { busy = false; if (panel === 'partidas') render(); }
+  }
   const recurring = p => isCloud() ? Missions.remote(p.recurring) : Missions.view(p.missionLedger);
   function rankRows(rows) {
     rows = rows.filter(row => !row.abandoned);
@@ -194,11 +246,12 @@
     chip.dataset.skin = id; chip.setAttribute('aria-hidden', 'true');
     const copy = put(elem('div'), put(elem('b'), chip, document.createTextNode(skin.name)), elem('p', '', skin.text));
     if (skin.festive) copy.append(elem('span','seasonal-tag','ESPECIAL DE NAVIDAD'));
+    if (skin.trophy) copy.append(elem('span','seasonal-tag','TROFEO · TON 618'));
     return put(elem('article', skin.festive ? 'shop-item seasonal-suit' : 'shop-item'), copy, action);
   }
   function renderShop() {
     const p = profile();
-    return ['holiday', ...Object.keys(SKINS).filter(id=>id !== 'holiday')].map(id => {
+    return ['holiday', ...Object.keys(SKINS).filter(id=>id !== 'holiday' && !SKINS[id].trophy)].map(id => {
       const skin=SKINS[id], action=button('Ver y probar', () => {
         suitSlot = 'set'; open('locker'); previewSuit(profile(), Cosmetics.fullSet(id));
       });
@@ -295,7 +348,7 @@
       for (const [id, skin] of Object.entries(SKINS)) {
         const own = p.skins.includes(id), next = Cosmetics.fullSet(id), equipped = sameSuit(p.suit,next);
         const equip = own ? button(equipped ? 'Equipado' : 'Equipar', mutate('equip',id),'tile-btn',equipped)
-          : pricedButton(skin.price, 'Misión', mutate('buy',id),p.neons < skin.price || (isCloud() && ((id === 'void' && p.suitVersion < 2) || (id === 'holiday' && p.suitVersion < 3))));
+          : pricedButton(skin.price, 'Vence a La Oscuridad', mutate('buy',id),skin.price === null || p.neons < skin.price || (isCloud() && ((id === 'void' && p.suitVersion < 2) || (id === 'holiday' && p.suitVersion < 3))));
         items.append(skinItem(id,skin,put(elem('div','suit-actions'),button('Probar', () => previewSuit(p,next),'tile-btn',equipped),equip)));
       }
     } else {
@@ -582,9 +635,13 @@
   function renderHistory() {
     const signedIn = isCloud(), rows = signedIn && historyOwner !== flightOwner() ? null : signedIn ? cloudHistory : localHistory;
     const intro = elem('p', 'module-caption', signedIn ? 'Bitácora privada de tu piloto · últimas 10 partidas.' : 'Últimas 10 partidas de invitado · guardadas solo en este navegador.');
+    const owner = resumeOwner(), saved = readResume(owner);
     if (!rows) return [intro, elem('p', 'module-caption', historyFailed ? 'No se pudo cargar el historial de la cuenta.' : 'Cargando bitácora…')];
     if (!rows.length) return [intro, elem('p', 'module-caption', 'Aún no hay partidas en la bitácora. Las marcas anteriores a esta función no contienen telemetría.')];
-    const nodes = rows.map((row, i) => {
+    const nodes = rows.map((base, i) => {
+      const key = rowKey(base,owner);
+      const overlay = signedIn && key && (saved.key === key ? saved.result : saved.past?.find?.(v => v.key === key)?.result);
+      const row = overlay || base;
       const tag = row.abandoned ? 'RETIRADA' : row.won ? 'VICTORIA' : 'DERROTA';
       const cls = row.abandoned ? ' is-abandoned' : row.won ? ' is-victory' : '';
       const card = elem('details', 'flight-card' + cls);
@@ -598,8 +655,16 @@
         ['Neones', row.runReward], ['Puntuación', row.score], ['Nivel', row.level], ['Bajas', row.kills],
         ['Rupturas', row.rifts], ['Disparos', row.shotsFired], ['Habilidades usadas', row.skillsUsed], ['Ecos abatidos', row.echoKills]
       ];
-      return put(card, title, put(elem('dl', 'flight-stat-grid'), ...cells.map(([label, value]) => put(elem('div', 'flight-stat'),
+      put(card, title, put(elem('dl', 'flight-stat-grid'), ...cells.map(([label, value]) => put(elem('div', 'flight-stat'),
         elem('dt', '', label), elem('dd', '', value == null ? '—' : typeof value === 'number' ? num(value) : value)))));
+      if (i === 0 && row.abandoned && key && saved.key === key && validCheckpoint(saved.checkpoint)) {
+        const controls = put(elem('div', 'flight-resume'),
+          button('Reanudar partida', () => void resumeLatest(base)),
+          elem('span', '', signedIn ? 'En este navegador, sin ranking ni más neones de cuenta.' :
+            'Sin ranking. Al terminar solo recibes la diferencia de neones.'));
+        put(card, controls);
+      } else if (row.resumed) put(card, elem('p', 'flight-resumed-note', 'Partida reanudada · sin clasificación'));
+      return card;
     });
     return [intro, put(elem('section', 'flight-list'), ...nodes)];
   }
@@ -722,6 +787,29 @@
     for (const b of moduleTriggers) b.setAttribute('aria-expanded', 'false');
     invokedBy?.focus(); invokedBy = null;
   }
+  async function unlockTonSkin() {
+    const id = 'ton-darkness';
+    if (profile().skins.includes(id)) return false;
+    if (isCloud()) {
+      const owner = flightOwner();
+      try {
+        const updated = await cloud().unlockTon();
+        if (!isCloud() || flightOwner() !== owner) return false;
+        account = cleanProfile(updated);
+        if (!account.skins.includes(id)) return false;
+      } catch { return false; }
+    } else {
+      const latest = read(LOCAL_KEY)?.profile;
+      if (latest) local = cleanProfile(latest);
+      if (local.skins.includes(id)) return false;
+      local.skins.push(id);
+      localSave();
+      if (!saveOK) { local.skins = local.skins.filter(s => s !== id); return false; }
+    }
+    drawHeader();
+    if (panel === 'locker') render();
+    return true;
+  }
   async function toggleFullscreen() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -748,34 +836,75 @@
   document.addEventListener('fullscreenchange', updateFullButton);
   window.addEventListener('focus', () => { if (!busy) { drawHeader(); if (panel === 'missions') { render(); if (isCloud()) void refresh(); } } });
   window.addEventListener('neon:account', () => { suitPreview = null; connectStatus(); if (panel === 'account' && !busy) render(); void refresh() });
-  async function recordRun(result) {
+  async function recordRun(result, { checkpoint = null, continuation = null } = {}) {
     const x = cleanResult(result), fullReward = Missions.runReward(x), reward = x.abandoned ? Math.floor(fullReward / 2) : fullReward;
-    const output = $('rewardSummary');
-    if (!x.abandoned && !x.time && !x.score && !x.kills && !x.rifts) { output.textContent = 'RUN SIN RECOMPENSA'; return }
+    const output = $('rewardSummary'), owner = resumeOwner(), state = readResume(owner), localMode = ['solo','local'].includes(x.mode);
+    const canSave = localMode && x.abandoned && validCheckpoint(checkpoint);
+    if (!continuation && !x.abandoned && !x.time && !x.score && !x.kills && !x.rifts) { output.textContent = 'RUN SIN RECOMPENSA'; return }
+    if (continuation && (continuation.owner !== owner || !continuation.key || continuation.key !== state.key)) {
+      output.textContent = 'NO SE PUDO VINCULAR EL RESULTADO CON LA RETIRADA ORIGINAL'; return;
+    }
     if (isCloud()) {
+      if (continuation) {
+        const original = state.result || cloudHistory?.find?.(row => rowKey(row,owner) === continuation.key);
+        const row = { ...x, endedAt: new Date().toISOString(), runReward: original?.runReward ?? null, resumed: true };
+        const written = writeResume(owner, newerResume(state, continuation.key, canSave ? checkpoint : null, row));
+        $('endText').textContent = written
+          ? 'Continuación local guardada en este navegador. No se sube al ranking ni otorga más neones de cuenta.'
+          : 'No se pudo guardar la continuación en este navegador.';
+        output.textContent = written ? 'PARTIDA REANUDADA · SIN CLASIFICACIÓN' : 'ERROR AL GUARDAR LA CONTINUACIÓN';
+        if (panel === 'partidas') render();
+        return;
+      }
       output.textContent = 'GUARDANDO RESULTADO ONLINE…';
       try {
-        const saved = await cloud().run(x);
+        const api = cloud(), submit = api.captureRun?.() || api.run;
+        const before = canSave ? await api.history().then(historyList, () => null) : null;
+        if (resumeOwner() !== owner) throw Error('La cuenta cambió durante el guardado.');
+        const saved = await submit(x);
         const credited = Number.isSafeInteger(saved?.runReward) && saved.runReward >= 0 ? saved.runReward : null;
         output.textContent = 'RESULTADO ONLINE GUARDADO' + (credited === null ? '' : ' · +' + num(credited) + ' NEONES') + (saved?.historyUnpublished ? ' · HISTORIAL NO DISPONIBLE' : '') + (saved?.eternityUnpublished ? ' · RANKING DE DAÑO NO DISPONIBLE' : '');
+        if (before && credited !== null && !saved?.historyUnpublished && resumeOwner() === owner) {
+          const after = await api.history().then(historyList, () => null);
+          if (after && resumeOwner() === owner) {
+            cloudHistory = after; historyFailed = false; historyOwner = flightOwner();
+            const top = after[0], key = rowKey(top,owner), oldKeys = new Set(before.map(row => rowKey(row,owner)));
+            const candidates = after.filter(row => !oldKeys.has(rowKey(row,owner)) && row.runReward === credited &&
+              JSON.stringify(cleanResult(row)) === JSON.stringify(x));
+            if (key && candidates.length === 1 && candidates[0] === top && writeResume(owner,newerResume(state,key,checkpoint,top)))
+              $('endText').textContent = 'Has cobrado la mitad de los neones. Puedes reanudar desde Partidas en este navegador, sin clasificación.';
+          }
+        }
         await refresh();
       }
       catch { output.textContent = 'NO SE PUDO GUARDAR EL RESULTADO ONLINE' }
       return
     }
-    local.neons += reward;
-    localHistory = historyList([{ ...x, endedAt: new Date().toISOString(), runReward: reward }, ...localHistory]);
+    const original = continuation ? historyList(read(LOCAL_KEY)?.history)[0] : null;
+    if (continuation && (!original?.abandoned || rowKey(original,owner) !== continuation.key)) {
+      output.textContent = 'LA RETIRADA ORIGINAL YA NO ES LA ÚLTIMA PARTIDA'; return;
+    }
+    const oldReward = original?.runReward || 0, delta = Math.max(0, reward - oldReward), localId = original?.localId || localRunId();
+    local.neons += delta;
+    localHistory = historyList([{ ...x, localId, endedAt: new Date().toISOString(), runReward: oldReward + delta, resumed: !!continuation },
+      ...localHistory.filter(row => row.localId !== localId)]);
     if (!x.abandoned) {
       local.runs++; local.kills += x.kills; local.rifts += x.rifts; local.time += x.time;
-      local.missionLedger = Missions.addRun(local.missionLedger, x);
-      const { time, score, eternity } = rankRows([...localRows, { ...x, name: 'Invitado' }]);
-      localRows = [...new Set([...time, ...score, ...eternity])];
+      if (!continuation) {
+        local.missionLedger = Missions.addRun(local.missionLedger, x);
+        const { time, score, eternity } = rankRows([...localRows, { ...x, name: 'Invitado' }]);
+        localRows = [...new Set([...time, ...score, ...eternity])];
+      }
     }
-    localSave(); drawHeader();
+    localSave();
+    const checkpointSaved = saveOK && canSave && writeResume(owner,newerResume({},localId,checkpoint));
+    if (checkpointSaved) $('endText').textContent = 'Puedes reanudar desde Partidas. Al terminar solo cobrarás los neones que falten.';
+    else if (continuation) writeResume(owner,{});
+    drawHeader();
     if (panel === 'partidas' || panel === 'ranking') render();
-    output.textContent = '+' + num(reward) + ' NEONES' + (x.abandoned ? ' · RETIRADA (50 %)' : '')
+    output.textContent = '+' + num(delta) + ' NEONES' + (x.abandoned ? ' · RETIRADA (50 %)' : '') + (continuation ? ' · PARTIDA REANUDADA' : '');
   }
-  window.NeonHangar = { loadout: () => { const p = profile(); return { skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], skillExclusions: [...p.skillExclusions], weapon: p.primaryWeapon, autoSkill: p.autoSkill, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
+  window.NeonHangar = { unlockTonSkin, loadout: () => { const p = profile(); return { skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], skillExclusions: [...p.skillExclusions], weapon: p.primaryWeapon, autoSkill: p.autoSkill, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
   connectStatus();
   if (cloud()?.ready) Promise.resolve(cloud().ready()).then(() => { connectStatus(); if (panel === 'account' && !busy) render(); return refresh() }).catch(() => { });
 })();

@@ -8,6 +8,7 @@
     const personalMode = () => mode === 'host' || mode === 'guest' ? (net?.transport === 'cloud' ? 'cloud' : 'lan') : mode;
     let portal = null, arena = null, riftMode = false, riftWins = 0, mainTime = 0, nextPortalAt = RIFT_EVERY, nextPortalLevel = 7, portalGateAt = RIFT_MIN_GAP, rewarding = false, pickSerial = 0, arenaLeft = 0, riftPhase = '', world = null, finalStarted = false;
     let abandonedRun = false, guestInspect = false;
+    let continuation = null;
     let best = 0; try { best = +localStorage.getItem(BK) || 0 } catch (_) { }
     let st = 'menu', paused = false, P, players = [], mode = 'solo', seed = 0, run = 0, remoteBrief = null, replicateAt = 0, remoteKeys = {}, netWasActive = false, sector = '', hostTimer = 0, E, B, EB, G, PK, FX, FT, RG, keys = {}, T = 0, last = 0, wave, waveT, kills, score, boss, spawnT, shake, cam = { x: 0, y: 0 }, vw = 900, vh = 500, fr = 0, au = null, opts = [], hurtF = 0;
     const show = w => { Object.values(SC).forEach(s => s.classList.add('hidden')); SC[w].classList.remove('hidden') };
@@ -119,17 +120,68 @@
     const rewards = [...UPS, ...RIFT_UPS, ...Object.values(skillRewards).flatMap(v => Object.values(v)), ...fuseRewards, fuseMenu, fuseBack, ...WEAPON_UPS];
     const rewardOptions = list => list.map(o => ({ ...o, i: rewards.indexOf(o) }));
     function refreshLayers() { ['lvlMenu', 'pauseMenu', 'bossBar'].forEach(i => $(i).classList.add('hidden')); $('levelBanner').classList.remove('show') }
+    function stellarPractice() { return mode === 'solo' && seed === World.STELLAR_TEST_SEED; }
+    function wantsStellarPractice() {
+        return typeof location !== 'undefined' && (location.protocol === 'file:' || ['localhost','127.0.0.1','[::1]'].includes(location.hostname)) && new URLSearchParams(location.search).get('stellar-test') === '1';
+    }
     function start(next = 'solo', worldSeed = (R() * 0x7fffffff) | 0, coopLoadout = {}) {
-        run++; mode = next; seed = worldSeed; sector = ''; remoteBrief = null; remoteKeys = {}; replicateAt = 0; netWasActive = false;
+        run++; mode = next; seed = next === 'solo' && wantsStellarPractice() ? World.STELLAR_TEST_SEED : worldSeed; sector = ''; remoteBrief = null; remoteKeys = {}; replicateAt = 0; netWasActive = false;
         au = au || (window.AudioContext ? new AudioContext() : null); au?.resume().catch(() => { });
-        abandonedRun = false; guestInspect = false;
-        show('game'); resize(); st = 'playing'; paused = false; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = []; keys = {}; T = 0; wave = 1; waveT = 0; kills = 0; score = 0; boss = null; spawnT = .65; shake = 0; hurtF = 0; opts = []; portal = null; arena = null; riftMode = false; riftWins = 0; mainTime = 0; nextPortalAt = RIFT_EVERY; nextPortalLevel = 7; portalGateAt = RIFT_MIN_GAP; riftPhase = ''; world = World.createRun?.(); finalStarted = false; rewarding = false; pickSerial = 0; upgradeFor = 0; rewardSeats = []; splitView = false; shipInside = ''; shipCleared = new Set(); shipRetryAt = 0; openingShip = pickOpeningShip(seed); arenaLeft = 0; syncPortalHint();
-        try { void Promise.resolve(window.NeonCloud?.beginRun?.()).catch(console.error) } catch (e) { console.error(e) }
+        abandonedRun = false; guestInspect = false; continuation = null;
+        show('game'); resize(); st = 'playing'; paused = false; E = []; B = []; EB = []; G = []; PK = []; FX = []; FT = []; RG = []; keys = {}; T = 0; wave = 1; waveT = 0; kills = 0; score = 0; boss = null; spawnT = .65; shake = 0; hurtF = 0; opts = []; portal = null; arena = null; riftMode = false; riftWins = 0; mainTime = 0; nextPortalAt = RIFT_EVERY; nextPortalLevel = 7; portalGateAt = RIFT_MIN_GAP; riftPhase = ''; world = World.createRun?.(); finalStarted = false; rewarding = false; pickSerial = 0; upgradeFor = 0; rewardSeats = []; splitView = false; shipInside = ''; shipCleared = new Set(); shipRetryAt = 0; openingShip = stellarPractice() ? null : pickOpeningShip(seed); arenaLeft = 0; syncPortalHint();
+        if (!stellarPractice()) try { void Promise.resolve(window.NeonCloud?.beginRun?.()).catch(console.error) } catch (e) { console.error(e) }
         const seats = mode === 'host' && Array.isArray(coopLoadout) ? coopLoadout : mode === 'solo' ? [] : [{ slot: 1, loadout: mode === 'host' ? coopLoadout : mode === 'local' ? upgrades() : {} }];
         players = [makePlayer(0, upgrades()), ...seats.filter(s => s.slot > 0).map(s => makePlayer(s.slot, s.loadout))]; P = players[0];
-        setModeUI(); refreshLayers(); ensureHud(); centerCam(true); bn(mode === 'solo' ? 'OLEADA 1' : 'OPERACIÓN COOPERATIVA'); last = performance.now();
+        setModeUI(); refreshLayers(); ensureHud(); centerCam(true); bn(stellarPractice() ? 'PRUEBA ESTELAR · TON 618 AL ESTE' : mode === 'solo' ? 'OLEADA 1' : 'OPERACIÓN COOPERATIVA'); last = performance.now();
         const id = run; if (hosting()) startHostClock(id); requestAnimationFrame(now => loop(now, id));
     }
+    // A checkpoint is local practice state, not an online host packet or a trusted ranking receipt.
+    const saveFields = ['T','mainTime','wave','waveT','kills','score','spawnT','riftWins','nextPortalAt','nextPortalLevel',
+        'portalGateAt','arenaLeft','shipRetryAt','pickSerial'];
+    const saveLists = ['E','B','EB','G','PK','FX','FT','RG'];
+    function runCheckpoint() {
+        if (!paused || st !== 'playing' || net || !['solo','local'].includes(mode) ||
+            seed === World.STELLAR_TEST_SEED || !active().length) return null;
+        return { version: 1, mode, seed, T, mainTime, wave, waveT, kills, score, spawnT, riftWins, nextPortalAt,
+            nextPortalLevel, portalGateAt, arenaLeft, shipRetryAt, pickSerial, players, E, B, EB, G, PK, FX, FT, RG, boss,
+            portal, arena, riftMode, riftPhase, finalStarted, shipInside, shipCleared: [...shipCleared], openingShip,
+            world: world?.snapshot() };
+    }
+    function validRunCheckpoint(s) {
+        const entity = p => p && Number.isFinite(p.x) && Number.isFinite(p.y);
+        const pilot = (p, i) => entity(p) && p.id === i && Number.isFinite(p.hp) && Number.isFinite(p.max) && p.max > 0 &&
+            Array.isArray(p.slots) && p.slots.length === Skills.create().length && p.slots.every(slot =>
+                slot === null || (Array.isArray(slot?.ids) && slot.ids.every(id => Object.hasOwn(Skills.catalog,id)))) && !!p.combat && !!p.runUpgrades;
+        const scene = a => a && saveLists.every(k => Array.isArray(a[k]) && a[k].length <= 12000 && a[k].every(entity)) &&
+            (!a.boss || (entity(a.boss) && Number.isFinite(a.boss.hp) && Number.isFinite(a.boss.max)));
+        return !!s && s.version === 1 && ['solo','local'].includes(s.mode) && Number.isInteger(s.seed) &&
+            s.seed !== World.STELLAR_TEST_SEED && saveFields.every(k => Number.isFinite(s[k])) &&
+            Array.isArray(s.players) && s.players.length === (s.mode === 'solo' ? 1 : 2) &&
+            s.players.every(pilot) && s.players.some(p => p.hp > 0) && scene(s) &&
+            typeof s.finalStarted === 'boolean' && typeof s.riftMode === 'boolean' && (!s.finalStarted || !!s.boss?.final) &&
+            (!s.riftMode || (scene(s.arena) && Number.isFinite(s.arena.at) && Array.isArray(s.arena.players) &&
+                s.arena.players.length === s.players.length && s.arena.players.every(pilot))) &&
+            typeof s.shipInside === 'string' && Array.isArray(s.shipCleared) && s.shipCleared.every(id => typeof id === 'string') &&
+            Array.isArray(s.world?.claimed) && Array.isArray(s.world?.charges);
+    }
+    function restoreCheckpoint(s, receipt) {
+        if (st !== 'menu' || net || !validRunCheckpoint(s)) return false;
+        run++; continuation = receipt; mode = s.mode; seed = s.seed; sector = ''; remoteBrief = null; remoteKeys = {};
+        replicateAt = 0; netWasActive = false; abandonedRun = false; guestInspect = false;
+        ({ T, mainTime, wave, waveT, kills, score, spawnT, riftWins, nextPortalAt, nextPortalLevel, portalGateAt,
+            arenaLeft, shipRetryAt, pickSerial, players, E, B, EB, G, PK, FX, FT, RG, boss, portal, arena, riftMode,
+            riftPhase, finalStarted, shipInside, openingShip } = s);
+        P = players[0]; shipCleared = new Set(s.shipCleared); world = World.createRun?.(); world?.restore(s.world);
+        st = 'playing'; keys = {}; shake = 0; hurtF = 0; opts = []; rewarding = false; rewardSeats = []; upgradeFor = 0;
+        splitView = false;
+        try { au = au || (window.AudioContext ? new AudioContext() : null); au?.resume().catch(() => { }); } catch { }
+        show('game'); resize(); setModeUI(); refreshLayers(); ensureHud(); centerCam(true); syncPortalHint();
+        if (boss) { $('bossBar').classList.remove('hidden'); $('bossName').textContent = boss.final ? finalName(boss) : boss.nm; }
+        setPause(true);
+        last = performance.now(); const id = run; requestAnimationFrame(now => loop(now, id));
+        return true;
+    }
+    window.NeonRunResume = { valid: validRunCheckpoint, canStart: () => st === 'menu' && !net, restore: restoreCheckpoint };
     function backToMenu() { stopHostClock(); if (net) net.close(); net = null; run++; st = 'menu'; paused = false; keys = {}; show('menu') }
     $('startBtn').onclick = () => start(); $('localBtn').onclick = () => start('local');
     $('retryBtn').onclick = () => mode === 'host' || mode === 'guest' ? openLobby() : start(mode);
@@ -221,7 +273,12 @@
         hurt(p, damage);
         if (p.hp > 0 && p.hp < before) {
             const status = Ships.statusForHit(plan);
-            if (status) { p.corrosion = { ...status, remaining: status.seconds }; bn('CORROSIÓN · 3 s'); }
+            // Refresh rather than stack. A weaker broadside must not erase a stronger running effect.
+            if (status && !(p.corrosion?.damagePerSecond > status.damagePerSecond)) {
+                const first = !p.corrosion;
+                p.corrosion = { ...status, remaining: status.seconds };
+                if (first) bn((status.label || 'CORROSIÓN') + ' · ' + status.seconds + ' s');
+            }
         }
     }
     function shipAI(b, dt) {
@@ -321,9 +378,9 @@
         players = players.map((p, i) => ({ ...p, slots: Skills.clone(p.slots), x: players.length === 1 ? -42 : (i - (players.length - 1) / 2) * 84, y: 140, hp: ton ? p.hp : p.hp > 0 ? Math.max(p.hp, p.max * .65) : p.max * .3, inv: 1.25, revive: 0, dash: 0, shoot: 0, flightX: 0, flightY: 0, moving: false }));
         P = players[0];
         if (ton) {
-            boss = Dark.create({ level: Math.max(...players.map(p => p.lvl)), crew: players.length });
+            boss = Dark.create({ level: Math.max(...players.map(p => p.lvl)), crew: players.length, type: ton.type });
             $('bossName').textContent = boss.nm; $('bossBar').classList.remove('hidden');
-            bn('TON 618 · LA OSCURIDAD · ESCAPA CON VIDA'); sfx('boom');
+            bn(boss.bodyTitle+' · ESCAPA CON VIDA'); sfx('boom');
         } else if (site) {
             const spec = Ships.variants[site.variant], hp = Math.round(spec.hp * (1 + .38 * (players.length - 1)) + 18 * P.lvl);
             boss = { x: 0, y: -178, r: 43, hp, max: hp, ship: site.variant, nm: spec.boss, ph: 0, serial: 0, shot: 1.6, t: 0, oh: 0, flash: 0 };
@@ -340,6 +397,14 @@
         for (const p of active()) { p.inv = Math.max(p.inv, 1.35); p.dash = 0; clearFlight(p) }
         if (won && saved.ton) {
             const hole = saved.ton;
+            world?.clearCelestial?.(hole);
+            if (hole.type === 'ton618' && !stellarPractice()) {
+                const awardRun = run;
+                try { void Promise.resolve(window.NeonHangar?.unlockTonSkin?.()).then(unlocked => {
+                    if (unlocked && run === awardRun && st === 'playing') bn('ASPECTO DESBLOQUEADO · HORIZONTE OSCURO');
+                }).catch(console.error); }
+                catch (e) { console.error(e); }
+            }
             for (const p of players) {
                 const ray = Math.atan2((saved.players.find(q => q.id === p.id)?.y ?? p.y) - hole.y, (saved.players.find(q => q.id === p.id)?.x ?? p.x) - hole.x) + p.id * .14;
                 for (let i = 0; i < 16; i++) {
@@ -356,7 +421,7 @@
                 p.paralyzed = 0; clearFlight(p);
             }
             score += 6000 + 550 * wave;
-            bn('LA OSCURIDAD DERROTADA · ESCAPASTE DE TON 618'); sfx('boom');
+            bn(hole.name.toUpperCase()+' · ENCUENTRO SUPERADO'); sfx('boom');
         }
         else if (won && saved.ship) score += 2500 + 500 * wave;
         else if (won) { riftWins++; score += 1500 + 500 * wave; bn('RUPTURA SUPERADA · VUELTA A LA RUN') }
@@ -374,7 +439,12 @@
             const y = arena ? Math.max(0, Math.ceil((arena.ship ? 140 : RIFT_TIME) - (T - arena.at))) : arenaLeft, t = y === null ? 'RUPTURA · DERROTA AL JEFE' : 'RUPTURA · ' + y + ' s · DERROTA AL JEFE';
             label.textContent = t; label.classList.remove('hidden'); return
         }
-        if (!portal || !p) { label.textContent = ''; label.classList.add('hidden'); return }
+        if (!portal || !p) {
+            const signal = !finalStarted && p && world?.celestialSignal?.(p.x,p.y,seed);
+            const hint = signal ? 'SEÑAL ESTELAR '+signal.arrow+' · '+signal.name.toUpperCase()
+                : stellarPractice() && !finalStarted && mainTime < 15 ? 'PRUEBA ESTELAR · TON 618 AL ESTE →' : '';
+            label.textContent = hint; label.classList.toggle('hidden',!hint); return
+        }
         const left = Math.max(0, Math.ceil(portal.at - mainTime));
         label.textContent = left >= 59 ? 'HA APARECIDO UN AGUJERO NEGRO' : 'AGUJERO NEGRO · ' + left + ' s';
         label.classList.remove('hidden');
@@ -382,7 +452,7 @@
     function bossAI(dt) {
         const b = boss;
         if (b.darkness) {
-            Dark.tick(b, dt, active(), { resolve: boundArena, damage: hurt, banner: bn, paralyze: (p, seconds) => {
+            Dark.tick(b, dt, active(), { resolve: boundArena, damage: hurt, banner: bn, projectile: shot => { if (EB.length < 230) EB.push(shot); }, paralyze: (p, seconds) => {
                 if (p.hp <= 0) return; p.paralyzed = Math.max(p.paralyzed || 0, seconds); p.dash = 0; clearFlight(p);
             } });
             return;
@@ -390,8 +460,8 @@
         if (b.ship) { shipAI(b, dt); return } if (b.final) { finalAI(b, dt); return } b.t += dt; b.shot -= dt; b.tel = Math.max(0, b.tel - dt); b.flash = Math.max(0, b.flash - dt); b.oh -= dt; const ph = b.hp < b.max * .3 ? 2 : b.hp < b.max * .65 ? 1 : 0; if (ph !== b.lp) { if (b.lp !== undefined) { bn('FASE ' + (ph + 1) + ' · SOBRECARGA'); shake = 14; sfx('boom'); if (!riftMode) for (let i = 0; i < 4; i++)spawn('drone') } b.lp = ph } b.ph = ph;
         const p = closestPlayer(b.x, b.y) || P, a = Math.atan2(p.y - b.y, p.x - b.x), sh = (q, v, r = 5) => EB.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, r, life: 4, art: b.k ? 'rift-core' : 'rift-guardian' });
         if (b.shot <= 0) {
-            b.fireFx = { angle: a, until: T + .22, color: b.k ? '#75f8ef' : '#ff79be' }; b.tel = .35; b.n++; if (!b.k) { b.shot = [1.2, .9, .65][ph]; if (ph === 0) for (let i = -1; i <= 1; i++)sh(a + i * .22, 210); else if (ph === 1) for (let i = 0; i < 12; i++)sh(b.t + i * TAU / 12, 170); else for (let i = -2; i <= 2; i++)sh(a + i * .16, 270, 6); if (ph && b.n % 4 === 0 && !b.dash) b.dash = { a, w: .65, g: 0 } }
-            else { b.shot = [.95, .8, .5][ph]; if (ph === 1) { for (let i = 0; i < 14; i++)sh(a + .45 + i * (TAU - .9) / 13, 170) } else { const n = ph ? 4 : 3; for (let i = 0; i < n; i++)sh(b.n * .33 + i * TAU / n, 185 + ph * 30) } if (ph && b.n % 5 === 0 && !b.la) b.la = { a, w: 1.1, t: .8, s: ph > 1 ? .9 : 0 } }
+            b.fireFx = { angle: a, until: T + .22, color: b.k ? '#75f8ef' : '#ff79be' }; b.tel = .35; b.n++; if (!b.k) { b.shot = [1.2, .9, .65][ph]; if (ph === 0) for (let i = -1; i <= 1; i++)sh(a + i * .22, 210); else if (ph === 1) for (let i = 0; i < 12; i++)sh(b.t + i * TAU / 12, 170); else for (let i = -2; i <= 2; i++)sh(a + i * .16, 270, 6); if (ph && b.n % 4 === 0 && !b.dash) b.dash = { a, w: .49, g: 0 } }
+            else { b.shot = [.95, .8, .5][ph]; if (ph === 1) { for (let i = 0; i < 14; i++)sh(a + .45 + i * (TAU - .9) / 13, 170) } else { const n = ph ? 4 : 3; for (let i = 0; i < n; i++)sh(b.n * .33 + i * TAU / n, 185 + ph * 30) } if (ph && b.n % 5 === 0 && !b.la) b.la = { a, w: .83, t: .8, s: ph > 1 ? .9 : 0 } }
         }
         if (b.la) { const L = b.la; if (L.w > 0) { L.w -= dt; L.a += Math.atan2(Math.sin(a - L.a), Math.cos(a - L.a)) * Math.min(1, dt * 2.2) } else { L.t -= dt; L.a += L.s * dt * (Math.sin(b.t) > 0 ? 1 : -1); for (const t of active()) if (segHit(b.x, b.y, b.x + Math.cos(L.a) * 1800, b.y + Math.sin(L.a) * 1800, t.x, t.y, t.r + 5)) hurt(t, 20); if (L.t <= 0) b.la = null } }
         if (b.dash) { const D = b.dash; if ((D.w -= dt) <= 0) { if (!D.g) tone(118, .14, 'triangle', .025); D.g += dt; b.x += Math.cos(D.a) * 600 * dt; b.y += Math.sin(D.a) * 600 * dt; if (D.g > .4) b.dash = null } }
@@ -481,8 +551,8 @@
     function beginFinalAttack(b, p, phase, kind) {
         const { x, y } = b, a = Math.atan2(p.y - y, p.x - x);
         const power = phase.damageScale ?? 1, wind = phase.warningScale ?? 1, speed = phase.speedScale ?? 1;
-        if (kind === 'ray') return { kind, x, y, a: a - .7, left: 1.4 * wind, duration: 1.4 * wind, sweep: 2.7 / speed, speed, length: 1800, damage: (29 + phase.index * 4) * power };
-        if (kind === 'wave') return { kind, x, y, left: 2.8 * wind, duration: 2.8 * wind, speed, r: 0, hit: [], damage: (46 + phase.index * 5) * power };
+        if (kind === 'ray') return { kind, x, y, a: a - .7, left: 1.07 * wind, duration: 1.07 * wind, sweep: 2.7 / speed, speed, length: 1800, damage: (29 + phase.index * 4) * power };
+        if (kind === 'wave') return { kind, x, y, left: 2.3 * wind, duration: 2.3 * wind, speed, r: 0, hit: [], damage: (46 + phase.index * 5) * power };
         const marks = active().map(a => ({ x: a.x, y: a.y, r: 41 }));
         for (let i = 0; i < 9 + phase.index * 2; i++) {
             const pilot = active()[i % active().length], q = R() * TAU, dist = 88 + R() * 420;
@@ -490,7 +560,7 @@
             World.resolveSky(mark);
             if (!marks.some(m => hyp(mark.x - m.x, mark.y - m.y) < (m.r + mark.r) * .88)) marks.push(mark);
         }
-        return { kind, x, y, marks, left: 1.55 * wind, duration: 1.55 * wind, damage: (33 + phase.index * 4) * power };
+        return { kind, x, y, marks, left: 1.15 * wind, duration: 1.15 * wind, damage: (33 + phase.index * 4) * power };
     }
     function inWaveCover(a, p) {
         return World.skyPillars.some(o => segHit(a.x, a.y, p.x, p.y, o.x, o.y, Math.max(1, o.r - p.r * .5)));
@@ -691,7 +761,7 @@
             if (carried > P.speed) { P.flightX *= P.speed / carried; P.flightY *= P.speed / carried; }
             glide(P, ax / m * sp, ay / m * sp, dt, P.moving ? 24 : 9);
         }
-        if (!riftMode && !finalStarted) World.applyGravity(P, dt, seed);
+        if (!riftMode && !finalStarted) (world?.applyGravity || World.applyGravity)(P, dt, seed);
         const freeX = P.x, freeY = P.y;
         resolveBattle(P);
         // Push out of walls but don't carry momentum back into the same obstruction.
@@ -748,7 +818,7 @@
         P = primary;
         if (st === 'ended') return;
         if (!arena && !finalStarted) {
-            const ton = Dark && World.tonAt && active().map(p => World.tonAt(p.x, p.y, seed)).find(Boolean);
+            const ton = Dark && world?.celestialAt && active().map(p => world.celestialAt(p.x, p.y, seed)).find(Boolean);
             if (ton) { enterRift(null, ton); return; }
             if (Ships && mainTime >= shipRetryAt) for (const p of active()) {
                 const site = areaShips(p.x,p.y,110).find(s => hyp(s.x-p.x,s.y-p.y) < Math.max(26,s.r*.55));
@@ -788,9 +858,9 @@
                 courseX = ux * .28 - uy * side; courseY = uy * .28 + ux * side;
             } else e.way = 0;
             glide(e, courseX * speed, courseY * speed, dt, e.burst > 0 ? 48 : (e.wind > 0 || e.slow ? 20 : 10));
-            if (!riftMode && !finalStarted && World.applyTONGravity) {
-                World.applyTONGravity(e, dt, seed);
-                if (World.tonAt(e.x, e.y, seed)) { E.splice(i--, 1); continue; }
+            if (!riftMode && !finalStarted && world?.applyCelestialGravity) {
+                world.applyCelestialGravity(e, dt, seed);
+                if (world.celestialAt(e.x, e.y, seed)) { E.splice(i--, 1); continue; }
             }
             resolveBattle(e); for (let j = i + 1; j < E.length; j++) { const f = E[j], q = e.r + f.r - hyp(e.x - f.x, e.y - f.y); if (q > 0) { const a = Math.atan2(e.y - f.y, e.x - f.x); e.x += Math.cos(a) * q * .5; e.y += Math.sin(a) * q * .5; f.x -= Math.cos(a) * q * .5; f.y -= Math.sin(a) * q * .5; if (finalStarted) resolveBattle(f) } }
             if (finalStarted) resolveBattle(e);
@@ -802,7 +872,37 @@
             b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; let impact = null, gone = b.life <= 0 || !riftMode && battleSolid(b.x, b.y, b.r); if (!gone) { for (const e of E) if (e !== b.ig && targetable(e) && hyp(e.x - b.x, e.y - b.y) < b.r + e.r) { dmg(e, b.d, players.find(p => p.id === b.owner)); fx(b.x, b.y, b.c, 3, 70); if (b.pi > 0) { b.pi--; b.ig = e } else { impact = e; gone = true; break } } }
             if (!gone && targetable(boss) && hyp(boss.x - b.x, boss.y - b.y) < b.r + boss.r) { dmg(boss, b.d, players.find(p => p.id === b.owner)); fx(b.x, b.y, '#ff4d9d', 4, 80); impact = boss; gone = true } if (gone) { explodePrimary(b, impact); B.splice(i, 1) }
         }
-        for (let i = EB.length - 1; i >= 0; i--) { const b = EB[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0 || !riftMode && battleSolid(b.x, b.y, b.r)) { EB.splice(i, 1); continue } const p = closestPlayer(b.x, b.y); if (p && hyp(b.x - p.x, b.y - p.y) < b.r + p.r) { EB.splice(i, 1); hurt(p, b.damage ?? 10) } }
+        for (let i = EB.length - 1; i >= 0; i--) {
+            const b = EB[i];
+            Foes.stepShot(b, b.turn ? closestPlayer(b.x, b.y) : null, dt);
+            if (b.life <= 0 || !b.area && !riftMode && battleSolid(b.x, b.y, b.r)) { EB.splice(i, 1); continue; }
+            if (b.mine) {
+                if (b.arm > 0) continue;
+                if (!(b.detonate > 0)) {
+                    const p = closestPlayer(b.x, b.y);
+                    if (p && hyp(b.x - p.x, b.y - p.y) <= b.area * .51 + p.r) {
+                        b.detonate = .45; b.life = Math.max(b.life, .52);
+                    }
+                    continue;
+                }
+                if ((b.detonate -= dt) > 0) continue;
+                b.mine = false; b.flashArea = true; b.life = .24;
+            }
+            const radius = Foes.shotRadius(b);
+            if (b.flashArea) {
+                if (!b.impacted) {
+                    b.impacted = true;
+                    for (const p of active()) if (hyp(b.x - p.x, b.y - p.y) <= radius + p.r) hurt(p, b.damage ?? 10);
+                    fx(b.x, b.y, b.color, 9, 130);
+                }
+                continue;
+            }
+            const p = closestPlayer(b.x, b.y);
+            if (p && radius > 0 && hyp(b.x - p.x, b.y - p.y) < radius + p.r) {
+                EB.splice(i, 1);
+                if (b.status) shipHit(p, b.damage ?? 10, b); else hurt(p, b.damage ?? 10);
+            }
+        }
         if (arena?.failed) { returnFromRift(false); return }
         if (st === 'ended') return;
         for (let i = G.length - 1; i >= 0; i--) {
@@ -869,7 +969,11 @@
         Foes.draw(cx, { ...model, x: flight.x, y: flight.y, r: b.r * flight.scale }, t, { bob: low ? 0 : flight.bob });
     }
     function drawE(e) {
-        if (!vis(e.x, e.y)) return;
+        if (!vis(e.x, e.y)) {
+            if (e.wind > 0 && (e.targetMark ? vis(e.targetMark.x, e.targetMark.y, 90) : vis(e.x, e.y, 670)))
+                Foes.drawWarning(cx, e, T);
+            return;
+        }
         const r = e.r, low = prefs().graphics === 'low', bob = low ? 0 : Math.round(Math.sin(T * 3.2 + e.ph * .17 + e.r) * 2), near = closestPlayer(e.x, e.y);
         const velocity = hyp(e.flightX || 0, e.flightY || 0);
         if ((e.burst > 0 || !low) && velocity > 18) drawJets(e.x, e.y, Math.atan2(e.flightY,e.flightX), r * .8, e.c, e.burst > 0 ? 1.8 : .45);
@@ -997,7 +1101,7 @@
         cx.restore();
     }
     function drawFrame() {
-        cx.save(); if (finalStarted) World.drawSky(cx, cam, vw, vh, T, prefs().graphics === 'low'); else if (boss?.darkness) Dark?.drawArena(cx, cam, vw, vh, T, prefs().graphics === 'low'); else if (shipInside && ShipArt) { cx.fillStyle = '#090d18'; cx.fillRect(0,0,vw,vh); ShipArt.drawInterior(cx, {x:-cam.x-RIFT_RADIUS,y:-cam.y-RIFT_RADIUS,w:RIFT_RADIUS*2,h:RIFT_RADIUS*2}, shipInside, T); } else if (riftMode) drawRiftField(); else World.drawWorld(cx, cam, vw, vh, seed, T);
+        cx.save(); if (finalStarted) World.drawSky(cx, cam, vw, vh, T, prefs().graphics === 'low'); else if (boss?.darkness) Dark?.drawArena(cx, cam, vw, vh, T, prefs().graphics === 'low', boss.body); else if (shipInside && ShipArt) { cx.fillStyle = '#090d18'; cx.fillRect(0,0,vw,vh); ShipArt.drawInterior(cx, {x:-cam.x-RIFT_RADIUS,y:-cam.y-RIFT_RADIUS,w:RIFT_RADIUS*2,h:RIFT_RADIUS*2}, shipInside, T); } else if (riftMode) drawRiftField(); else World.drawWorld(cx, cam, vw, vh, seed, T);
         if (shake && prefs().shake !== false) cx.translate((R() - .5) * shake, (R() - .5) * shake);
         cx.translate(-Math.round(cam.x), -Math.round(cam.y)); if (!riftMode && !finalStarted) world?.draw(cx, cam, vw, vh, seed, T); drawPortal(); drawLeapWarning(boss?.leap); drawFinalAttack(boss?.special); for (const e of E) if (e.leap) drawLeapWarning(e.leap, true); drawShipWarning(boss?.warning); drawShipWarning(boss?.afterBeam, true); if (boss?.darkness) Dark?.drawHazard(cx, boss, T);
         if (!riftMode && !finalStarted && ShipArt) for (const s of areaShips(cam.x + vw/2, cam.y + vh/2, Math.hypot(vw,vh)/2 + 120)) { if (!vis(s.x,s.y)) continue; ShipArt.drawShip(cx,s.x,s.y+Math.sin(T*1.6+s.x*.005)*4,s.r,s.variant,T); cx.fillStyle = '#e2fffd'; cx.font = 'bold 12px monospace'; cx.textAlign = 'center'; cx.fillText(Ships.variants[s.variant].name.toUpperCase(),s.x,s.y-s.r-8); }
@@ -1009,7 +1113,13 @@
         } block(g.x - 4, g.y - 2, 8, 4, '#29a5b0'); block(g.x - 2, g.y - 4, 4, 8, '#5af4f5'); block(g.x - 1, g.y - 1, 2, 2, '#d7ffff') }
         for (const item of PK) if (vis(item.x, item.y)) { const p = { ...item, y: item.y + Math.sin(T * 2.8 + item.x * .05) * 4 }; block(p.x - 8, p.y - 7, 16, 14, '#142d35'); block(p.x - 5, p.y - 2, 10, 4, '#8bffbd'); block(p.x - 2, p.y - 5, 4, 10, '#8bffbd') }
         for (const b of B) if (vis(b.x, b.y)) { const d = b.splash ? 9 : b.hm ? 8 : Math.max(4,b.r || 4); block(b.x - b.vx * .012 - d / 2, b.y - b.vy * .012 - d / 2, d, d, b.c); block(b.x - d / 2, b.y - d / 2, d, d, '#e6ffff') }
-        for (const b of EB) if (vis(b.x, b.y)) { if (CombatArt) { CombatArt.drawProjectile(cx, b, T); continue; } block(b.x - b.r, b.y - b.r, 2 * b.r, 2 * b.r, b.color || '#ff4d9d'); block(b.x - 2, b.y - 2, 4, 4, '#ffdae9') }
+        for (const b of EB) if (vis(b.x, b.y, b.area || 16)) {
+            if (b.area) Foes.drawShotField(cx, b, T);
+            if (b.flashArea) continue;
+            if (CombatArt) { CombatArt.drawProjectile(cx, b, T); continue; }
+            block(b.x - b.r, b.y - b.r, 2 * b.r, 2 * b.r, b.color || '#ff4d9d');
+            block(b.x - 2, b.y - 2, 4, 4, '#ffdae9');
+        }
         for (const e of E) {
             const brood = Foes.echoBroods[e.brood];
             if (brood && e.broodWind) for (const mark of e.broodWind.marks) {
@@ -1055,7 +1165,7 @@
             $('bossBar').classList.toggle('is-eternal', !!boss.final);
             $('bossBar').classList.toggle('is-exposed', !!boss.exposed);
             $('bossBar').classList.toggle('is-darkness', !!boss.darkness);
-            if (boss.darkness) $('eternityStatus').textContent = 'TON 618 · VENCE PARA ESCAPAR';
+            if (boss.darkness) $('eternityStatus').textContent = (boss.bodyTitle || 'TON 618') + ' · VENCE PARA ESCAPAR';
             $('bossFill').style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
             if (boss.final) { const pDamage = Math.floor(p.eternityDamage || 0).toLocaleString('es-ES'); $('eternityStatus').textContent = (mode === 'local' ? 'P1 ' + pDamage + ' · P2 ' + Math.floor(players[1].eternityDamage || 0).toLocaleString('es-ES') : 'TU DAÑO ' + pDamage) + (players.length > 1 ? ' · EQUIPO ' + finalDamage().toLocaleString('es-ES') : '') + (boss.exposed ? ' · ' + Math.ceil(boss.hp).toLocaleString('es-ES') + ' PV · ×' + Foes.exposedDamageFactor : ' · NÚCLEO A LAS 40:00'); }
         }
@@ -1132,7 +1242,7 @@
             pauseSkills: number(run.skillsUsed), pauseEchoes: number(run.echoKills) };
         for (const [id, value] of Object.entries(values)) if ($(id)?.textContent !== value) $(id).textContent = value;
     }
-    function finish(w, abandoned = false) { if (st === 'ended') return; stopHostClock(); st = 'ended'; abandonedRun = abandoned; $('retryBtn').firstChild.textContent = hosting() || guests() ? 'VOLVER A LA SALA ' : 'VOLVER A DESPLEGAR '; if (!abandoned) { best = Math.max(best, score); try { localStorage.setItem(BK, best) } catch (_) { } } $('endEyebrow').textContent = abandoned ? 'RETIRADA VOLUNTARIA' : w ? 'SEÑAL RESTABLECIDA' : 'SEÑAL PERDIDA'; $('endTitle').innerHTML = abandoned ? 'PARTIDA<br><em>ABANDONADA</em>' : finalStarted ? (w ? 'LA ETERNIDAD<br><em>DERROTADA</em>' : 'FIN DE LA<br><em>RESISTENCIA</em>') : w ? 'SEÑAL<br><em>RECUPERADA</em>' : 'MISIÓN<br><em>FALLIDA</em>'; $('endText').textContent = abandoned ? 'Has vuelto al hangar con la mitad de los neones de la partida.' : boss?.darkness ? 'La Oscuridad te atrapó dentro de TON 618.' : finalStarted ? (w ? 'Has destruido el núcleo de La Eternidad en el Espejo Celeste.' : 'Resististe en el Espejo Celeste. La Eternidad sigue en pie.') : `Caíste en la oleada ${wave}. Rupturas superadas: ${riftWins}.`; $('finalScore').textContent = String(score).padStart(6, '0'); $('finalBest').textContent = String(best).padStart(6, '0'); $('finalKills').textContent = String(kills).padStart(2, '0'); const eternityDamage = Math.floor(actor()?.eternityDamage || 0); $('finalEternity').textContent = 'Daño a La Eternidad: ' + eternityDamage.toLocaleString('es-ES') + (mode === 'local' ? ' · P2: ' + Math.floor(players[1]?.eternityDamage || 0).toLocaleString('es-ES') : ''); $('finalEternity').classList.toggle('hidden', !finalStarted); show('end'); try { Promise.resolve(window.NeonHangar?.recordRun?.({ ...readRun(actor()), abandoned, won: w, eternityDefeatedAt: w && finalStarted ? Math.floor(mainTime) : null })).catch(console.error) } catch (e) { console.error(e) } if (hosting()) sendSnapshot(w) }
+    function finish(w, abandoned = false) { if (st === 'ended') return; const checkpoint = abandoned ? runCheckpoint() : null; stopHostClock(); st = 'ended'; abandonedRun = abandoned; $('retryBtn').firstChild.textContent = hosting() || guests() ? 'VOLVER A LA SALA ' : 'VOLVER A DESPLEGAR '; if (!abandoned && !continuation && !stellarPractice()) { best = Math.max(best, score); try { localStorage.setItem(BK, best) } catch (_) { } } $('endEyebrow').textContent = abandoned ? 'RETIRADA VOLUNTARIA' : w ? 'SEÑAL RESTABLECIDA' : 'SEÑAL PERDIDA'; $('endTitle').innerHTML = abandoned ? 'PARTIDA<br><em>ABANDONADA</em>' : finalStarted ? (w ? 'LA ETERNIDAD<br><em>DERROTADA</em>' : 'FIN DE LA<br><em>RESISTENCIA</em>') : w ? 'SEÑAL<br><em>RECUPERADA</em>' : 'MISIÓN<br><em>FALLIDA</em>'; $('endText').textContent = stellarPractice() ? 'Prueba estelar: no modifica tu historial ni concede neones o aspectos.' : abandoned ? 'Has vuelto al hangar con la mitad de los neones de la partida.' : boss?.darkness ? boss.body === 'betelgeuse' || boss.body === 'sagittarius' ? 'Caíste en el encuentro de '+boss.bodyTitle+'.' : 'La Oscuridad te atrapó dentro de TON 618.' : finalStarted ? (w ? 'Has destruido el núcleo de La Eternidad en el Espejo Celeste.' : 'Resististe en el Espejo Celeste. La Eternidad sigue en pie.') : `Caíste en la oleada ${wave}. Rupturas superadas: ${riftWins}.`; $('finalScore').textContent = String(score).padStart(6, '0'); $('finalBest').textContent = String(best).padStart(6, '0'); $('finalKills').textContent = String(kills).padStart(2, '0'); const eternityDamage = Math.floor(actor()?.eternityDamage || 0); $('finalEternity').textContent = 'Daño a La Eternidad: ' + eternityDamage.toLocaleString('es-ES') + (mode === 'local' ? ' · P2: ' + Math.floor(players[1]?.eternityDamage || 0).toLocaleString('es-ES') : ''); $('finalEternity').classList.toggle('hidden', !finalStarted); show('end'); if (!stellarPractice()) try { Promise.resolve(window.NeonHangar?.recordRun?.({ ...readRun(actor()), abandoned, won: w, eternityDefeatedAt: w && finalStarted ? Math.floor(mainTime) : null }, { checkpoint, continuation })).catch(console.error) } catch (e) { console.error(e) } if (hosting()) sendSnapshot(w) }
     function blast(p, radius, damage, color, slow = 0) {
         RG.push({ x: p.x, y: p.y, r: 0, max: radius, l: .5, c: color });
         for (const e of [...E, boss]) if (e && hyp(e.x - p.x, e.y - p.y) < radius + e.r) {

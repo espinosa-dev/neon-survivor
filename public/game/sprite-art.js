@@ -53,6 +53,7 @@
         void: { shade:'#503354', deep:'#261830', inset:'#653f70', mid:'#94679f', metal:'#c98fc2', bright:'#f4d1f4', glow:'#e6a1ff', light:'#fff1fa', edge:'#a759be', warm:'#ff99bb' },
         aurora: { shade:'#163f45', deep:'#10232d', inset:'#22615f', mid:'#338d79', metal:'#6ed8b2', bright:'#c5ffe1', glow:'#57ffd3', light:'#effff0', edge:'#218879', warm:'#e2cc81' },
         eclipse: { shade:'#242e4d', deep:'#121628', inset:'#344061', mid:'#50608c', metal:'#7988b7', bright:'#d9e3ff', glow:'#ff709b', light:'#fff1f4', edge:'#b64571', warm:'#f7a576' },
+        'ton-darkness': { horizon:true, shade:'#21162f', deep:'#08070d', inset:'#341f4a', mid:'#492c67', metal:'#49345e', bright:'#9d7abd', glow:'#ef91ff', light:'#ffdcfb', edge:'#a248a2', warm:'#ffad72' },
         holiday: { festive:true, shade:'#462237', deep:'#1e1f31', inset:'#296246', mid:'#963244', metal:'#cf3e4c', bright:'#ff7a69', glow:'#7bffb0', light:'#fff6da', edge:'#257654', warm:'#ffd36d' },
         ally: { shade:'#4a354e', deep:'#271b37', inset:'#72506e', mid:'#a47492', metal:'#e0a7c7', bright:'#ffe1e7', glow:'#ff8db8', light:'#fff3f5', edge:'#b1588b', warm:'#ffd291' }
     });
@@ -121,6 +122,10 @@
             poly([[0,-5],[-4,1],[-2,1],[-5,4],[5,4],[2,1],[4,1]],'#4aa575');
             dot(0,-5,c.warm); dot(-2,2,c.light); dot(2,1,c.warm); dot(1,3,c.light);
         }
+        if (c.horizon) {
+            ellipse(0,0,6,3,c.edge); ellipse(0,0,4,3,c.deep);
+            line(-7,1,-3,0,c.warm); line(3,0,7,-1,c.glow); dot(4,-2,c.light);
+        }
         c=parts.helmet;
         if(shape==='scout') {
             poly([[-10,-14],[-16,-19],[-18,-23],[-12,-22],[-7,-18],[7,-18],[12,-22],[18,-23],[16,-19],[10,-14]],ink);
@@ -146,6 +151,10 @@
             ellipse(14,-19,3,3,ink); ellipse(14,-19,2,2,'#e3d8c6'); dot(13,-20,c.light);
         }
         if(pattern==='nebula') for(const [x,y] of [[-6,-18],[-3,-19],[0,-17],[3,-20],[5,-16]]) dot(x,y,c.warm);
+        if (c.horizon) {
+            line(-9,-17,-5,-22,c.edge,2); line(5,-22,10,-16,c.mid,2);
+            dot(-10,-16,c.warm); dot(10,-16,c.glow);
+        }
         c=parts.visor;
         poly([[-10,-13],[-7,-15],[5,-15],[10,-13],[10,-10],[8,-8],[-6,-8],[-10,-10]],c.deep);
         poly([[-9,-12],[-7,-14],[6,-14],[9,-12],[8,-10],[-6,-10],[-9,-11]],c.edge);

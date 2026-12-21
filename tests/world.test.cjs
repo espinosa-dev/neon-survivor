@@ -263,3 +263,32 @@ test('gas draws moving cloud lobes instead of a ring or label, while TON has its
   state.draw(c, {x:ton.x - 1,y:ton.y - 1},2,2,seed,0);
   assert.ok(labels.includes('TON 618'));
 });
+
+test('all iconic bodies are rare, visually large, seeded, exclusive, and practice places TON two cells east', () => {
+    for (const seed of [0,1,71,4494,262415,-7,world.STELLAR_TEST_SEED]) {
+        const sites=world.celestialSites(seed);
+        assert.equal(sites.length,3);
+        assert.deepEqual(sites.map(s=>s.type),['ton618','betelgeuse','sagittarius']);
+        assert.deepEqual(sites,world.celestialSites(seed));
+        const sites2=sites.map(({gx,gy})=>world.objectAt(gx,gy,seed));
+        for(const [i,o] of sites2.entries()){
+            assert.equal(o.type,sites[i].type); assert.ok(o.r>=110); assert.ok(o.celestial);
+            assert.equal(world.celestialAt(o.x,o.y,seed),o);
+            for(const other of sites2.slice(i+1)) assert.ok(Math.hypot(o.x-other.x,o.y-other.y)>=o.gravity+other.gravity);
+        }
+        const ton=sites2[0];
+        const state=world.createRun();
+        assert.equal(state.celestialSignal(ton.x,ton.y,seed)?.name,'TON 618');
+        state.clearCelestial(ton);
+        assert.equal(state.celestialAt(ton.x,ton.y,seed),null);
+        const snapshot=JSON.parse(JSON.stringify(state.snapshot()));
+        const updated=world.createRun(); updated.restore(snapshot);
+        assert.equal(updated.celestialAt(ton.x,ton.y,seed),null);
+        assert.equal(updated.celestialSignal(ton.x,ton.y,seed),null);
+        const x=ton.x+ton.r+15, pilot={x,y:ton.y,hp:100};
+        updated.applyCelestialGravity(pilot,.05,seed); assert.equal(pilot.x,x);
+    }
+    const s=world.STELLAR_TEST_SEED, ton=world.objectAt(2,0,s);
+    assert.equal(ton.type,'ton618');
+    const p={x:96,y:96,hp:100}; world.applyCelestialGravity(p,.1,s); assert.equal(p.x,96);
+});

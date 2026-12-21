@@ -30,6 +30,7 @@
     });
     const typeArt = Object.freeze({
         shooter: 'bolt', burst: 'lance', minibossBurst: 'elite', sniper: 'needle', minibossSnipe: 'prism',
+        venom: 'spores', seeker: 'prism', miner: 'core', arc: 'shard', harrier: 'afterimage', pulse: 'echo',
         'rift-guardian': 'guardian', 'rift-core': 'core', eternity: 'eternity', 'eternity-echo': 'afterimage'
     });
     const shipArt = Object.freeze({ sparks: 'ember', vent: 'guardian', spores: 'spores', echo: 'echo', mirror: 'prism', shard: 'shard' });

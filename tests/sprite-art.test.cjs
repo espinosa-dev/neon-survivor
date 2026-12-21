@@ -3,6 +3,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const dir = path.join(__dirname, '..', 'public', 'game');
+const species = Object.keys(require('../public/game/enemies.js').catalog);
 function setup() {
     let bakes = 0;
     const window = {}, document = { createElement: () => {
@@ -24,17 +25,17 @@ function setup() {
 test('every pilot, enemy and boss has a detailed multicolor transparent sprite', () => {
     const { art, draws, ctx } = setup();
     for (const skin of ['default','ally','ember','ion','void']) assert.equal(art.drawPilot(ctx,50,50,skin,0),true);
-    for (const key of ['drone','runner','tank','shooter','splitter','charger','sniper','leech','warden','herald','reaver','oracle']) assert.equal(art.drawMob(ctx,key,50,50,40),true,key);
+    for (const key of species) assert.equal(art.drawMob(ctx,key,50,50,40),true,key);
     for (const key of ['guardian','core','eternity']) assert.equal(art.drawBoss(ctx,key,50,50,110),true,key);
-    assert.equal(draws.length,20);
+    assert.equal(draws.length,8 + species.length);
     const surfaces = draws.map(([source]) => source), palette = source => new Set(source.colors.values()).size;
     for (const [i, source] of surfaces.entries()) {
         assert.ok(source.colors.size > source.width * source.height * .11);
         assert.ok(source.colors.size < source.width * source.height * .87);
-        assert.ok(palette(source) >= (i < 5 || i >= 17 ? 8 : 5));
+        assert.ok(palette(source) >= (i < 5 || i >= 5 + species.length ? 8 : 5));
     }
     const silhouettes = surfaces.slice(5).map(s => Array.from(s.colors.keys()).sort((a,b)=>a-b).join(','));
-    assert.equal(new Set(silhouettes).size,15);
+    assert.equal(new Set(silhouettes).size,species.length + 3);
 });
 test('sprites reuse baked surfaces and the pilot stride changes frame', () =>{
     const { art, draws, ctx, baked } = setup();

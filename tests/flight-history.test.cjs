@@ -11,17 +11,17 @@ class Node {
   setAttribute(n,v) { this[n] = v; }
   removeAttribute(n) { delete this[n]; }
   focus() {}
-  addEventListener() {}
+  addEventListener(name,fn) { this['on'+name]=fn; }
   querySelector() { return this.option ||= new Node('option'); }
   get text() { return this.textContent + this.children.map(c => c.text).join(' '); }
   findAll(tag) { return [...(this.tag === tag ? [this] : []),...this.children.flatMap(n=>n.findAll(tag))]; }
 }
-function boot(values = new Map(), cloud) {
+function boot(values = new Map(), cloud, resume) {
   const events = {};
   const elements = new Map(), get = id => elements.get(id) || elements.set(id,new Node()).get(id);
   get('pilotPortrait').getContext = () => ({clearRect(){}});
   const tabs = Object.fromEntries(['partidas','ranking'].map(panel => [panel, Object.assign(new Node('button'),{dataset:{panel}})]));
-  const window = { NeonCloud: cloud, NeonSpriteArt: {drawPilot(){}}, dispatchEvent(){}, addEventListener(name,fn){events[name]=fn;} };
+  const window = { NeonCloud: cloud, NeonRunResume: resume, NeonSpriteArt: {drawPilot(){}}, dispatchEvent(){}, addEventListener(name,fn){events[name]=fn;} };
   const ctx = vm.createContext({window,CustomEvent:class {},localStorage:{getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)},
     document:{getElementById:get,createElement:n=>new Node(n),querySelectorAll:()=>Object.values(tabs),addEventListener(){}}});
   for (const f of ['game/suits.js','game/ship-encounters.js','ui/missions.js','ui/hangar.js'])
@@ -68,4 +68,78 @@ test('account flight history renders privately and never reuses guest-browser or
   view.events['neon:account'](); await new Promise(resolve=>setImmediate(resolve));
   assert.match(view.body.text,/No se pudo cargar/);
   assert.doesNotMatch(view.body.text,/VICTORIA|987\.654/);
+});
+
+const testResume = restored => ({
+  valid: value => value?.magic === 42,
+  canStart: () => true,
+  restore: (checkpoint, continuation) => { restored.push({checkpoint,continuation}); return true; }
+});
+const resumeButton = view => view.body.findAll('button').find(b => b.textContent === 'Reanudar partida');
+const record = (updates = {}) => ({time:300,score:400,kills:0,rifts:0,mode:'solo',damageTaken:14,...updates});
+const checkpoint = {magic:42};
+const flush = () => new Promise(resolve=>setImmediate(resolve));
+
+test('guest continuation persists after reload, updates one row, and never pays the same stretch twice',async()=>{
+  const values = new Map(), restored=[];
+  let view = boot(values,undefined,testResume(restored));
+  await view.api.recordRun(record({abandoned:true}), {checkpoint});
+  assert.equal(JSON.parse(values.get(key)).profile.neons,125);
+  view = boot(values,undefined,testResume(restored));
+  view.tabs.partidas.onclick();
+  assert.ok(resumeButton(view)); resumeButton(view).onclick(); await flush();
+  assert.equal(restored.length,1); assert.equal(restored[0].checkpoint.magic,42);
+  view.tabs.partidas.onclick();
+  assert.equal(resumeButton(view),undefined);
+  await view.api.recordRun(record({abandoned:true}), {checkpoint, continuation:restored[0].continuation});
+  assert.equal(JSON.parse(values.get(key)).profile.neons,125);
+  assert.match(view.reward.textContent,/\+0 NEONES/);
+  assert.equal(JSON.parse(values.get(key)).history.length,1);
+  assert.ok(resumeButton(view)); resumeButton(view).onclick(); await flush();
+  await view.api.recordRun(record(), {continuation:restored[1].continuation});
+  let saved = JSON.parse(values.get(key));
+  assert.equal(saved.profile.neons,250); assert.equal(saved.history.length,1);
+  assert.equal(saved.history[0].abandoned,false); assert.equal(saved.history[0].resumed,true);
+  assert.equal(saved.rows.length,0);
+  view.tabs.partidas.onclick();
+  assert.equal(resumeButton(view),undefined);
+  await view.api.recordRun(record(), {continuation:restored[1].continuation});
+  saved = JSON.parse(values.get(key)); assert.equal(saved.profile.neons,250);
+});
+
+test('older retirements, network retirements and incompatible checkpoints cannot be reactivated',async()=>{
+  const restored=[], view=boot(undefined,undefined,testResume(restored));
+  const options = {checkpoint};
+  await view.api.recordRun(record({abandoned:true}),options);
+  await view.api.recordRun(record());
+  view.tabs.partidas.onclick(); assert.equal(resumeButton(view),undefined);
+  await view.api.recordRun(record({abandoned:true,mode:'cloud'}),options);
+  assert.equal(resumeButton(view),undefined);
+  await view.api.recordRun(record({abandoned:true}),{checkpoint:{magic:0}});
+  assert.equal(resumeButton(view),undefined); assert.equal(restored.length,0);
+});
+
+test('signed-in resumption restores one exact newest withdrawal, and does not settle another online ticket',async()=>{
+  let id='first', submissions=0;
+  let rows=[];
+  const cloud={
+    status:()=>({configured:true,signedIn:true,name:id}), flightOwner:()=>id,
+    profile:async()=>({}), ranking:async()=>({time:[],score:[],eternity:[]}),
+    history:async()=>rows,
+    captureRun:()=>async x=>{submissions++; rows=[{...x,endedAt:new Date('2026-12-21T11:00:00Z').toISOString(),runReward:125},...rows];return {runReward:125};}
+  };
+  const restored=[], values=new Map();
+  let view=boot(values,cloud,testResume(restored));
+  await view.api.recordRun(record({abandoned:true}),{checkpoint});
+  view=boot(values,cloud,testResume(restored));
+  view.tabs.partidas.onclick(); await flush();
+  assert.match(view.body.text,/navegador, sin ranking ni más neones/);
+  resumeButton(view).onclick(); await flush();
+  assert.equal(restored.length,1);
+  await view.api.recordRun(record({time:421}), { continuation:restored[0].continuation });
+  assert.equal(rows[0].time,300); assert.equal(rows[0].abandoned,true); assert.equal(submissions,1);
+  view.tabs.partidas.onclick(); await flush();
+  assert.match(view.body.text,/DERROTA.*7:01.*Partida reanudada/); assert.equal(resumeButton(view),undefined);
+  id='second'; view.events['neon:account'](); await flush();
+  assert.doesNotMatch(view.body.text,/Partida reanudada/); assert.equal(resumeButton(view),undefined);
 });

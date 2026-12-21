@@ -94,8 +94,13 @@
         })();
         return ticket;
     }
-    async function run(result) {
+    async function unlockTon() {
         const issued = await ticket;
+        if (!issued || issued.uid !== session?.user?.id) throw Error('No hay una partida activa para guardar el aspecto.');
+        return rpc('neon_claim_ton_suit', { p_run: issued.id });
+    }
+    async function run(result, heldTicket = ticket) {
+        const issued = await heldTicket;
         if (!issued || issued.uid !== session?.user?.id) throw Error('No se pudo sincronizar el inicio de esta partida. No se publicó su resultado.');
         const int = (k) => Math.max(0, Math.floor(Number(result[k]) || 0));
         const params = { p_run: issued.id, p_time: int('time'), p_score: int('score'), p_kills: int('kills'), p_rifts: int('rifts'), p_mode: result.mode };
@@ -198,7 +203,8 @@
         };
     }
     window.NeonCloud = {
-        ready, status, beginRun, run, open, signIn, signUp, signOut, requestSupport,
+        ready, status, beginRun, run, unlockTon, open, signIn, signUp, signOut, requestSupport,
+        captureRun: () => { const held = ticket; return result => run(result, held); },
         history: () => rpc('neon_run_history'), flightOwner: () => session?.user?.id || null, profile: () => rpc('neon_profile'), setPrimaryWeapon: weapon => rpc('neon_primary_weapon', { p_weapon: weapon }), setAutoSkill: enabled => rpc('neon_auto_skill', { p_enabled: enabled }), buySkillExclusion: slot => rpc('neon_buy_skill_exclusion',{ p_slot: slot }), setSkillExclusion: (slot,skill) => rpc('neon_set_skill_exclusion',{ p_slot: slot, p_skill: skill }), buyTraining: item => rpc('neon_buy_training', { p_item: item }), selectStarter: (slot,id) => rpc('neon_select_starter', { p_slot: slot, p_skill: id }), buySuit: (slot,value) => rpc('neon_suit_buy', { p_slot: slot, p_value: value }), equipSuit: (slot,value) => rpc('neon_suit_equip', { p_slot: slot, p_value: value }), buy: item => rpc('neon_buy', { p_item: item }), equip: skin => rpc('neon_equip', { p_skin: skin }), claim: mission => rpc('neon_claim', { p_mission: mission }), ranking: () => rpc('neon_rankings', {}, false)
     };
 })();

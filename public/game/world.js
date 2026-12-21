@@ -49,16 +49,37 @@
   const hazard = o => o.type === 'sun' || o.type === 'wormhole';
   const HAZARD_BLOCK = 7, MAX_GRAVITY_RANGE = 186;
   const landmarks = [{ gx: -3, gy: -2, type: 'sun' }, { gx: 2, gy: 1, type: 'wormhole' }];
-  const TON_RANGE = 520, TON_RADIUS = 62, TON_PULL = 930;
-  // One signature per seed, well out of launch space, but discoverable on any run.
+  const STELLAR_TEST_SEED = 0x7fffffff; // Outside the random seed range.
   const TON_SITES = [[7,0], [5,5], [0,7], [-6,5], [-8,0], [-6,-6], [0,-8], [5,-6]];
-  const tonCell = seed => TON_SITES[hash(618, 40, seed) % TON_SITES.length];
-  const tonWell = seed => objectAt(...tonCell(seed), seed);
+  const stellar = Object.freeze({
+    ton618: { name: 'TON 618', r: 114, gravity: 700, pull: 930, color: '#ffc278', salt: 618, sites: TON_SITES },
+    betelgeuse: { name: 'Betelgeuse', r: 146, gravity: 660, pull: 625, color: '#ff7755', salt: 154, sites: [[13,1],[9,9],[-1,13],[-10,9],[-13,-1],[-9,-10],[1,-13],[9,-10]] },
+    sagittarius: { name: 'Sagitario A*', r: 122, gravity: 735, pull: 785, color: '#64ecfc', salt: 271, sites: [[18,-2],[13,13],[2,18],[-13,14],[-18,2],[-14,-13],[-2,-18],[14,-13]] }
+  });
+  const stellarCache = new Map(), stellarTypes = Object.keys(stellar);
+  function celestialSites(seed) {
+    if (stellarCache.has(seed)) return stellarCache.get(seed);
+    const sites = stellarTypes.map(type => {
+      const spec = stellar[type], [gx, gy] = seed === STELLAR_TEST_SEED && type === 'ton618'
+        ? [2,0] : spec.sites[hash(spec.salt, 40, seed) % spec.sites.length];
+      return {type,gx,gy};
+    });
+    stellarCache.set(seed, sites);
+    if (stellarCache.size > 40) stellarCache.delete(stellarCache.keys().next().value);
+    return sites;
+  }
+  const celestialDistance = (gx, gy, sites) => {
+    let best = Infinity;
+    for (const site of sites) best = Math.min(best, Math.max(Math.abs(gx - site.gx), Math.abs(gy - site.gy)));
+    return best;
+  };
+  const effectiveStellar = (seed, type) => seed === STELLAR_TEST_SEED && type === 'ton618'
+    ? { ...stellar[type], gravity: 441 } : stellar[type];
   // One potential well per 7×7 block, away from the mapped landmarks.
   function hazardType(gx, gy, seed) {
-    const [tonX, tonY] = tonCell(seed);
-    if (gx === tonX && gy === tonY) return 'ton618';
-    if (Math.abs(gx - tonX) <= 2 && Math.abs(gy - tonY) <= 2) return null;
+    const sites = celestialSites(seed);
+    for (const site of sites) if (gx === site.gx && gy === site.gy) return site.type;
+    if (celestialDistance(gx, gy, sites) <= 3) return null;
     for (const site of landmarks) if (site.gx === gx && site.gy === gy) return site.type;
     const bx = Math.floor(gx / HAZARD_BLOCK), by = Math.floor(gy / HAZARD_BLOCK);
     const roll = hash(bx, by, seed ^ 0x316ca74f);
@@ -83,25 +104,28 @@
   }
   function generateObject(gx, gy, seed, id) {
     if (launch(gx, gy)) return null;
-    const [tonX, tonY] = tonCell(seed), nearTon = Math.max(Math.abs(gx - tonX), Math.abs(gy - tonY));
+    const nearStellar = celestialDistance(gx, gy, celestialSites(seed));
     const h = hash(gx, gy, seed ^ 0x9de8d1), pick = h % 100;
     const ax = gx < 0 ? -1 - gx : gx, ay = gy < 0 ? -1 - gy : gy;
     const slot = ay <= 4 && ax <= 2 ? satelliteCell((gx < 0 ? 1 : 0) + (gy < 0 ? 2 : 0), seed) : null;
-    const isSatellite = firstSat(gx,gy) || (slot?.gx === gx && slot?.gy === gy) ||
-      ((ax >= 5 || ay >= 5) && nearTon > 2 && areaCandidate(gx,gy,seed,0x71fd549a,82) && !nextToWell(gx,gy,seed));
+    const isSatellite = firstSat(gx,gy) || (nearStellar > 0 && slot?.gx === gx && slot?.gy === gy) ||
+      ((ax >= 5 || ay >= 5) && nearStellar > 3 && areaCandidate(gx,gy,seed,0x71fd549a,82) && !nextToWell(gx,gy,seed));
     let type = isSatellite ? 'satellite' : hazardType(gx, gy, seed);
     if (!type && (ax > 1 || ay > 1)) {
       const wall = areaCandidate(gx,gy,seed,0x2def8f35,72,5), gas = areaCandidate(gx,gy,seed,0xb35c6a9c,88,4);
-      if ((wall || gas) && !nextToWell(gx,gy,seed)) type = wall ? 'wall' : 'gas';
+      if (nearStellar > 2 && (wall || gas) && !nextToWell(gx,gy,seed)) type = wall ? 'wall' : 'gas';
     }
-    type ||= nearTon > 1 && pick >= 5 && pick < 31 ? 'rock' : null;
+    type ||= nearStellar > 2 && pick >= 5 && pick < 31 ? 'rock' : null;
     if (!type) return null;
     let x = gx * CELL + 104 + ((h >>> 9) % 72), y = gy * CELL + 104 + ((h >>> 19) % 72);
     if (type === 'satellite') {
       if (firstSat(gx,gy)) { x = CELL + 86; y = 110; }
       return { id, type, x, y, r: 18, h, xp: 7 + (h >>> 15) % 5, heal: HEAL };
     }
-    if (type === 'ton618') return { id, type, x, y, r: TON_RADIUS, gravity: TON_RANGE, pull: TON_PULL, h };
+    if (Object.hasOwn(stellar, type)) {
+      const { name, r, gravity, pull, color } = effectiveStellar(seed, type);
+      return { id, type, x, y, r, gravity, pull, h, name, color, celestial: true };
+    }
     if (type === 'sun') return { id, type, x, y, r: 32, reach: 116 + ((h >>> 17) % 10), gravity: 176 + (h >>> 17) % 10, pull: 108, h };
     if (type === 'wormhole') return { id, type, x, y, r: 33, reach: 98 + (h >>> 17) % 9, gravity: 160 + (h >>> 17) % 9, pull: 144, h };
     if (type === 'gas' || type === 'wall') {
@@ -156,29 +180,47 @@
     });
     return speed;
   }
-  function tonAt(x, y, seed) {
-    const o = tonWell(seed);
-    return o?.type === 'ton618' && (x - o.x) ** 2 + (y - o.y) ** 2 <= o.r ** 2 ? o : null;
+  const distFrom = (x, y, o) => (x - o.x) ** 2 + (y - o.y) ** 2;
+  function celestialNear(x, y, seed, margin = 0, cleared, onlyType = null) {
+    let best = null, bestD = Infinity;
+    for (const { type, gx, gy } of celestialSites(seed)) {
+      if (onlyType && type !== onlyType) continue;
+      const o = objectAt(gx,gy,seed);
+      if (!o?.celestial || cleared?.has(o.id)) continue;
+      const d = distFrom(x, y, o);
+      const reach = margin === 0 ? o.r : o.gravity + margin;
+      if (d <= reach ** 2 && d < bestD) { best = o; bestD = d; }
+    }
+    return best;
   }
-  function applyTONGravity(p, dt, seed, maxVelocity = TON_PULL) {
+  function tonAt(x, y, seed) { return celestialNear(x, y, seed, 0, null, 'ton618') }
+  function celestialAt(x, y, seed, cleared) { return celestialNear(x, y, seed, 0, cleared) }
+  function celestialSignal(x, y, seed, cleared) {
+    const o = celestialNear(x, y, seed, 215, cleared);
+    if (!o) return null;
+    const angle = Math.atan2(o.y - y,o.x - x);
+    const arrow = ['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(angle / (TAU / 8)) + 8) % 8];
+    return { name: o.name, arrow, color: o.color };
+  }
+  function applyCelestialGravity(p, dt, seed, cleared, maxVelocity = Infinity, onlyType = null) {
     if (!(dt > 0) || p.hp <= 0) return;
-    const o = tonWell(seed);
-    if (o?.type !== 'ton618') return;
+    const o = celestialNear(p.x, p.y, seed, Number.EPSILON, cleared, onlyType);
+    if (!o) return;
     const dx = o.x - p.x, dy = o.y - p.y, d2 = dx * dx + dy * dy;
-    if (d2 < 1e-8 || d2 >= TON_RANGE ** 2) return;
-    const d = Math.sqrt(d2), depth = clamp((TON_RANGE - d) / (TON_RANGE - TON_RADIUS), 0, 1);
+    if (d2 < 1e-8 || d2 >= o.gravity ** 2) return;
+    const d = Math.sqrt(d2), depth = clamp((o.gravity - d) / (o.gravity - o.r), 0, 1);
     // Outer pull is escapable; at the horizon it wins against normal thrust.
-    const step = Math.min(d, Math.max(0, Math.min(maxVelocity, TON_PULL * depth ** 2)) * Math.min(dt, .1)) / d;
+    const step = Math.min(d, Math.max(0, Math.min(maxVelocity, o.pull * depth ** 2)) * Math.min(dt, .1)) / d;
     p.x += dx * step; p.y += dy * step;
   }
+  function applyTONGravity(p, dt, seed, maxVelocity) { applyCelestialGravity(p, dt, seed, null, maxVelocity, 'ton618') }
   function isHazard(x, y, r, seed) {
-    const ton = tonWell(seed);
-    if (ton?.type === 'ton618' && (x - ton.x) ** 2 + (y - ton.y) ** 2 < (r + TON_RANGE) ** 2) return true;
+    if (celestialNear(x, y, seed, r || Number.EPSILON)) return true;
     let inside = false;
     near(x, y, r + MAX_GRAVITY_RANGE, seed, o => { if (hazard(o) && (x - o.x) ** 2 + (y - o.y) ** 2 < (r + o.gravity) ** 2) inside = true });
     return inside;
   }
-  function applyGravity(p, dt, seed) {
+  function applyGravity(p, dt, seed, cleared) {
     if (!(dt > 0) || p.hp <= 0) return;
     near(p.x, p.y, MAX_GRAVITY_RANGE, seed, o => {
       if (!hazard(o)) return;
@@ -189,7 +231,7 @@
       const step = Math.min(d, o.pull * depth * depth * Math.min(dt, .1)) / d;
       p.x += dx * step; p.y += dy * step;
     });
-    applyTONGravity(p, dt, seed);
+    applyCelestialGravity(p, dt, seed, cleared);
   }
   function drawGravity(c, o, t) {
     const warm = o.type === 'sun';
@@ -424,12 +466,60 @@
     ellipseBand(r * 2.25, r * .61, 0, Math.PI, spin + .4, ['#ac3565a0','#d9564cca','#fa933ee0','#fdbe74eb']);
     ellipseBand(r * 1.79, r * .39, 0, Math.PI, spin, ['#d65249','#ff894f','#ffc278','#ffe7ac']);
     c.font = 'bold 15px monospace'; c.textAlign = 'center'; c.lineWidth = 4;
-    c.strokeStyle = '#090512'; c.strokeText('TON 618', Math.round(x), Math.round(y - r - 19));
-    c.fillStyle = '#ffe3b9'; c.fillText('TON 618', Math.round(x), Math.round(y - r - 19));
+    drawCelestialLabel(c, o);
+  }
+  function drawCelestialLabel(c, o, cleared) {
+    const {x,y,r,name,color}=o;
+    c.font='bold 17px monospace'; c.textAlign='center'; c.lineWidth=5; c.strokeStyle='#090512';
+    const label=name.toUpperCase()+(cleared?' · ESTABLE':'');
+    c.strokeText(label,Math.round(x),Math.round(y-r-23));
+    c.fillStyle=color; c.fillText(label,Math.round(x),Math.round(y-r-23));
+  }
+  function drawStellar(c, o, t) {
+    const { x, y, r, h, color }=o, hot=o.type==='betelgeuse';
+    const glow=c.createRadialGradient(x,y,r*.2,x,y,r*3.4);
+    glow.addColorStop(0,hot?'#ff8b426b':'#50ddff67');
+    glow.addColorStop(.4,hot?'#eb472f44':'#3e5be54d');
+    glow.addColorStop(1,'#13091a00');
+    rect(c,glow,x-r*3.4,y-r*3.4,r*6.8,r*6.8);
+    if(hot) {
+      // A giant red body, bright convection cells and a flame corona.
+      for(let i=0;i<38;i++) {
+        const a=i*TAU/38, swell=1+.28*Math.sin(i*1.59+t*1.6)+.09*Math.sin(t*5-i*2.7);
+        c.strokeStyle=i%3?'#ff5e3d99':'#ffd072b8'; c.lineWidth=4+i%4;
+        c.beginPath(); c.moveTo(x+Math.cos(a)*r*.85,y+Math.sin(a)*r*.85);
+        c.quadraticCurveTo(x+Math.cos(a+.13)*r*(.8+swell*.34),y+Math.sin(a+.13)*r*(.8+swell*.34),x+Math.cos(a+.28)*r,y+Math.sin(a+.28)*r); c.stroke();
+      }
+      pixelDisc(c,'#f1543c',x,y,r+3,4); pixelDisc(c,'#a3312c',x,y,r-4,5);
+      const inside=c.createRadialGradient(x-r*.28,y-r*.21,r*.08,x,y,r*.98);
+      inside.addColorStop(0,'#ffd56d'); inside.addColorStop(.47,'#fe8254'); inside.addColorStop(1,'#78162b00');
+      pixelDisc(c,inside,x,y,r-5,5);
+      for(let i=0;i<45;i++) {
+        const a=i*2.4+t*.12, d=(.20+((i*73%61)/100))*r, sz=(i%5+1)*3;
+        rect(c,i%3?'#641e42a0':'#ffb85daa',x+Math.cos(a)*d,y+Math.sin(a)*d,sz,Math.ceil(sz*.65));
+      }
+    } else {
+      // A polar jet and blue lensing identify it before the tiny black core appears.
+      for(let i=0;i<72;i++) {
+        const k=(i*.1234+t*.53)%1, d=r*(.72+3.3*k), spread=r*(.04+k*.16);
+        const j=(i%2?1:-1)*d;
+        rect(c,i%4?'#6c9dff68':'#aaf4ff',x+j*.48+Math.sin(i*2.4)*spread,y+j*.87,3+i%3,6+i%4);
+      }
+      for(let n=0;n<4;n++) {
+        c.beginPath(); c.ellipse(x,y,r*(1.13+n*.28),r*(.61+n*.22),.48,t*.56+n*.9,t*.56+n*.9+4.8);
+        c.strokeStyle=n%2?'#61daf39c':'#8181fbcc'; c.lineWidth=4-n*.6; c.stroke();
+      }
+      pixelDisc(c,color,x,y,r+3,4); pixelDisc(c,'#120b32',x,y,r-3,4); pixelDisc(c,'#020611',x,y,r-11,4);
+    }
+    for(let i=0;i<22;i++) {
+      const phase=(i*.618+t*.23)%1, d=r+(o.gravity-r)*(1-phase), a=i*2.4+t*.32+phase;
+      rect(c,hot?'#ff83566a':'#83ebff77',x+Math.cos(a)*d,y+Math.sin(a)*d,2+i%2,2);
+    }
+    drawCelestialLabel(c,o);
   }
   function createRun() {
     // Depletions live for the whole run, even after their map tiles are evicted.
-    const claimed = new Set(); let charges = new Map();
+    const claimed = new Set(), cleared = new Set(); let charges = new Map();
     function tick(dt, seed, players, { claim = () => {}, hurt = () => {} } = {}) {
       const next = new Map(), n = clamp(dt, 0, .1);
       const candidates = new Map();
@@ -467,12 +557,14 @@
     function points(cam, w, h, seed) {
       const items = [];
       visit(cam.x - MAX_GRAVITY_RANGE, cam.y - MAX_GRAVITY_RANGE, cam.x + w + MAX_GRAVITY_RANGE, cam.y + h + MAX_GRAVITY_RANGE, seed, o => {
-        if (!obstacle(o) && !claimed.has(o.id)) items.push(o)
+        if (!obstacle(o) && !o.celestial && !claimed.has(o.id)) items.push(o)
       });
-      const ton = tonWell(seed);
-      if (ton?.type === 'ton618' && !items.some(o => o.id === ton.id) &&
-          ton.x >= cam.x - TON_RANGE && ton.x <= cam.x + w + TON_RANGE &&
-          ton.y >= cam.y - TON_RANGE && ton.y <= cam.y + h + TON_RANGE) items.push(ton);
+      for (const {gx,gy} of celestialSites(seed)) {
+        const o=objectAt(gx,gy,seed);
+        if (!o?.celestial) continue;
+        const pad=o.gravity;
+        if (o.x >= cam.x-pad && o.x <= cam.x+w+pad && o.y >= cam.y-pad && o.y <= cam.y+h+pad) items.push(o);
+      }
       return items;
     }
     function draw(c, cam, w, h, seed, t) {
@@ -483,19 +575,26 @@
         if (hazard(o)) drawGravity(c, o, t);
         if (o.type === 'sun') drawSun(c, o, t);
         else if (o.type === 'wormhole') drawWormhole(c, o, t);
-        else if (o.type === 'ton618') drawTON(c, o, t);
+        else if (o.celestial) {
+          if (cleared.has(o.id)) {
+            c.save(); c.globalAlpha=.42; pixelDisc(c, '#18142c', o.x, o.y, o.r, 6);
+            drawCelestialLabel(c, o, true); c.restore();
+          } else if (o.type === 'ton618') drawTON(c, o, t);
+          else drawStellar(c, o, t);
+        }
         else if (o.type === 'gas') drawGas(c,o,t);
         else drawSatellite(c, o, t, Math.max(0, ...(charges.get(o.id)?.values() || [])) / HOLD);
       }
       c.restore();
     }
     function snapshot() {
-      return { claimed: [...claimed], charges: [...charges].map(([id, entries]) => [id, [...entries]]) };
+      return { claimed: [...claimed], cleared: [...cleared], charges: [...charges].map(([id, entries]) => [id, [...entries]]) };
     }
     function restore(serial) {
       const validId = id => typeof id === 'string' && /^-?\d+:-?\d+$/.test(id);
-      claimed.clear(); charges.clear();
+      claimed.clear(); charges.clear(); cleared.clear();
       if (!serial || !Array.isArray(serial.claimed) || !Array.isArray(serial.charges)) return;
+      for (const id of Array.isArray(serial.cleared) ? serial.cleared.slice(0,3) : []) if (validId(id)) cleared.add(id);
       for (const id of serial.claimed) if (validId(id)) claimed.add(id);
       for (const entry of serial.charges) {
         if (!Array.isArray(entry) || !validId(entry[0]) || !Array.isArray(entry[1]) || claimed.has(entry[0])) continue;
@@ -503,7 +602,13 @@
         if (pairs.length) charges.set(entry[0], new Map(pairs));
       }
     }
-    return { tick, draw, points, snapshot, restore };
+    return { tick, draw, points, snapshot, restore,
+      clearCelestial(o) { if (o?.celestial && typeof o.id === 'string') cleared.add(o.id); },
+      celestialAt(x,y,seed) { return celestialAt(x,y,seed,cleared); },
+      celestialSignal(x,y,seed) { return celestialSignal(x,y,seed,cleared); },
+      applyGravity(p,dt,seed) { applyGravity(p,dt,seed,cleared); },
+      applyCelestialGravity(p,dt,seed) { applyCelestialGravity(p,dt,seed,cleared); }
+    };
   }
   const SKY_RADIUS = 870;
   const skyPillars = Object.freeze([
@@ -564,7 +669,7 @@
       rect(c, '#eefbff', px - 3, py - 47, 6, 10);
     }
   }
-  const api = { CELL, HOLD, REACH, SKY_RADIUS, skyPillars, skySolid, resolveSky, drawSky, district, backgroundColor, satelliteCell, objectAt, solid, resolve, speedFactor, isHazard, applyGravity, applyTONGravity, tonAt, drawWorld, createRun };
+  const api = { CELL, HOLD, REACH, STELLAR_TEST_SEED, celestialSites, celestialAt, celestialSignal, applyCelestialGravity, SKY_RADIUS, skyPillars, skySolid, resolveSky, drawSky, district, backgroundColor, satelliteCell, objectAt, solid, resolve, speedFactor, isHazard, applyGravity, applyTONGravity, tonAt, drawWorld, createRun };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.NeonWorld = api;
 })();

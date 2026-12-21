@@ -11,11 +11,12 @@ a{color:#8cffdb} canvas{image-rendering:pixelated}
 <h1>Láminas de NEON SURVIVOR</h1>
 <p>Arte ampliado directamente desde los renderizadores del juego. Para regenerar los archivos del README, guarda cada lámina y sustituye su WebP.</p>
 <a id="best-download" download="bestiario.webp">Descargar bestiario</a>
-<canvas id="best" role="img" aria-label="Los tres jefes y los doce enemigos de NEON SURVIVOR"></canvas>
+<canvas id="best" role="img" aria-label="Seis jefes y veinte enemigos y minijefes de NEON SURVIVOR"></canvas>
 <a id="suits-download" download="taquilla.webp">Descargar lámina de taquilla</a>
 <canvas id="suits" role="img" aria-label="Los trajes, colores, estampados y perfiles del piloto"></canvas>
 <script src="../../public/game/mob-art.js"></script>
 <script src="../../public/game/boss-art.js"></script>
+<script src="../../public/game/darkness.js"></script>
 <script src="../../public/game/suits.js"></script>
 <script src="../../public/game/sprite-art.js"></script>
 <script>
@@ -76,45 +77,56 @@ function scan(c,x,y,w,col) {
   rect(c,x-w/2,y,w,1,col+'55'); rect(c,x-w/2,y-2,4,4,col+'97'); rect(c,x+w/2-4,y-2,4,4,col+'97');
 }
 function coverBest() {
-  const {cvs,c}=setup('best',846);
-  plate(c,cvs.height,'01','Bestiario del Vacío','Tres jefes, tres minijefes y nueve enemigos que cambian el ritmo de cada oleada.');
-  separator(c,170,'JEFES','01–03   /   RUPTURAS Y ESPEJO CELESTE');
+  const {cvs,c}=setup('best',1450);
+  plate(c,cvs.height,'01','Bestiario del Vacío','Rupturas, Espejo Celeste y encuentros estelares · 17 enemigos de oleada y tres minijefes.');
+  separator(c,170,'JEFES','01–06   /   RUPTURAS, ETERNIDAD Y CUERPOS CELESTES');
   const bosses=[
     ['guardian','Guardián del Horizonte','RUPTURA  /  ATAQUE FRONTAL','#ffa66d'],
     ['core','Núcleo del Vacío','RUPTURA  /  LÁSER Y PROYECTILES','#8debec'],
-    ['eternity','La Eternidad','JEFE FINAL  /  ESPEJO CELESTE','#f39fdb']
+    ['eternity','La Eternidad','JEFE FINAL  /  ESPEJO CELESTE','#f39fdb'],
+    ['ton618','La Oscuridad','TON 618  /  GRILLETES DE SOMBRA','#ae7cff'],
+    ['betelgeuse','Corazón de la Supernova','BETELGEUSE  /  LLAMARADAS','#ff7950'],
+    ['sagittarius','Serpiente del Centro Galáctico','SAGITARIO A*  /  VENENO DEL VACÍO','#5be3fb']
   ];
   {
-    const [w,X]=columns(bosses.length);
+    const [w,X]=columns(3);
     bosses.forEach(([key,name,detail,color],i)=>{
-      const x=X(i), y=196, h=226;
-      glowCard(c,x,y,w,h,color,{special:i===2,id:'B-'+(i+1),mark:i===2?'FINAL':''});
+      const x=X(i%3), y=196+Math.floor(i/3)*227, h=214;
+      const stellar=i>=3;
+      glowCard(c,x,y,w,h,color,{special:i>=2,id:'B-0'+(i+1),mark:i===2?'FINAL':stellar?'ESTELAR':''});
       const mid=x+w/2;
-      scan(c,mid,y+165,145,color);
-      if(!Art.drawBoss(c,key,mid,y+91,168)) throw Error('Sprite de jefe ausente: '+key);
-      text(c,name,mid,y+190,24,ink,740,'center');
-      mono(c,detail,mid,y+211,13,color,'center');
+      scan(c,mid,y+159,139,color);
+      if(stellar) {
+        const dark=window.NeonDarkness, boss=dark.create({type:key});
+        dark.drawBoss(c,{...boss,x:mid,y:y+(key==='sagittarius'?72:82)},2.3);
+      } else if(!Art.drawBoss(c,key,mid,y+82,156)) throw Error('Sprite de jefe ausente: '+key);
+      text(c,name,mid,y+183,key==='sagittarius'?20:23,ink,740,'center');
+      mono(c,detail,mid,y+202,12,color,'center');
     });
   }
-  separator(c,443,'RESTO DEL BESTIARIO','E-01–09   /   M-01–03');
+  separator(c,655,'ENEMIGOS DE OLEADA Y MINIJEFES','E-01–17   /   M-01–03');
   const enemies=[
     ['drone','Dron','#ff678e'],['runner','Corredor','#ff4fa6'],['tank','Tanque','#a481ff'],
     ['shooter','Tirador','#ffbd64'],['splitter','Divisor','#8ced7b'],['charger','Cargador','#ff7652'],
     ['sniper','Francotirador','#ffd576'],['leech','Sanguijuela','#6eeed9'],['warden','Centinela','#63abff'],
+    ['pincher','Pinza','#fa92ff'],['bomber','Bombardero','#ff9a42'],['venom','Venenoso','#b8f957'],
+    ['seeker','Rastreador','#83f2fb'],['miner','Minador','#ffcf73'],['arc','Arco','#aca8ff'],
+    ['harrier','Hostigador','#fc83ad'],['pulse','Pulsador hostil','#ff7291'],
     ['herald','Heraldo','#ff72bc'],['reaver','Segador','#ff9258'],['oracle','Oráculo','#aff5ff']
   ];
   {
-    const [w,X]=columns(6);
+    const [w,X]=columns(5);
     enemies.forEach(([key,name,color],i)=>{
-      const x=X(i%6), y=472+Math.floor(i/6)*157, h=146, elite=i>=9;
-      glowCard(c,x,y,w,h,color,{special:elite,id:elite?'M-0'+(i-8):'E-0'+(i+1),mark:elite?'MINIJEFE':''});
+      const x=X(i%5), y=687+Math.floor(i/5)*177, h=165, elite=i>=17, newMob=i>=9&&!elite;
+      const eid=String(i+1).padStart(2,'0');
+      glowCard(c,x,y,w,h,color,{special:elite,id:elite?'M-0'+(i-16):'E-'+eid,mark:elite?'MINIJEFE':newMob?'REFUERZO':''});
       const mid=x+w/2;
-      scan(c,mid,y+107,75,color);
-      if(!Art.drawMob(c,key,mid,y+66,i===8||elite?100:109)) throw Error('Sprite ausente: '+key);
-      text(c,name,mid,y+133,19,ink,720,'center');
+      scan(c,mid,y+121,83,color);
+      if(!Art.drawMob(c,key,mid,y+75,113)) throw Error('Sprite ausente: '+key);
+      text(c,name,mid,y+148,19,ink,720,'center');
     });
   }
-  mono(c,'ARTE ORIGINAL DEL JUEGO   /   SPRITES SIN SUAVIZADO',M,812,14,mist);
+  mono(c,'ARTE ORIGINAL DEL JUEGO   /   SPRITES SIN SUAVIZADO',M,1420,14,mist);
   return cvs;
 }
 function coverSuits() {

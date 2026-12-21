@@ -207,6 +207,72 @@ async function main() {
             console.log('OK: mobile-width telemetry, two persistent skill exclusions, TON victory, pause, withdrawal and flight history.');
             return;
         }
+        if (process.env.NEON_RESUME_TEST) {
+            await h.viewport(380,700);
+            const url='http://127.0.0.1:' + serverPort + '/';
+            const findResume=()=>h.js("!!document.querySelector('.flight-resume button')");
+            const history=()=>h.js("document.querySelector('[data-panel=partidas]').click()");
+            const pause=async()=>{ await h.key('Escape',true); await h.key('Escape',false); };
+            await h.visit(url);
+            await h.click('startBtn');
+            await h.js('window.__smokeFlight("injure")');
+            await pause();
+            const saved=await h.js("['pauseTime','pauseTaken','pauseDealt','pauseLevel'].map(id=>document.getElementById(id).textContent)");
+            await h.click('quitBtn');
+            assert.match(await h.js("document.querySelector('#rewardSummary').textContent"),/125/);
+            await h.visit(url); await history();
+            assert.ok(await findResume());
+            await h.js("document.querySelector('.flight-resume button').click()");
+            await until(()=>h.js("!document.querySelector('#game').classList.contains('hidden')"),'reanudar desde el historial');
+            assert.ok(await h.js("!document.querySelector('#pauseMenu').classList.contains('hidden')"));
+            assert.deepEqual(await h.js("['pauseTime','pauseTaken','pauseDealt','pauseLevel'].map(id=>document.getElementById(id).textContent)"),saved);
+            await h.click('quitBtn');
+            assert.match(await h.js("document.querySelector('#rewardSummary').textContent"),/\+0 NEONES/);
+            await h.click('menuBtn'); await history();
+            assert.ok(await findResume());
+            await h.js("document.querySelector('.flight-resume button').click()");
+            await until(()=>h.js("!document.querySelector('#game').classList.contains('hidden')"),'reanudar por segunda vez');
+            await h.js('window.__smokeKit("finish")');
+            assert.match(await h.js("document.querySelector('#rewardSummary').textContent"),/125/);
+            await h.click('menuBtn'); await history();
+            assert.equal(await h.js("document.querySelectorAll('.flight-card').length"),1);
+            assert.equal(await findResume(),false);
+            assert.equal(await h.js("document.querySelector('#wallet').textContent"),'250');
+            await h.click('localBtn');
+            const ton=await h.js('window.__smokeFlight("ton")');
+            assert.equal(ton?.boss,'LA OSCURIDAD');
+            await pause(); await h.click('quitBtn');
+            await h.visit(url); await history(); assert.ok(await findResume());
+            await h.js("document.querySelector('.flight-resume button').click()");
+            await until(()=>h.js("!document.querySelector('#game').classList.contains('hidden')"),'reanudar teclado compartido dentro de TON');
+            assert.match(await h.js("document.querySelector('#runMode').textContent"),/COOPERATIVO LOCAL/);
+            assert.match(await h.js("document.querySelector('#bossName').textContent"),/LA OSCURIDAD/);
+            assert.ok(await h.js("!document.querySelector('#pauseMenu').classList.contains('hidden')"));
+            assert.deepEqual(errors,[]);
+            console.log('OK: reload, solo/coop arena restored, identical telemetry, no extra reward or duplicate history.');
+            return;
+        }
+        if (process.env.NEON_STELLAR_TEST) {
+            const url = pathToFileURL(path.join(fixture,'public','index.html'));
+            url.searchParams.set('stellar-test','1');
+            await h.visit(url.href);
+            await h.viewport(1180,800);
+            await h.click('startBtn');
+            await until(async () => /TON 618 AL ESTE/.test(await text(h,'levelBanner')) ||
+                /TON 618/.test(await text(h,'portalHint')), 'pista de TON 618');
+            await h.key('KeyD',true);
+            await until(async () => /LA OSCURIDAD/.test(await text(h,'bossName')), 'llegada al TON de prueba conduciendo', 14000);
+            await h.key('KeyD',false);
+            await until(async () => /TON 618/.test(await text(h,'eternityStatus')), 'HUD de La Oscuridad');
+            if (process.env.NEON_STELLAR_SHOT) await h.shot(process.env.NEON_STELLAR_SHOT);
+            await h.key('Escape',true); await h.key('Escape',false);
+            await h.click('quitBtn');
+            await until(async () => /no modifica tu historial/.test(await text(h,'endText')), 'retirada de práctica no competitiva');
+            assert.deepEqual(errors,[]);
+            console.log('Práctica estelar file://: entrada real en TON 618 a dos cuadrantes y retirada sin recompensa.');
+            return;
+        }
+
         if (process.env.NEON_ETERNITY_TEST) {
             await h.viewport(1240,805);
             await h.visit('http://127.0.0.1:' + serverPort + '/');

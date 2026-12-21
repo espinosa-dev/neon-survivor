@@ -256,5 +256,75 @@
         bolts(p,c.lamp,[[-18,1],[-15,4],[-8,-2],[7,-2],[13,-2],[17,1],[-11,7],[8,13],[2,16]]);
     }
 
-    window.NeonMobArt = Object.freeze({ drone, runner, tank, shooter, splitter, charger, sniper, leech, warden, herald, reaver, oracle });
+    // Reinforcement silhouettes remain identifiable without relying on color.
+    function pincher(p) {
+        const c = hues.mauve;
+        for (const s of [-1, 1]) {
+            plate(p, mirror([[5,-2],[12,-18],[21,-16],[19,-10],[13,-11],[13,1],[9,9]],s),c.dark);
+            seam(p,c.light,s*12,-15,s*17,-14); bolts(p,c.lamp,[[s*18,-14],[s*9,4]]);
+        }
+        plate(p,[[0,-11],[7,-5],[8,8],[4,17],[-4,17],[-8,8],[-7,-5]],c.metal);
+        eye(p,0,-1,4,c); vents(p,-2,7,3,c.light,5);
+    }
+    function bomber(p) {
+        const c = hues.amber;
+        plate(p,[[-9,-19],[9,-19],[17,-12],[21,-2],[16,12],[9,19],[-9,19],[-16,12],[-21,-2],[-17,-12]],c.dark);
+        for (const s of [-1,1]) {
+            plate(p,mirror([[8,-11],[16,-10],[19,0],[13,13],[8,9]],s),c.metal);
+            vents(p,s>0?13:-16,-4,5,c.light,3);
+        }
+        node(p,0,-1,9,c); bolts(p,c.lamp,[[-5,-15],[5,-15],[-5,14],[5,14]]);
+        seam(p,'#ff553d',-6,13,6,13);
+    }
+    function venom(p) {
+        const c = make('#26382c','#5e8848','#b8f957','#f1ffb1');
+        plate(p,[[-7,-15],[7,-15],[11,-6],[8,11],[4,20],[-4,20],[-8,11],[-11,-6]],c.dark);
+        for(const s of [-1,1]) {
+            p.line(s*8,6,s*17,-1,OUT,5); seam(p,c.metal,s*8,6,s*17,-1);
+            node(p,s*15,-4,5,c); seam(p,c.light,s*13,1,s*10,8);
+        }
+        node(p,0,1,7,c); vents(p,-3,10,3,c.light,7);
+    }
+    function seeker(p) {
+        const c = hues.mint;
+        plate(p,[[0,-23],[5,-15],[7,-5],[17,7],[20,15],[11,12],[5,6],[3,17],[-3,17],[-5,6],[-11,12],[-20,15],[-17,7],[-7,-5],[-5,-15]],c.dark);
+        p.poly([[0,-21],[4,-12],[4,7],[0,13],[-4,7],[-4,-12]],c.metal);
+        for(const s of [-1,1]) { seam(p,c.light,s*5,1,s*15,11); bolts(p,c.lamp,[[s*16,11],[s*5,7]]); }
+        node(p,0,-3,4,c);
+    }
+    function miner(p) {
+        const c = hues.amber;
+        plate(p,[[-12,-14],[12,-14],[16,-4],[15,11],[8,17],[-8,17],[-15,11],[-16,-4]],STEEL);
+        for(const s of [-1,1]) {
+            plate(p,mirror([[10,-12],[17,-16],[22,-12],[22,9],[17,17],[12,14],[16,8],[16,-8]],s),c.dark);
+            for (const y of [-7,1,9]) bolts(p,c.light,[[s*19,y]]);
+        }
+        p.rect(-7,-8,15,19,OUT); node(p,0,0,6,c); seam(p,c.lamp,-5,-11,5,-11);
+    }
+    function arc(p) {
+        const c = hues.violet;
+        plate(p,[[-18,-20],[-6,-19],[4,-13],[9,-5],[4,4],[12,12],[21,12],[21,18],[12,21],[4,17],[-4,8],[-6,-2],[-1,-10],[-8,-15],[-19,-16]],c.dark);
+        p.poly([[-16,-18],[-7,-17],[3,-12],[6,-6],[2,1],[-1,-3],[0,-9],[-8,-14]],c.metal);
+        p.poly([[2,5],[9,14],[17,15],[18,18],[11,19],[5,15]],c.metal);
+        node(p,-1,-1,5,c); bolts(p,c.lamp,[[-14,-17],[-10,-16],[13,16],[16,16]]);
+    }
+    function harrier(p) {
+        const c = hues.rose;
+        for(const s of [-1,1]) {
+            plate(p,mirror([[3,-8],[13,-14],[21,-14],[19,-7],[12,0],[10,10],[4,9]],s),c.dark);
+            p.poly(mirror([[6,-6],[14,-12],[18,-12],[16,-6],[10,1],[7,4]],s),c.metal);
+            seam(p,c.light,s*8,11,s*8,19); seam(p,c.light,s*5,11,s*5,16);
+        }
+        plate(p,[[0,-19],[6,-9],[6,9],[3,15],[-3,15],[-6,9],[-6,-9]],c.metal);
+        eye(p,0,-5,2,c);
+    }
+    function pulse(p) {
+        const c = hues.ember;
+        plate(p,[[-9,-18],[9,-18],[15,-14],[19,-8],[19,8],[14,15],[8,19],[-8,19],[-15,14],[-19,8],[-19,-8],[-14,-15]],c.dark);
+        for(const [x,y] of [[0,-15],[-15,0],[15,0],[0,15]]) node(p,x,y,3,c);
+        p.ellipse(0,0,11,11,OUT); p.ellipse(0,0,9,9,c.metal); p.ellipse(0,0,7,7,c.dark); node(p,0,0,4,c);
+        bolts(p,c.light,[[-12,-12],[12,-12],[-12,12],[12,12]]);
+    }
+
+    window.NeonMobArt = Object.freeze({ drone, runner, tank, shooter, splitter, charger, sniper, leech, warden, pincher, bomber, venom, seeker, miner, arc, harrier, pulse, herald, reaver, oracle });
 })();

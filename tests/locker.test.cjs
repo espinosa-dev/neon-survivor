@@ -342,3 +342,36 @@ test('hangar skill exclusions unlock once in order, ignore locked or conflicting
     assert.deepEqual(Array.from(view.api.loadout().skillExclusions),[null,'starfall']);
     assert.equal(view.wallet.textContent,'0');
 });
+
+test('Horizonte Oscuro is victory-only, free, equippable and survives a reload', async () => {
+    const view = hangar({neons:9999});
+    const label = (root, name) => root.find(e=>e.tag==='button' && e.textContent===name);
+    const trophy = v => v.body.find(e=>e.tag==='article' && e.text.trimStart().startsWith('Horizonte Oscuro'));
+    view.triggers.shop.click();
+    assert.equal(trophy(view),undefined);
+    view.triggers.locker.click();
+    assert.equal(label(trophy(view),'Vence a La Oscuridad').disabled,true);
+    assert.equal(await view.api.unlockTonSkin(),true);
+    assert.equal(await view.api.unlockTonSkin(),false);
+    assert.equal(view.wallet.textContent,'9.999');
+    await label(trophy(view),'Equipar').click();
+    assert.equal(view.api.loadout().suit.helmet,'ton-darkness');
+    const saved=hangar({},null,view.values);
+    assert.equal(saved.api.loadout().skin,'ton-darkness');
+    assert.equal(saved.portraits.at(-1).visor,'ton-darkness');
+});
+
+test('server TON receipt adds the trophy to the signed-in pilot without changing guest storage', async () => {
+    let calls=0, pilot={neons: 17, skins:['default']};
+    const cloud={status:()=>({configured:true,signedIn:true}),flightOwner:()=> 'account-a',
+        ready:async()=>{},ranking:async()=>null,profile:async()=>pilot,
+        unlockTon:async()=>{calls++;return pilot={...pilot,skins:['default','ton-darkness']}}};
+    const view=hangar({neons:42},cloud);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(await view.api.unlockTonSkin(),true);
+    assert.equal(await view.api.unlockTonSkin(),false);
+    assert.equal(calls,1);
+    assert.equal(view.wallet.textContent,'17');
+    assert.equal(JSON.parse(view.values.get(key)).profile.neons,42);
+    assert.equal(JSON.parse(view.values.get(key)).profile.skins,undefined);
+});

@@ -35,7 +35,7 @@ test('ship attacks are telegraphed and phase progression leaves dodge time', () 
         for (let k = 0; k < 3; k++) {
             const a = S.plan(id, 0, k), b = S.plan(id, 2, k);
             moves.add(a.id);
-            assert.ok(b.windup >= .65 && b.windup < a.windup);
+            assert.ok(b.windup >= .56 && b.windup < a.windup && a.windup <= 1.01);
             assert.ok(b.recovery > 1);
             if (['ring', 'fan'].includes(a.shape)) {
                 const b = S.pattern(a, .6);
@@ -47,13 +47,16 @@ test('ship attacks are telegraphed and phase progression leaves dodge time', () 
     }
 });
 
-test('only the green laser applies three seconds of corrosion, with exact partial ticks', () => {
+test('the green beam keeps three seconds of corrosion; poison spores carry their own weaker effect', () => {
     const a = S.plan('verdigris', 2, 0);
     assert.equal(a.shape, 'beam');
     const start = S.statusForHit(a);
     assert.equal(start.seconds, 3);
     assert.equal(start.color, '#72ff73');
     assert.equal(S.statusForHit(S.plan('abyss', 2, 1)), null);
+    const spores = S.plan('verdigris', 2, 1);
+    assert.ok(S.pattern(spores, 0).every(b => b.status?.label === 'VENENO' && b.status.seconds === 2));
+    assert.equal(S.tickStatus(S.statusForHit(spores), 5).damage, 6);
     const partial = S.tickStatus(start, 2.5);
     assert.equal(partial.status.remaining, .5);
     assert.equal(partial.damage, 10);

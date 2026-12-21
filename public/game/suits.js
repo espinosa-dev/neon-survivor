@@ -9,7 +9,8 @@
         void: { name: 'Vacío', hex: '#c98fc2' },
         aurora: { name: 'Aurora', hex: '#6ed8b2' },
         eclipse: { name: 'Eclipse', hex: '#7988b7' },
-        holiday: { name: 'Nochebuena', hex: '#df524f' }
+        holiday: { name: 'Nochebuena', hex: '#df524f' },
+        'ton-darkness': { name: 'Horizonte Oscuro', hex: '#7d57a4' }
     });
     const patterns = Object.freeze({
         none: { name: 'Liso', price: 0 },
