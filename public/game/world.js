@@ -253,16 +253,32 @@
       if (q) rect(c, col, x - q, y + dy, q * 2, step)
     }
   }
+  // Visual scale is intentionally independent of all world/entry radii.
+  const TERRAIN_ART_SCALE = 1.16, ROCK_ART_MARGIN = 152;
   function rock(c, o, x, y) {
-    const { r, h } = o, p = district(o.x, o.y), size = o.planet ? 3 : 4;
+    const { h } = o, r = Math.round(o.r * TERRAIN_ART_SCALE), p = district(o.x, o.y), size = o.type === 'wall' ? 4 : 3;
+    const dark = o.planet ? '#2e4562' : '#27304a';
+    const face = o.planet ? '#8296b5' : '#788396';
+    const shine = o.planet ? '#c1d9e3' : '#cdd5dc';
     pixelDisc(c, '#060a1488', x + 4, y + 5, r + size, size);
     for (let dy = -r; dy < r; dy += size) {
       const h1 = hash(h, dy, 71), limit = Math.floor(Math.sqrt(Math.max(0, r * r - (dy + size / 2) ** 2)) / size) * size;
       const q = o.planet ? limit : Math.max(0, limit - h1 % 3 * size);
       if (!q) continue;
-      rect(c, p.edge, x - q, y + dy, q * 2, size);
-      if (q > 5) rect(c, o.planet && h1 % 5 === 0 ? '#a695a4' : '#8291a3', x - q, y + dy, Math.max(2, q - h1 % 6), size);
-      if (q > 14 && h1 % 3 === 0) rect(c, '#c7ccd5', x - q + 2, y + dy, 6 + h1 % 8, size);
+      rect(c, dark, x - q, y + dy, q * 2, size);
+      rect(c, p.edge, x - q, y + dy, Math.floor(q * 1.78), size);
+      if (q > 5) rect(c, o.planet && (dy + r) % 17 < 6 ? '#a695a4' : face, x - q + 2, y + dy, Math.max(2, Math.floor(q * (1.35 - .28 * dy / r)) - h1 % 6), size);
+      if (q > 11 && h1 % 3 === 0) rect(c, shine, x - q + 2, y + dy, 4 + h1 % 9, size);
+    }
+    // Sparse mineral seams and offset crater rims add texture to the baked sprite.
+    for (let i=0,n=o.planet?12:o.type==='wall'?5:9;i<n;i++) {
+      const k=hash(h,i,539), a=(k%6283)/1000, d=(.12+(k>>>13)%57/100)*r,
+        px=x+Math.cos(a)*d, py=y+Math.sin(a)*d, cr=2+(k>>>19)%Math.max(3,Math.floor(r*.17));
+      if (i%3===0) {
+        pixelDisc(c,shine,px-1,py-1,cr+1,2); pixelDisc(c,dark,px+1,py+1,cr,2);
+      } else {
+        rect(c,i%2?shine:p.light,px,py,2+cr,2); rect(c,dark,px+2,py+2,cr+2,2);
+      }
     }
     if (o.planet) {
       c.save(); c.translate(x, y); c.rotate(-.27); c.strokeStyle = p.edge; c.lineWidth = 6;
@@ -275,7 +291,7 @@
     // Overlapping beveled rocks and continuous rubble behind, matching the collision capsule.
     for (let i=0;i<13;i++) {
       const t = i / 6 - 1;
-      pixelDisc(c,'#222d43',x + o.dx * t,y + o.dy * t,o.r + 1,3);
+      pixelDisc(c,'#222d43',x + o.dx * t,y + o.dy * t,o.r + 3,3);
     }
     for (let i=0;i<9;i++) {
       const k = hash(o.h,i,429), t = i / 4 - 1, r = o.r - k % 5 + (i % 3 === 0 ? 1 : 0);
@@ -333,11 +349,12 @@
   }
   const rockSprites = new Map();
   function drawFloatingRocks(c, px, py, w, h, seed, t) {
-    visit(px - MAX_SOLID_RANGE, py - MAX_SOLID_RANGE, px + w + MAX_SOLID_RANGE, py + h + MAX_SOLID_RANGE, seed, o => {
+    visit(px - ROCK_ART_MARGIN, py - ROCK_ART_MARGIN, px + w + ROCK_ART_MARGIN, py + h + ROCK_ART_MARGIN, seed, o => {
       if (!obstacle(o)) return;
-      const halfX = Math.ceil(o.type === 'wall' ? Math.abs(o.dx) + o.r + 10 : o.r * 1.44 + 10);
-      const halfY = Math.ceil(o.type === 'wall' ? Math.abs(o.dy) + o.r + 10 : o.r * 1.10 + 10);
-      if (o.x + halfX < px || o.x - halfX > px + w || o.y + halfY < py || o.y - halfY > py + h) return;
+      const artR = o.r * TERRAIN_ART_SCALE;
+      const halfX = Math.ceil(o.type === 'wall' ? Math.abs(o.dx) + artR + 12 : artR * (o.planet ? 1.35 : 1) + 12);
+      const halfY = Math.ceil(o.type === 'wall' ? Math.abs(o.dy) + artR + 12 : artR + 12);
+      if (o.x + halfX + 2 < px || o.x - halfX - 2 > px + w || o.y + halfY + 2 < py || o.y - halfY - 2 > py + h) return;
       const key = seed + ':' + o.id, phase = o.h % 365 * Math.PI / 180;
       let sprite = rockSprites.get(key);
       if (sprite) rockSprites.delete(key);
@@ -368,24 +385,34 @@
     }
     drawFloatingRocks(c, px, py, w, h, seed, t);
   }
-  function drawSun(c, o, t) {
-    const { x, y, r, reach } = o, wobble = Math.sin(t * 2 + o.h % 11);
-    const aura = c.createRadialGradient(x, y, r * .45, x, y, reach);
-    aura.addColorStop(0, '#ff751660'); aura.addColorStop(.7, '#ec4d2030'); aura.addColorStop(1, '#eb3b1a00');
-    rect(c, aura, x - reach, y - reach, reach * 2, reach * 2);
-    c.strokeStyle = '#ff714966'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, reach - 1, 0, TAU); c.stroke();
-    for (let i = 0; i < 10; i++) {
-      const a = i * TAU / 10 + t * .1, d = r + 3 + (i % 2) * 7 + wobble * 3;
-      rect(c, i % 2 ? '#d84636' : '#ffae4a', x + Math.cos(a) * d - 2, y + Math.sin(a) * d - 2, 6, 6);
+  function drawStarSkin(c,x,y,r,h,hot,low){
+    const colours=hot?['#aa2c34','#e14c39','#ff8a45','#ffd46d','#fff3b1']:['#7c293e','#cd464e','#ff8050','#ffb76a','#ffeaaa'];
+    const step=r>75?5:3;
+    pixelDisc(c,colours[0],x,y,r+3,step);
+    for(let i=0;i<4;i++){
+      const q=1-i*.17; pixelDisc(c,colours[i+1],x-r*i*.073,y-r*i*.074,r*q,step);
     }
-    pixelDisc(c, '#9b2b32', x, y, r + 4); pixelDisc(c, '#f76c31', x, y, r);
-    pixelDisc(c, '#ffbc55', x - 4, y - 3, r - 6); pixelDisc(c, '#ffe894', x - 8, y - 7, r - 13);
-    for (let i = 0; i < 6; i++) {
-      const h = hash(o.h, i), dx = (h % 24) - 12, dy = (h >>> 13) % 26 - 13;
-      rect(c, i % 2 ? '#ffa843' : '#fff3aa', x + dx, y + dy, 3 + h % 5, 3);
+    for(let i=0,n=low?13:r>75?37:22;i<n;i++){
+      const k=hash(h,i,203), a=(k%6283)/1000,d=(.16+(k>>>15)%62/100)*r;
+      const px=x+Math.cos(a)*d,py=y+Math.sin(a)*d,span=Math.max(2,Math.round(r*.05)+(k>>>19)%5);
+      rect(c,i%3?colours[1]+'88':colours[4]+'c4',px,py,span*2,span);
+      if(i%4===0) rect(c,colours[3]+'b0',px+span,py-span,span*2,span);
     }
   }
-  function drawWormhole(c, o, t) {
+  function drawSun(c, o, t, low) {
+    const { x, y, reach } = o, r = o.r * TERRAIN_ART_SCALE, wobble = Math.sin(t * 2 + o.h % 11);
+    const aura = c.createRadialGradient(x, y, r * .42, x, y, reach);
+    aura.addColorStop(0, '#ff751660'); aura.addColorStop(.7, '#ec4d2030'); aura.addColorStop(1, '#eb3b1a00');
+    rect(c, aura, x - reach, y - reach, reach * 2, reach * 2);
+    c.strokeStyle = '#ff71498c'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, reach, 0, TAU); c.stroke();
+    for(let i=0,n=low?11:21;i<n;i++){
+      const a=i*TAU/n+t*.08,d=r+3+i%3*3+wobble*3, px=x+Math.cos(a)*d,py=y+Math.sin(a)*d;
+      rect(c,i%2?'#e6534a':'#ffa844',px-2,py-2,5+i%3,4);
+      if(!low&&i%3===0) rect(c,'#ffe19b',px,py,3,2);
+    }
+    drawStarSkin(c,x,y,r,o.h,true,low);
+  }
+  function drawWormhole(c, o, t, low) {
     const { x, y, reach } = o, spin = t * .8 + o.h % 7;
     const aura = c.createRadialGradient(x, y, 10, x, y, reach);
     aura.addColorStop(0, '#648bff44'); aura.addColorStop(.58, '#435bdb30'); aura.addColorStop(1, '#4b40db00');
@@ -393,19 +420,22 @@
     c.strokeStyle = '#9b8cff99'; c.lineWidth = 2;
     for (let i = 0; i < 10; i++) {
       const a = i * TAU / 10 + spin * .14;
-      c.beginPath(); c.arc(x, y, reach - 1, a, a + .31); c.stroke();
+      c.beginPath(); c.arc(x, y, reach, a, a + .31); c.stroke();
     }
-    pixelDisc(c, '#271d5d', x, y, o.r + 5);
-    pixelDisc(c, '#151030', x, y, o.r - 3);
+    const r=o.r*TERRAIN_ART_SCALE;
+    pixelDisc(c, '#271d5d', x, y, r + 5);
+    pixelDisc(c, '#393478', x, y, r + 1);
+    pixelDisc(c, '#151030', x, y, r - 3);
     for (let arm = 0; arm < 3; arm++) {
-      for (let i = 0; i < 22; i++) {
-        const a = spin + i * .23 + arm * TAU / 3, d = 43 - i * 1.53;
+      for (let i = 0; i < 22; i += low ? 2 : 1) {
+        const a = spin + i * .23 + arm * TAU / 3, d = (43 - i * 1.53) * TERRAIN_ART_SCALE;
         const size = i > 14 ? 3 : 5, xp = x + Math.cos(a) * d, yp = y + Math.sin(a) * d;
         rect(c, ['#615deb', '#4bc8ff', '#d2acff'][arm], xp - size / 2, yp - size / 2, size, size);
         if (i % 5 === 0) rect(c, '#d6f1ff', xp, yp, 2, 2);
       }
     }
-    pixelDisc(c, '#09091a', x, y, 9);
+    pixelDisc(c, '#422c76', x, y, 13);
+    pixelDisc(c, '#09091a', x, y, 10);
   }
   function drawSatellite(c, o, t, charge) {
     const { x, y } = o;
@@ -415,6 +445,7 @@
     if (charge > 0) {
       c.lineWidth = 6; c.strokeStyle = '#a4ffcf'; c.beginPath(); c.arc(x, y, REACH, -Math.PI / 2, -Math.PI / 2 + TAU * charge); c.stroke();
     }
+    c.save(); c.translate(x,y); c.scale(1.15,1.15); c.translate(-x,-y);
     const yb = y + Math.round(Math.sin(t * 3 + o.h % 7) * 2);
     rect(c, '#080d1a', x - 27, yb - 7, 54, 15);
     rect(c, '#467bdb', x - 24, yb - 5, 13, 11); rect(c, '#467bdb', x + 11, yb - 5, 13, 11);
@@ -426,6 +457,8 @@
     rect(c, '#122b42', x - 5, yb - 6, 10, 4); rect(c, '#21465f', x - 5, yb + 3, 10, 4);
     rect(c, Math.sin(t * 5) > 0 ? '#aaffd6' : '#329c89', x + 4, yb + 3, 4, 4);
     rect(c, '#7394ad', x - 1, yb - 16, 2, 7); rect(c, '#d3eff5', x - 4, yb - 17, 7, 3);
+    rect(c, '#f4fbff', x - 7, yb - 7, 9, 2); rect(c, '#69859d', x - 7, yb + 6, 12, 2);
+    c.restore();
     {
       const msg = charge > 0 ? 'RECLAMANDO ' + Math.floor(charge * 100) + '%' : 'SATÉLITE · XP + VIDA';
       c.font = 'bold 13px monospace'; c.textAlign = 'center'; c.lineWidth = 3;
@@ -433,15 +466,15 @@
       c.fillStyle = '#b8ffdf'; c.fillText(msg, Math.round(x), Math.round(y - REACH - 10));
     }
   }
-  function drawTON(c, o, t) {
-    const { x, y, r } = o, spin = t * .55 + o.h % 11;
+  function drawTON(c, o, t, low) {
+    const { x, y, r: entry } = o, r = entry * TERRAIN_ART_SCALE, spin = t * .55 + o.h % 11;
     const glow = c.createRadialGradient(x, y, r, x, y, r * 2.85);
     glow.addColorStop(0, '#ffb05864'); glow.addColorStop(.36, '#ff562235');
     glow.addColorStop(.74, '#b6337c16'); glow.addColorStop(1, '#6131ba00');
     rect(c, glow, x - r * 3, y - r * 3, r * 6, r * 6);
     // High orbital streamlines mark the actual pull without another radar ring.
     const tilt = -.31, tx = Math.cos(tilt), ty = Math.sin(tilt);
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 36; i += low ? 2 : 1) {
       const phase = ((t * (.10 + i % 3 * .013) + i * .618034) % 1 + 1) % 1;
       const a = i * 2.399963 + spin * (1 + phase * .6), d = r + (o.gravity - r) * (1 - phase);
       const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d, trail = 4 + phase * 10;
@@ -450,7 +483,7 @@
     }
     // Rear accretion arcs, opaque event horizon, then foreground arcs.
     const ellipseBand = (rx, ry, from, to, phase, colors) => {
-      for (let i = 0; i < 52; i++) {
+      for (let i = 0; i < 52; i += low ? 2 : 1) {
         const a = from + (to - from) * i / 51, wobble = 1 + .035 * Math.sin(a * 5 + phase);
         const u = Math.cos(a) * rx * wobble, v = Math.sin(a) * ry;
         const k = ((Math.floor(a * 21 - phase * 7) % colors.length) + colors.length) % colors.length;
@@ -461,22 +494,31 @@
     ellipseBand(r * 1.72, r * .35, Math.PI, TAU, spin, ['#f87643','#ffb663','#ffedb9','#d44850']);
     pixelDisc(c, '#ff79468d', x, y, r + 5, 4);
     pixelDisc(c, '#ffc477', x, y, r + 2, 3);
-    pixelDisc(c, '#090612', x, y, r - 1, 3);
-    pixelDisc(c, '#030208', x, y, r - 5, 3);
+    pixelDisc(c, '#1b1024', x, y, r - 1, 3);
+    pixelDisc(c, '#0f0a19', x, y, entry + 5, 3);
+    pixelDisc(c, '#030208', x, y, entry - 1, 3);
     ellipseBand(r * 2.25, r * .61, 0, Math.PI, spin + .4, ['#ac3565a0','#d9564cca','#fa933ee0','#fdbe74eb']);
     ellipseBand(r * 1.79, r * .39, 0, Math.PI, spin, ['#d65249','#ff894f','#ffc278','#ffe7ac']);
-    c.font = 'bold 15px monospace'; c.textAlign = 'center'; c.lineWidth = 4;
+    drawEntry(c,o);
     drawCelestialLabel(c, o);
   }
+  function drawEntry(c,o){
+    // A compact four-quadrant safety mark: only this radius starts an encounter.
+    const { x,y,r }=o;
+    c.lineWidth=2; c.strokeStyle='#fffae7b5';
+    for(let i=0;i<4;i++){
+      const a=(i+.44)*TAU/4; c.beginPath(); c.arc(x,y,r,a-.14,a+.14); c.stroke();
+    }
+  }
   function drawCelestialLabel(c, o, cleared) {
-    const {x,y,r,name,color}=o;
+    const {x,y,name,color}=o, r=o.r*TERRAIN_ART_SCALE;
     c.font='bold 17px monospace'; c.textAlign='center'; c.lineWidth=5; c.strokeStyle='#090512';
     const label=name.toUpperCase()+(cleared?' · ESTABLE':'');
     c.strokeText(label,Math.round(x),Math.round(y-r-23));
     c.fillStyle=color; c.fillText(label,Math.round(x),Math.round(y-r-23));
   }
-  function drawStellar(c, o, t) {
-    const { x, y, r, h, color }=o, hot=o.type==='betelgeuse';
+  function drawStellar(c, o, t, low) {
+    const { x, y, h, color }=o, r=o.r*TERRAIN_ART_SCALE, hot=o.type==='betelgeuse';
     const glow=c.createRadialGradient(x,y,r*.2,x,y,r*3.4);
     glow.addColorStop(0,hot?'#ff8b426b':'#50ddff67');
     glow.addColorStop(.4,hot?'#eb472f44':'#3e5be54d');
@@ -484,23 +526,16 @@
     rect(c,glow,x-r*3.4,y-r*3.4,r*6.8,r*6.8);
     if(hot) {
       // A giant red body, bright convection cells and a flame corona.
-      for(let i=0;i<38;i++) {
+      for(let i=0;i<38;i+=low?2:1) {
         const a=i*TAU/38, swell=1+.28*Math.sin(i*1.59+t*1.6)+.09*Math.sin(t*5-i*2.7);
         c.strokeStyle=i%3?'#ff5e3d99':'#ffd072b8'; c.lineWidth=4+i%4;
         c.beginPath(); c.moveTo(x+Math.cos(a)*r*.85,y+Math.sin(a)*r*.85);
         c.quadraticCurveTo(x+Math.cos(a+.13)*r*(.8+swell*.34),y+Math.sin(a+.13)*r*(.8+swell*.34),x+Math.cos(a+.28)*r,y+Math.sin(a+.28)*r); c.stroke();
       }
-      pixelDisc(c,'#f1543c',x,y,r+3,4); pixelDisc(c,'#a3312c',x,y,r-4,5);
-      const inside=c.createRadialGradient(x-r*.28,y-r*.21,r*.08,x,y,r*.98);
-      inside.addColorStop(0,'#ffd56d'); inside.addColorStop(.47,'#fe8254'); inside.addColorStop(1,'#78162b00');
-      pixelDisc(c,inside,x,y,r-5,5);
-      for(let i=0;i<45;i++) {
-        const a=i*2.4+t*.12, d=(.20+((i*73%61)/100))*r, sz=(i%5+1)*3;
-        rect(c,i%3?'#641e42a0':'#ffb85daa',x+Math.cos(a)*d,y+Math.sin(a)*d,sz,Math.ceil(sz*.65));
-      }
+      drawStarSkin(c,x,y,r,h,false,low);
     } else {
       // A polar jet and blue lensing identify it before the tiny black core appears.
-      for(let i=0;i<72;i++) {
+      for(let i=0;i<72;i+=low?2:1) {
         const k=(i*.1234+t*.53)%1, d=r*(.72+3.3*k), spread=r*(.04+k*.16);
         const j=(i%2?1:-1)*d;
         rect(c,i%4?'#6c9dff68':'#aaf4ff',x+j*.48+Math.sin(i*2.4)*spread,y+j*.87,3+i%3,6+i%4);
@@ -509,12 +544,15 @@
         c.beginPath(); c.ellipse(x,y,r*(1.13+n*.28),r*(.61+n*.22),.48,t*.56+n*.9,t*.56+n*.9+4.8);
         c.strokeStyle=n%2?'#61daf39c':'#8181fbcc'; c.lineWidth=4-n*.6; c.stroke();
       }
-      pixelDisc(c,color,x,y,r+3,4); pixelDisc(c,'#120b32',x,y,r-3,4); pixelDisc(c,'#020611',x,y,r-11,4);
+      pixelDisc(c,'#3f64a3',x,y,r+7,4); pixelDisc(c,color,x,y,r+2,4);
+      pixelDisc(c,'#232b50',x,y,r-3,4); pixelDisc(c,'#120b32',x,y,o.r+4,4);
+      pixelDisc(c,'#020611',x,y,o.r-2,4);
     }
-    for(let i=0;i<22;i++) {
+    for(let i=0;i<22;i+=low?2:1) {
       const phase=(i*.618+t*.23)%1, d=r+(o.gravity-r)*(1-phase), a=i*2.4+t*.32+phase;
       rect(c,hot?'#ff83566a':'#83ebff77',x+Math.cos(a)*d,y+Math.sin(a)*d,2+i%2,2);
     }
+    drawEntry(c,o);
     drawCelestialLabel(c,o);
   }
   function createRun() {
@@ -567,20 +605,20 @@
       }
       return items;
     }
-    function draw(c, cam, w, h, seed, t) {
+    function draw(c, cam, w, h, seed, t, low = false) {
       c.save();
       for (const o of points(cam, w, h, seed)) {
         const reach = o.gravity || Math.max(REACH + 28, o.r);
         if (o.x + reach < cam.x || o.x - reach > cam.x + w || o.y + reach < cam.y || o.y - reach > cam.y + h) continue;
         if (hazard(o)) drawGravity(c, o, t);
-        if (o.type === 'sun') drawSun(c, o, t);
-        else if (o.type === 'wormhole') drawWormhole(c, o, t);
+        if (o.type === 'sun') drawSun(c, o, t, low);
+        else if (o.type === 'wormhole') drawWormhole(c, o, t, low);
         else if (o.celestial) {
           if (cleared.has(o.id)) {
             c.save(); c.globalAlpha=.42; pixelDisc(c, '#18142c', o.x, o.y, o.r, 6);
             drawCelestialLabel(c, o, true); c.restore();
-          } else if (o.type === 'ton618') drawTON(c, o, t);
-          else drawStellar(c, o, t);
+          } else if (o.type === 'ton618') drawTON(c, o, t, low);
+          else drawStellar(c, o, t, low);
         }
         else if (o.type === 'gas') drawGas(c,o,t);
         else drawSatellite(c, o, t, Math.max(0, ...(charges.get(o.id)?.values() || [])) / HOLD);

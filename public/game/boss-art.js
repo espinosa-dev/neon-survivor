@@ -99,9 +99,12 @@
     }
 
     function eternity(p) {
-        const ink = '#0c0b10', deep = '#201824', iron = '#3e3245', ash = '#736274',
-            ivory = '#cabbad', white = '#fff1db', scar = '#a5244b', red = '#ff4b57';
+        const ink = '#0c0a18', deep = '#201824', iron = '#514058', ash = '#978099',
+            ivory = '#e6caaa', white = '#fff7df', scar = '#b32550', red = '#ff5b67';
+        const brass='#ed9b69', socket='#2c1f3a';
         // A broken hour dial and a long ceremonial mask: no insect anatomy.
+        // Outer hour-dial bezel: charcoal frame, alternating brass and scarred wedges.
+        p.poly([[-33,-39],[33,-39],[43,-28],[47,-14],[47,14],[38,31],[22,42],[-22,42],[-38,31],[-47,14],[-47,-14],[-43,-28]],ink);
         p.ellipse(0,-4,43,38,ink);
         p.ellipse(0,-5,40,35,iron);
         p.ellipse(0,-4,35,31,deep);
@@ -113,6 +116,7 @@
             const x2 = Math.round(Math.cos(theta)*31), y2 = -5 + Math.round(Math.sin(theta)*27);
             p.line(x, y, x2, y2, i%3 === 0 ? scar : ash, i%3 === 0 ? 3 : 1);
             if (i%2 === 0) p.dot(x, y, i%3 === 0 ? red : ivory);
+            if(i%3===0){const u=Math.round(Math.cos(theta)*41),v=-5+Math.round(Math.sin(theta)*36);p.rect(u-1,v-1,3,3,brass);p.dot(u,v,white);}
         }
         for(const s of [-1,1]) {
             const x = n => s*n;
@@ -133,6 +137,7 @@
             p.dot(x(37),27,white); p.dot(x(23),38,scar);
             p.line(x(25),40,x(22),45,deep,2); p.dot(x(22),46,red);
         }
+        for(const s of [-1,1]){p.line(s*24,-12,s*34,-4,socket,4);p.line(s*24,9,s*32,15,brass,2);p.rect(s===1?29:-33,0,4,3,red);}
         // Heavy stepped carapace, inset fractures and a horizontal time-slit.
         p.poly([[0,-45],[11,-38],[17,-25],[17,-14],[26,-4],[19,9],[13,21],[9,34],[0,46],[-9,34],[-13,21],[-19,9],[-26,-4],[-17,-14],[-17,-25],[-11,-38]],ink);
         p.poly([[0,-42],[9,-36],[15,-24],[12,-14],[22,-4],[16,6],[9,19],[7,31],[0,42],[-7,31],[-10,18],[-16,6],[-22,-4],[-13,-14],[-15,-24],[-9,-36]],iron);
@@ -143,8 +148,10 @@
         p.line(-13,-5,-5,-2,red,2); p.line(5,-2,13,-5,red,2);
         p.rect(-3,-2,7,3,red); p.rect(-1,-1,3,2,white);
         p.line(-6,13,-4,22,ivory,2); p.line(6,13,4,22,ash,2);
-        p.line(0,11,0,27,scar,2); p.line(0,27,0,33,red);
-        p.dot(0,36,white);
+        p.poly([[-6,14],[0,9],[6,14],[5,26],[0,32],[-5,26]],socket);
+        p.line(0,13,0,26,scar,3); p.line(0,22,0,29,red,2);
+        p.dot(0,27,white);p.rect(-2,33,5,2,brass);p.dot(0,37,white);
+        for(const s of [-1,1]){p.line(s*11,-17,s*15,-11,brass,2);p.line(s*13,12,s*9,19,white);p.rect(s===1?10:-12,3,3,3,red);}
         for (const [x,y] of [[-13,-20],[-11,-17],[11,-20],[13,-17],[-17,4],[-15,7],[17,4],[15,7],[-7,29],[7,29],[-2,40],[2,40]]) p.dot(x,y,ivory);
         for (const [x,y] of [[-39,-28],[-32,-32],[41,-24],[-42,30],[43,32],[-16,42],[16,42]]) p.dot(x,y,red);
     }

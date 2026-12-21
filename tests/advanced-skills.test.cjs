@@ -166,12 +166,14 @@ test('class signatures act like their roles rather than renaming the starter ski
     h.c.boss=hunted;const x=hunted.x;h.run('harpoon_tether',4);assert.equal(hunted.x,x);
 });
 
-test('each XP threshold costs one third more than the previous one, rounded up',()=>{
-    assert.deepEqual(Array.from({length:10},(_,i)=>skills.xpForLevel(i+1)),[10,14,19,26,35,47,63,84,112,150]);
+test('XP growth switches from 1/10 to 1/125 at level 50, rounding up',()=>{
+    assert.deepEqual(Array.from({length:10},(_,i)=>skills.xpForLevel(i+1)),[10,11,13,15,17,19,21,24,27,30]);
     for(let level=2;level<=100;level++) {
         const previous=skills.xpForLevel(level-1);
-        assert.equal(skills.xpForLevel(level), previous+Math.ceil(previous/3));
+        assert.equal(skills.xpForLevel(level), previous+Math.ceil(previous/(level>=50?125:10)));
     }
+    assert.deepEqual([49,50,51,75,99,100].map(skills.xpForLevel),[1412,1424,1436,1750,2131,2149]);
+    assert.equal(Array.from({length:99},(_,i)=>skills.xpForLevel(i+1)).reduce((sum,cost)=>sum+cost,0),102967);
     assert.equal(skills.xpForLevel(1e10),Number.MAX_SAFE_INTEGER);
     assert.equal(skills.xpForLevel(NaN),10);
 });

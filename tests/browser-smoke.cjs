@@ -98,8 +98,9 @@ async function main() {
         await fs.cp(path.join(original, 'server'), path.join(fixture, 'server'), { recursive: true });
         const gameFile = path.join(fixture, 'public', 'game', 'game.js');
         const game = (await fs.readFile(gameFile,'utf8')).replace(/\}\)\(\);\s*$/, "window.__smokeWaveRift = action => {\n    const p=players[0], drawNow=()=>{paused=true;centerCam(true);draw();fr=0;hud()};\n    if(action==='warning'){ mainTime=600;tickWaveRift();drawNow(); }\n    if(action==='active'){ mainTime=605;tickWaveRift();drawNow(); }\n    if(action==='clear'){ for(let i=E.length-1;i>=0;i--)if(WaveRift.spec(E[i].t)){dmg(E[i],1e6,p);killE(i);} tickWaveRift(); }\n    return {phase:waveRift.phase, remaining:WaveRift.count(E), ordinary:E.filter(e=>!WaveRift.spec(e.t)&&e.hp>0).length,\n        choices:[...pendingChoices.values()].map(q=>q.options.length), crewLooks:players.map(a=>[a.pilotClass,a.pilotLook?.outfit]), damage:p.dmg, baseDamage:p.baseStats.dmg, pierce:p.pierce };\n};" + '})();');
+        const visualGame=game.replace(/\}\)\(\);\s*$/, "\nwindow.__smokeVisual = (scene, outfit='default', direction=0) => {\n    start(scene==='crew'?'local':'solo', 23);\n    const p=players[0]; p.suit=window.NeonSuits.fullSet(outfit); p.skin=outfit; p.aim=direction;\n    T=2.1; E=[]; G=[]; PK=[]; B=[]; EB=[];\n    if (scene==='crew') {\n        players[1].suit=window.NeonSuits.fullSet('thor');\n        players[1].skin='thor'; players[1].x=p.x+100; players[1].aim=Math.PI;\n        G.push({x:p.x-30,y:p.y+64,v:2},{x:p.x+24,y:p.y+76,v:2});\n        PK.push({x:p.x+172,y:p.y+44});\n    } else if (['ton618','betelgeuse','sagittarius'].includes(scene)) {\n        const site = World.celestialSites(seed).find(site=>site.type===scene);\n        const object = World.objectAt(site.gx,site.gy,seed);\n        p.x=object.x-230; p.y=object.y+64;\n        G.push({x:p.x+34,y:p.y+46,v:2},{x:p.x-42,y:p.y-47,v:1});\n        PK.push({x:p.x-80,y:p.y+60});\n        if(vw<600) p.x=object.x-Math.max(150,Math.floor(vw*.42));\n        $('levelBanner').classList.remove('show');\n    } else if (scene==='darkness') {\n        const site = World.celestialSites(seed).find(site=>site.type==='ton618');\n        const object = World.objectAt(site.gx,site.gy,seed);\n        p.x=object.x; p.y=object.y; update(1/60);\n        if(boss) { boss.x=p.x+145;boss.y=p.y-95; }\n    } else if (scene==='eternity') {\n        mainTime=Foes.vulnerableAt; startFinal(); p.x=80;p.y=120;\n        boss.x=-125; boss.y=-44; boss.t=5; update(0); boss.special=null;\n    }\n    paused=true;centerCam(true);draw();fr=0;hud();\n    return {size:PILOT_DRAW_SIZE,radius:p.r,gear:players.map(visiblePilotGear),boss:boss?.nm||''};\n};" + '})();');
         assert.match(game, /\}\)\(\);\s*$/);
-        await fs.writeFile(gameFile, game.replace(/\}\)\(\);\s*$/, "window.__smokePilots = () => { players.forEach(p => {p.hp=35;}); const medic=players[0]; const pick=medic.slots.findIndex(q=>q?.ids.includes('mend')); const used=activate(medic,pick); return {used,values:players.map(p=>({id:p.pilotClass,hp:p.hp,max:p.max,slots:p.slots.map(q=>q?.ids||[])}))}; }; window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeFlight = op => { const p=actor()||P; if(op==='filter'){ return p.skillExclusions; } if(op==='injure'){mainTime=300;dmg({hp:80},100,p);p.inv=0;p.armor=0;hurt(p,14);return;} if(op==='ton'){const hole=Array.from({length:19*19},(_,i)=>World.objectAt(i%19-9,Math.floor(i/19)-9,seed)).find(o=>o?.type==='ton618');p.x=hole.x;p.y=hole.y;update(1/60);return { st, paused, dark: !!Dark, boss: boss?.nm, area: riftMode, coords:[p.x,p.y,hole.x,hole.y], hp:p.hp, pick:opts.map(o=>o.n) };} if(op==='win'){dmg(boss,boss.hp,p);update(1/60);return;} }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeKit = op => { const p = actor() || P; if (op === 'setup') { Skills.acquire(p.slots,'dash',0); Skills.acquire(p.slots,'nova',1); Skills.acquire(p.slots,'aegis',2); Skills.acquire(p.slots,'rail',3); openLvl(true,p); return; } if (op === 'second') { openLvl(true,p); return; } if (op === 'score') { mainTime = finalStart + 13; startFinal(); boss.x = -122; boss.y = -62; boss.t = 4; p.x = 75; p.y = 95; p.weapon = Object.values(Ships.variants)[0].weapon; dmg(boss,1842,p); boss.flash=0; bn('ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR'); makeEternityEcho('herald',boss); const wave = boss.special = beginFinalAttack(boss,p,{index:0},'wave'); wave.left=0; wave.r=235; paused=true; centerCam(true); draw(); fr=0; hud(); return; } if (op === 'expose') { mainTime = Foes.vulnerableAt; boss.recovery = 90; boss.summon = 90; boss.special = null; update(0); dmg(boss,22500,p); fr=0; hud(); return; } if (op === 'win') { dmg(boss,30000,p); return; } if (op === 'finish') { finish(false); return; } return p.slots.map(x => x?.ids ?? []); }; window.__smokeUpgradeArt = goingMax => { const p = actor() || P; Skills.acquire(p.slots,'vortex',0); const slot = p.slots.find(s => s?.ids.includes('vortex')); slot.ranks.vortex = goingMax ? 3 : 1; p.lvl = goingMax ? 12 : 4; mainTime = goingMax ? 142 : 49; paintClock(); st = 'levelup'; showUpgrade([skillRewards.vortex.rank, UPS[4], UPS[0]],false,() => {},p); }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
+        await fs.writeFile(gameFile, visualGame.replace(/\}\)\(\);\s*$/, "window.__smokePilots = () => { players.forEach(p => {p.hp=35;}); const medic=players[0]; const pick=medic.slots.findIndex(q=>q?.ids.includes('mend')); const used=activate(medic,pick); return {used,values:players.map(p=>({id:p.pilotClass,hp:p.hp,max:p.max,slots:p.slots.map(q=>q?.ids||[])}))}; }; window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeFlight = op => { const p=actor()||P; if(op==='filter'){ return p.skillExclusions; } if(op==='injure'){mainTime=300;dmg({hp:80},100,p);p.inv=0;p.armor=0;hurt(p,14);return;} if(op==='ton'){const hole=Array.from({length:19*19},(_,i)=>World.objectAt(i%19-9,Math.floor(i/19)-9,seed)).find(o=>o?.type==='ton618');p.x=hole.x;p.y=hole.y;update(1/60);return { st, paused, dark: !!Dark, boss: boss?.nm, area: riftMode, coords:[p.x,p.y,hole.x,hole.y], hp:p.hp, pick:opts.map(o=>o.n) };} if(op==='win'){dmg(boss,boss.hp,p);update(1/60);return;} }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeKit = op => { const p = actor() || P; if (op === 'setup') { Skills.acquire(p.slots,'dash',0); Skills.acquire(p.slots,'nova',1); Skills.acquire(p.slots,'aegis',2); Skills.acquire(p.slots,'rail',3); openLvl(true,p); return; } if (op === 'second') { openLvl(true,p); return; } if (op === 'score') { mainTime = finalStart + 13; startFinal(); boss.x = -122; boss.y = -62; boss.t = 4; p.x = 75; p.y = 95; p.weapon = Object.values(Ships.variants)[0].weapon; dmg(boss,1842,p); boss.flash=0; bn('ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR'); makeEternityEcho('herald',boss); const wave = boss.special = beginFinalAttack(boss,p,{index:0},'wave'); wave.left=0; wave.r=235; paused=true; centerCam(true); draw(); fr=0; hud(); return; } if (op === 'expose') { mainTime = Foes.vulnerableAt; boss.recovery = 90; boss.summon = 90; boss.special = null; update(0); dmg(boss,22500,p); fr=0; hud(); return; } if (op === 'win') { dmg(boss,30000,p); return; } if (op === 'finish') { finish(false); return; } return p.slots.map(x => x?.ids ?? []); }; window.__smokeUpgradeArt = goingMax => { const p = actor() || P; Skills.acquire(p.slots,'vortex',0); const slot = p.slots.find(s => s?.ids.includes('vortex')); slot.ranks.vortex = goingMax ? 3 : 1; p.lvl = goingMax ? 12 : 4; mainTime = goingMax ? 142 : 49; paintClock(); st = 'levelup'; showUpgrade([skillRewards.vortex.rank, UPS[4], UPS[0]],false,() => {},p); }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
         server = spawn(process.execPath, ['server/lan.cjs'], { cwd: fixture, env: { ...process.env, PORT: '0', HOST: '127.0.0.1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
         let captured = ''; server.stdout.on('data', d => captured += d.toString());
         const serverPort = await until(() => captured.match(/localhost:(\d+)/)?.[1], 'arranque del servidor');
@@ -173,6 +174,37 @@ async function main() {
 
 
         // Shop: previews never mutate balance, purchases are centralized, and hero sets persist.
+
+        if (process.env.NEON_VISUAL_SCALE_TEST) {
+            const url='http://127.0.0.1:'+serverPort+'/';
+            const draw=(name,outfit='default',aim=0)=>h.js('window.__smokeVisual('+JSON.stringify(name)+','+JSON.stringify(outfit)+','+aim+')');
+            const photo=async name=>{if(process.env.NEON_VISUAL_SCALE_SHOT) {await delay(220);await h.shot(process.env.NEON_VISUAL_SCALE_SHOT+'-'+name+'.png');}};
+            const read=()=>h.js("document.querySelector('#gameCanvas').toDataURL()");
+            await h.viewport(1440,900); await h.visit(url);
+            for(const outfit of ['default','fantastic-four','holiday','ton-darkness']){
+                const result=await draw('flight',outfit);
+                assert.deepEqual([result.size,result.radius,result.gear[0]],[55,13,null]);
+            }
+            const group=await draw('crew','iron-man');
+            assert.deepEqual(group.gear,['repulsor','hammer']);
+            await photo('pilotos');
+            for(const [scene,outfit] of [['ton618','iron-man'],['betelgeuse','thor'],['sagittarius','default'],['darkness','iron-man'],['eternity','thor']]){
+                const result=await draw(scene,outfit,.12);
+                assert.equal(result.radius,13);
+                if(scene==='darkness') assert.equal(result.boss,'LA OSCURIDAD');
+                await photo(scene);
+            }
+            await draw('flight','thor',0); const right=await read();
+            await draw('flight','thor',Math.PI); assert.notEqual(await read(),right,'the visible hammer follows orientation');
+            await h.viewport(390,844); await draw('ton618','iron-man',.12);
+            assert.ok(await h.js("document.querySelector('#gameCanvas').getBoundingClientRect().right<=innerWidth"));
+            await photo('movil');
+            await h.js("NeonHangar.setSetting('graphics','low')");
+            const low=await draw('flight','thor',0); assert.deepEqual(low.gear,['hammer']);
+            assert.deepEqual(errors,[]);
+            console.log('OK: escala visual sin cambiar hitbox, atuendos con herramienta solo si procede, objetos, tres astros, jefes y móvil.');
+            return;
+        }
         if (process.env.NEON_COSMETIC_SHOP_TEST) {
             const base='http://127.0.0.1:'+serverPort+'/';
             const select=sel=>h.js('document.querySelector('+JSON.stringify(sel)+').click()');
@@ -468,7 +500,7 @@ async function main() {
             assert.equal(await h.js("document.querySelector('[data-skill-picker=explorer-exclude-1] [data-skill-id=nova]').disabled"),true);
             await h.visit('http://127.0.0.1:' + serverPort + '/');
             await h.click('startBtn');
-            await until(() => h.js("document.getElementById('statDamage').textContent.includes('%')"), 'telemetría del piloto');
+            await until(() => h.js("document.getElementById('statDamage').textContent.endsWith(' PV/s')"), 'telemetría del piloto');
             assert.deepEqual(await h.js('window.__smokeFlight("filter")'),['nova','starfall']);
             const encounter = await h.js('window.__smokeFlight("ton")'); assert.equal(encounter?.boss, 'LA OSCURIDAD', JSON.stringify({ encounter, errors }));
             assert.match(await h.js("document.getElementById('bossName').textContent"),/LA OSCURIDAD/);
@@ -1113,7 +1145,22 @@ async function main() {
             const face=getComputedStyle(document.querySelector('#hpFill')).backgroundImage;
             return b.width>innerWidth*.27 && b.height>=23 && face.includes('repeating-linear-gradient');
         })()`), 'barras más anchas y con segmentos de píxeles');
-        if (process.env.NEON_VITALS_PREVIEW) await h.shot(process.env.NEON_VITALS_PREVIEW);
+        assert.match(await text(h, 'statDamage'), /^\d+(,\d+)? PV\/s$/);
+        assert.match(await text(h, 'statRegen'), /^\d+(,\d+)? PV\/s$/);
+        assert.equal(await h.js(`[...document.querySelectorAll('.pilot-metrics dd')].slice(2).every(e=>e.textContent.endsWith('%'))`), true);
+        const telemetryArt = await h.js(`[...document.querySelectorAll('.pilot-metrics dt img')].map(img=>[img.dataset.telemetryIcon,img.src===window.NeonAbilityArt.uri(img.dataset.telemetryIcon)])`);
+        assert.deepEqual(telemetryArt.map(([key])=>key),['cannon','regen','helmet','trigger','engine','recharge','xp','magnet','multishot','piercing','accelerator','aegis']);
+        assert.ok(telemetryArt.every(([,shared])=>shared));
+        assert.equal(await h.js(`document.querySelector('#healthMeter').getAttribute('aria-valuetext')`), '100/100');
+        if (process.env.NEON_VITALS_PREVIEW) {
+            await until(() => h.js("!document.querySelector('#levelBanner').classList.contains('show')"), 'captura de HUD sin aviso de oleada');
+            await h.shot(process.env.NEON_VITALS_PREVIEW+'-desktop.png');
+            await h.viewport(390,720);
+            try {
+                assert.equal(await h.js(`document.querySelector('.pilot-metrics').getBoundingClientRect().right < document.querySelector('#clockPixels').getBoundingClientRect().left`), true);
+                await h.shot(process.env.NEON_VITALS_PREVIEW+'-mobile.png');
+            } finally { await h.viewport(1360,1000); }
+        }
         await h.key('Digit1', true); await h.key('Digit1', false);
         assert.equal(await cooling(h, 0), false);
         await acquireFirst(h, h, async t => {

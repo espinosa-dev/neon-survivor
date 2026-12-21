@@ -167,13 +167,28 @@
             p.poly([[0,-15],[6,-4],[5,7],[0,14],[-6,6],[-6,-4]],c.white);
             for(const [x,y] of [[-12,5],[12,5],[-6,-8],[6,-8],[0,1]]) p.dot(x,y,c.light);
         }
+        // Bridge and propulsion lettering rendered at 1 px before the cached sprite is scaled.
+        for (const s of [-1,1]) {
+            const x=n=>s*n;
+            p.line(x(12),-21,x(17),-16,c.white,2);
+            p.line(x(17),-15,x(20),-11,c.light);
+            p.line(x(16),14,x(12),19,c.steel,3);
+            p.rect(Math.min(x(9),x(13)),22,5,2,c.shadow);
+            p.rect(Math.min(x(10),x(13)),22,4,1,c.light);
+        }
+        p.poly([[-8,-8],[-4,-13],[4,-13],[8,-8],[6,-2],[0,3],[-6,-2]],c.black);
+        p.poly([[-6,-8],[-3,-11],[3,-11],[6,-8],[3,-3],[0,-1],[-3,-3]],c.light);
+        if(id==='crucible'){p.rect(-2,-10,5,6,c.glow);p.rect(-1,-10,3,3,c.white);}
+        else if(id==='verdigris'){p.line(-4,-7,4,-7,c.white,2);p.dot(0,-4,c.glow);}
+        else if(id==='prism'){p.line(-3,-9,3,-4,c.white,2);p.dot(2,-9,c.glow);}
+        else {p.rect(-1,-10,3,7,c.white);p.dot(-4,-7,c.glow);p.dot(4,-7,c.glow);}
         for (const [x,y] of [[-16,-12],[16,-12],[-15,12],[15,12],[-5,29],[5,29]]) lamp(p,x,y,c);
     }
     function stamp(ctx, id, type, x, y, r, time) {
         const c = theme(id), n = Number(r) || 28;
         const sprite = baked(type+':'+c.name,96,96,g => (type==='boss'?boss:hull)(A().artPainter(g,96),id));
         if(!sprite || typeof ctx.drawImage !== 'function') return false;
-        const s = round(n * (type==='boss'?2.22:2.1));
+        const s = round(n * (type==='boss'?2.55:2.1));
         ctx.save(); ctx.imageSmoothingEnabled=false;
         ctx.drawImage(sprite,round(x-s/2),round(y-s/2 + Math.sin((Number(time)||0)*2.1) * (type==='boss'?2:1.5)),s,s);
         ctx.restore(); return true;
@@ -318,7 +333,7 @@
             p.ellipse(0,-2,7,5,ink);p.rect(-4,-3,9,3,hot);p.rect(-2,-3,5,1,'#faf6ff');
         });
         if(!stamp)return false;
-        const size=Math.round(e.r*2.7), bob=Math.round(Math.sin(time*5+e.ph*.2)*2);
+        const size=Math.round(e.r*3.08), bob=Math.round(Math.sin(time*5+e.ph*.2)*2);
         ctx.save();ctx.imageSmoothingEnabled=false;
         ctx.drawImage(stamp,round(e.x-size/2),round(e.y-size/2+bob),size,size);ctx.restore();return true;
     }

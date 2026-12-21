@@ -460,7 +460,7 @@
         const bob = options.bob ?? Math.round(Math.sin(time * 9 + (e.ph || 0)) * 1.5);
         const hd = globalThis.window?.NeonSpriteArt;
         const modern = key === 'eternity'
-            ? hd?.drawBoss(ctx, 'eternity', x, y, e.r * 2.98, { ...options, bob })
+            ? hd?.drawBoss(ctx, 'eternity', x, y, e.r * 3.42, { ...options, bob })
             : hd?.drawMob(ctx, key, x, y, Math.max(28, e.r * 2.8), { ...options, bob });
         if (!modern) for (let row = 0; row < rows.length; row++) for (let col = 0; col < rowWidth; col++) {
             const swatch = Number(rows[row][col]); if (!swatch) continue;
@@ -469,8 +469,8 @@
             ctx.fillRect(Math.round(x + (px - rowWidth / 2) * unit), Math.round(y + (row - rows.length / 2) * unit + bob), unit, unit);
         }
         if (key === 'eternity') {
-            const px = x + Math.round(Math.cos(time * 1.9) * (e.r + 13));
-            const py = y + Math.round(Math.sin(time * 1.9) * (e.r + 7));
+            const px = x + Math.round(Math.cos(time * 1.9) * (e.r * 1.12 + 13));
+            const py = y + Math.round(Math.sin(time * 1.9) * (e.r * 1.12 + 7));
             ctx.fillStyle = '#e0b0ff'; ctx.fillRect(px - 4, py - 4, 8, 8);
         }
     }

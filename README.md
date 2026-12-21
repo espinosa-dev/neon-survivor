@@ -37,6 +37,16 @@ Capturas de esta versión, tomadas en Chrome con un perfil de prueba aislado. [C
 
 También: [portada en móvil](docs/media/actual/hangar-movil.webp), [mejoras permanentes](docs/media/actual/mejoras.webp), [selector de habilidades iniciales por icono](docs/media/actual/mejoras-habilidades-iconos.webp), [selector de armas por iconos](docs/media/actual/mejoras-armas-iconos.webp), [ajustes](docs/media/actual/ajustes.webp) y [cuenta](docs/media/actual/cuenta.webp).
 
+### Detalle visual en vuelo
+
+Los sprites de los pilotos se dibujan un **22 % más grandes** y llevan más detalle en visores, placas y botas. Los cristales, suministros, asteroides, estrellas, agujeros negros y jefes ganan presencia y texturas. Los límites de captura y los avisos siguen marcando la zona real. El cambio no altera colisiones, armas equipadas, daño ni alcance.
+
+**IronMan** apunta con la mano y su repulsor; **Thor** orienta el martillo al objetivo. Los demás atuendos ya no muestran un arma separada. Cada disparo conserva su comportamiento.
+
+| Cooperativo: repulsor y martillo | Vista móvil |
+| --- | --- |
+| [![IronMan y Thor con sus accesorios de vuelo](docs/media/actual/pilotos-en-vuelo.webp)](docs/media/actual/pilotos-en-vuelo.webp) | [![Tamaño de piloto y TON 618 en móvil](docs/media/actual/encuentro-estelar-movil.webp)](docs/media/actual/encuentro-estelar-movil.webp) |
+
 ### Bestiario del Vacío
 
 [![Lámina de NEON SURVIVOR con 21 enemigos, 3 minijefes y 6 jefes principales.](docs/media/bestiario.webp)](docs/media/bestiario.webp)
@@ -147,7 +157,11 @@ Las oleadas normales duran 33 segundos. La frecuencia prevista sigue en **×1,75
 
 [Tope de enemigos en las 37 oleadas, por tamaño de tripulación (CSV)](docs/TOPES_OLEADAS.csv).
 
-Pasar del nivel 1 al 2 cuesta **10 XP**. Cada salto siguiente cuesta **un tercio más que el anterior**, redondeado hacia arriba: **10 → 14 → 19 → 26 → 35 → 47 XP**. Cada piloto tiene su propia barra y conserva la XP sobrante al subir. Los refuerzos siguen dando menos XP desde el nivel 4 en oleadas normales, y las recompensas especiales de arena no cambian.
+Pasar del nivel 1 al 2 cuesta **10 XP**. Hasta el nivel 49, cada salto cuesta **1/10 más que el anterior**; desde el nivel 50, **1/125 más**. El incremento siempre se redondea hacia arriba. El salto 49 → 50 cuesta 1.412 XP; el 50 → 51, 1.424 XP. Llegar al nivel 100 suma 102.967 XP de umbrales. Cada piloto tiene su propia barra y conserva la XP sobrante al subir. Los refuerzos siguen dando menos XP desde el nivel 4 en oleadas normales, y las recompensas especiales de arena no cambian.
+
+La vida y la XP usan barras segmentadas con valores numéricos; la vida baja cambia a rosa. La telemetría reutiliza los iconos pixel art de las mejoras y habilidades: daño sostenido del arma principal si impactan todos los proyectiles y regeneración pasiva, ambos en PV/s. El resto son porcentajes; el escudo se mide sobre la vida máxima y la perforación sobre un impacto potencial por proyectil.
+
+[HUD de vuelo en escritorio](docs/media/actual/hud-vuelo.webp) · [HUD de vuelo en móvil](docs/media/actual/hud-vuelo-movil.webp)
 
 ### Grieta espacial
 

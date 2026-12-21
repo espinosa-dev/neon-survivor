@@ -14,12 +14,13 @@
         };
         // Work from the already-rasterized armor, so transparent cutouts and
         // lighting never get painted over and every silhouette is unchanged.
+        const neighboring=(x,y)=>x>=0&&y>=0&&x<size&&y<size?paint?.[y*size+x]:undefined;
         const armor=(stroke)=>{
             if(!paint)return;
             for(let y=0;y<size;y++) {
                 let x=0;
                 while(x<size) {
-                    const get=i=>paint[y*size+i]&&stroke(i-half,y-half,paint[y*size+i]);
+                    const get=i=>paint[y*size+i]&&stroke(i-half,y-half,paint[y*size+i],i,y);
                     const shade=get(x);
                     if(!shade){x++;continue;}
                     let end=x+1;while(end<size&&get(end)===shade)end++;
@@ -73,7 +74,7 @@
             draw(artPainter(brush,size));
             armor((x,y)=>marks[(y+half)*size+x+half]);
         };
-        return {rect,dot,poly,line,ellipse,armor,stencil};
+        return {rect,dot,poly,line,ellipse,armor,stencil,neighboring};
     }
     const suits = Object.freeze({
         default: { shade:'#22344b', deep:'#101a31', inset:'#375570', mid:'#6e91ad', metal:'#a9c5d9', bright:'#e9f4f9', glow:'#65f6ee', light:'#e6fff8', edge:'#298ba0', warm:'#f2b485' },
@@ -390,14 +391,50 @@
         vector:{head:[[-4,-17],[-2,-20],[2,-20],[4,-17]], bays:[[-15,-3],[-19,3],[15,-3],[19,3]], tilt:2},
         harpoon:{head:[[-7,-21],[-2,-21],[4,-20],[8,-18]], bays:[[-17,-4],[-15,3],[14,-7],[16,8]], tilt:-2}
     });
-    function finishArmor(p, id, parts, shape) {
+    // Each chassis has its own recognizable hardware. These marks share the plate
+    // pigments rather than forcing a second palette onto customized or themed suits.
+    const flightHardware=Object.freeze({
+        explorer:{gauge:[-6,5], unit:'diamond', keel:[6,14], inset:8},
+        aurora:{gauge:[-6,3], unit:'medical', keel:[7,15], inset:9},
+        bastion:{gauge:[-8,3], unit:'grille', keel:[8,14], inset:10},
+        vector:{gauge:[-7,1], unit:'blade', keel:[6,13], inset:10},
+        harpoon:{gauge:[-8,2], unit:'coil', keel:[7,14], inset:10}
+    });
+    function pilotHardware(id,phase){
+        const {gauge:[gx,gy],unit,keel:[kx,ky],inset}=flightHardware[id]||flightHardware.explorer;
+        const roles=new Map(), at=(x,y,role)=>roles.set((x+40)*100+y+40,role);
+        const point=(x,y)=>roles.get((x+40)*100+y+40);
+        // Two rails on each shoulder catch frontal light; the differing angles
+        // distinguish rigid, medical, aerodynamic and reinforced armour.
+        for(const side of [-1,1]) for(let i=0;i<7;i++){
+            const y=unit==='blade'?-5-i:unit==='grille'?-4+Math.floor(i/3):unit==='coil'?-5+Math.floor(i/2):unit==='medical'?-7+i:-5+Math.floor(i/2);
+            const x=side*(inset+i+(unit==='medical'?2:0));
+            at(x,y,'polish');at(x,y+1,'groove');
+            if(i%3===0)at(x,y+3,'rim');
+        }
+        for(let i=0;i<5;i++){
+            // Segmented boot treads travel with the sprite's physical stride.
+            const drift=[0,1,0,-1][phase];
+            for(const side of [-1,1]){
+                const x=side*(kx-2+i), y=ky+side*drift+(i>2?1:0);
+                at(x,y,'sole'); if(i%2===0)at(x,y+1,'rim');
+            }
+            const x=gx+i,y=gy+(unit==='blade'?Math.floor((4-i)/2):unit==='diamond'?Math.abs(i-2):0);
+            at(x,y,'rim');
+            at(x,y+1,unit==='medical'&&i===2||unit==='coil'&&i%2===0?'diode':'groove');
+            if(unit==='grille'&&i%2===0||unit==='medical'&&i===2)at(x,y+2,'rim');
+            at(-inset+i,-18-Math.floor(i/2),i===1?'diode':'rim');
+        }
+        return point;
+    }
+    function finishArmor(p, id, parts, shape, phase) {
         const profile=factoryFinishes[id]||factoryFinishes.explorer, hue=new Set();
         for(const c of [parts.helmet,parts.body,parts.boots])
             for(const color of [c.shade,c.inset,c.mid,c.shell||c.metal,c.shell?c.light:c.bright])
                 if(color)hue.add(color);
         const serial=shape.split('').reduce((n,c)=>n+c.charCodeAt(0),0), scratch=new Map();
-        const exact=(pts,x,y)=>pts.some(([a,b])=>x===a&&y===b);
-        p.armor((x,y,base)=>{
+        const exact=(pts,x,y)=>pts.some(([a,b])=>x===a&&y===b), hardware=pilotHardware(id,phase);
+        p.armor((x,y,base,px,py)=>{
             if (!hue.has(base) || y>=-16 && y<=-8 && Math.abs(x)<=11) return null;
             const seams=midPattern(x+Math.floor(y/2)*profile.tilt+serial,13);
             let mode=null;
@@ -413,11 +450,18 @@
                 else if(y>=-6 && (seams===0||seams===1) && (Math.abs(x)>5 || y===5 || y===8))mode=seams===0?'seam':'bevel';
                 else if(y<3 && Math.abs(x)>9 && midPattern(Math.abs(x)+y+serial,7)===0)mode='wear';
             }
+            const north=p.neighboring(px,py-1), west=p.neighboring(px-1,py);
+            const east=p.neighboring(px+1,py), south=p.neighboring(px,py+1);
+            mode=hardware(x,y)||mode;
+            if(!mode&&y>-25&&y<20) {
+                if(!north&&!west&&east&&south)mode='rim';
+                else if(!south&&!east&&west&&north)mode='groove';
+            }
             if(!mode)return null;
             const key=base+':'+mode;
             let col=scratch.get(key);
             if(!col) {
-                const [target,weight]=mode==='rivet'?['#fff4d8',.52]:mode==='bevel'?['#d5e8ff',.32]:mode==='wear'?['#dcc5a7',.23]:mode==='vent'?['#050914',.63]:['#141a2d',.54];
+                const [target,weight]=mode==='rivet'?['#fff4d8',.52]:mode==='bevel'?['#d5e8ff',.32]:mode==='wear'?['#dcc5a7',.23]:mode==='vent'?['#050914',.63]:mode==='rim'?['#dfedff',.56]:mode==='polish'?['#c4daef',.39]:mode==='diode'?['#b8f5ff',.70]:mode==='sole'?['#1b2438',.62]:mode==='groove'?['#0b1325',.41]:['#141a2d',.54];
                 col=blend(base,target,weight);scratch.set(key,col);
             }
             return col;
@@ -485,6 +529,17 @@
         p.poly([[-8,-14],[-3,-15],[0,-13],[3,-15],[8,-14],[8,-10],[6,-8],[-6,-8],[-8,-11]],'#222c43');
         p.line(-6,-13,-2,-12,'#8ee8fa',2);p.line(2,-12,6,-13,'#8ee8fa',2);p.dot(-4,-13,bright);p.dot(4,-13,bright);
         p.line(-9,-12,-6,-8,steel);p.line(6,-8,9,-12,silver);
+        // Rolled silver plating, layered wings and stitched cape catches.
+        p.line(-5,-21,-2,-18,slate);p.line(-4,-21,-1,-18,bright);
+        p.dot(-6,-19,silver);p.dot(5,-19,bright);
+        for(const side of [-1,1]){
+            const w=spec.wing,j=spec.size,q=drift*side;
+            p.line(side*(14+w),-19,side*(16+w),-22,slate);
+            p.line(side*(16+w),-19,side*(18+w),-22,bright);
+            p.dot(side*(14+j),-7,ink);p.dot(side*(16+j),-7,'#e1f3ff');
+            p.line(side*(5+j),15+q,side*(8+j),15+q,ink);
+            p.dot(side*(7+j),16+q,spec.signal);
+        }
     }
     function drawReactorSuit(p,id,phase) {
         const j=(heroFit[id]||heroFit.explorer).size, e=(heroFit[id]||heroFit.explorer).engine, drift=[0,1,0,-1][phase];
@@ -515,6 +570,16 @@
         p.poly([[-9,-15],[-3,-16],[0,-14],[4,-16],[9,-15],[8,-12],[3,-12],[0,-13],[-3,-12],[-8,-12]],'#4e2c34');
         p.line(-7,-14,-2,-13,cyan,2);p.line(2,-13,7,-14,cyan,2);
         p.dot(-5,-14,white);p.dot(5,-14,white);p.dot(-8,-20,gloss);p.dot(8,-20,gloss);
+        // Split cheek plating and tiny heat-sink banks around the existing reactor.
+        for(const side of [-1,1]){
+            const q=drift*side;
+            p.line(side*6,-11,side*4,-8,'#9b5b39');p.dot(side*7,-10,bright);
+            p.line(side*(15+j),-3,side*(18+j),-2,dark);
+            p.dot(side*(17+j),-2,gloss);p.dot(side*(18+j),-1,bright);
+            p.line(side*6,7,side*8,6,ink);p.dot(side*6,8,gold);
+            p.line(side*(6+j),14+q,side*(8+j),14+q,ink);
+            p.dot(side*(7+j),15+q,cyan);
+        }
     }
     function drawHeroFrame(ctx,x,y,id,theme,phase,opts) {
         const w=64, model=theme==='thor'?drawThunderSuit:drawReactorSuit;
@@ -830,7 +895,7 @@
                 drawCostumeLining(p,id,theme);
                 drawExtraForm(p,palettes,fit.shape);
                 model(p,palettes,phase,fit.shape);
-                finishArmor(p,id,palettes,fit.shape);
+                finishArmor(p,id,palettes,fit.shape,phase);
                 coatPattern(p,fit.pattern,palettes);
                 drawCostumeTrim(p,id,theme);
             },true);
@@ -854,7 +919,7 @@
         return blit(ctx,bake('pilot:'+key,size,p=>{
             drawExtraForm(p,parts,shape);
             pilot(p,parts,phase);
-            finishArmor(p,'explorer',parts,shape);
+            finishArmor(p,'explorer',parts,shape,phase);
             coatPattern(p,pattern,parts);
             if(helmet==='fantastic-four') p.stencil(q=>drawQuartetDetails(q,'explorer'));
         },true),x,y,(opts.size||45)*size/48,opts);

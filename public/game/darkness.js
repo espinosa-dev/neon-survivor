@@ -237,13 +237,16 @@
         const spec=stellar(b.body), fire=b.body==='betelgeuse', coil=b.body==='sagittarius';
         const ink=spec.shades[1], edge=hot?spec.color:spec.edge, glint=lit?'#fff5ff':spec.color;
         c.save(); c.translate(Math.round(b.x),Math.round(b.y+Math.sin(time*4)*4));c.rotate(Math.sin(time*1.4)*.075);
-        if(fire)c.scale(1.15,1.15);
+        // Only the painted body grows; the positions and dimensions of hazards stay in world units.
+        const visualScale=fire?1.31:1.15;c.scale(visualScale,visualScale);
         if(coil) {
             // Moving crystalline segments make the silhouette unmistakable.
             for(let i=7;i>=0;i--){
                 const direction=1.5+Math.sin(time*2.7-i*.49)*.6, length=13+i*11;
                 const x=Math.cos(direction)*length, y=Math.sin(direction)*length, r=13-i*.9;
                 poly(c,[[x,y-r],[x+r,y],[x,y+r],[x-r,y]]); c.fillStyle=ink;c.fill();c.strokeStyle=edge;c.lineWidth=2;c.stroke();
+                c.fillStyle=i%2?spec.shades[0]:glint;c.fillRect(Math.round(x)-2,Math.round(y)-2,4,4);
+                c.fillStyle=spec.edge;c.fillRect(Math.round(x)-3,Math.round(y+r*.38),6,1);
             }
         }
         const root=charged?38+Math.sin(time*18)*2:35;
@@ -252,15 +255,32 @@
             const offset=root+Math.sin(i*2+time*3)*6;
             poly(c,[[offset,-8],[offset+22,-13],[offset+34,-5],[offset+22,6],[offset+4,11]]);
             c.fillStyle=ink;c.fill();c.strokeStyle=edge;c.lineWidth=2;c.stroke();
+            poly(c,[[offset+5,-6],[offset+20,-10],[offset+32,-5],[offset+21,-2],[offset+8,4]]);c.fillStyle=spec.shades[0];c.fill();
             poly(c,[[offset+13,-5],[offset+23,-8],[offset+29,-5],[offset+20,0]]);c.fillStyle=glint;c.fill();
+            c.fillStyle='#ffefd7';c.fillRect(Math.round(offset+23),-6,3,2);
             c.restore();
         }
         poly(c,[[0,-42],[11,-34],[11,-27],[23,-21],[29,-10],[34,0],[22,20],[13,26],[8,37],[0,42],[-8,37],[-13,26],[-22,20],[-34,0],[-29,-10],[-23,-21],[-11,-27],[-11,-34]]);
         c.fillStyle=lit?spec.edge:ink;c.fill();c.strokeStyle=edge;c.lineWidth=3;c.stroke();
-        poly(c,[[0,-25],[9,-14],[17,0],[9,14],[0,25],[-9,14],[-17,0],[-9,-14]]);
+        // Faceted shoulders, then a different mask for each stellar body.
+        for(const s of [-1,1]){
+            poly(c,[[s*12,-28],[s*24,-17],[s*30,-4],[s*23,6],[s*17,-6],[s*9,-15]]);
+            c.fillStyle=spec.shades[0];c.fill();c.strokeStyle=edge;c.lineWidth=1;c.stroke();
+            c.fillStyle=glint;c.fillRect(s===1?20:-23,-13,4,2);c.fillRect(s===1?21:-24,8,4,2);
+        }
+        const mask=fire?[[0,-28],[15,-21],[24,-6],[22,12],[0,27],[-22,12],[-24,-6],[-15,-21]]
+            :coil?[[0,-30],[12,-21],[8,-13],[17,0],[10,17],[0,29],[-10,17],[-17,0],[-8,-13],[-12,-21]]
+            :[[0,-25],[9,-14],[17,0],[9,14],[0,25],[-9,14],[-17,0],[-9,-14]];
+        poly(c,mask);
         c.fillStyle=hot?spec.color:spec.shades[0];c.fill();c.strokeStyle=edge;c.lineWidth=1.5;c.stroke();
         poly(c,[[-14,0],[0,-6],[14,0],[0,7]]);c.fillStyle=glint;c.fill();
-        c.fillStyle='#170527';c.fillRect(-2,-5,4,10);c.restore();
+        c.fillStyle=spec.shades[2];c.fillRect(-2,-5,4,10);
+        c.fillStyle='#fff5dc';c.fillRect(-1,-3,2,4);
+        c.fillStyle=edge;c.fillRect(-4,fire?15:19,8,2);
+        if(fire){c.fillRect(-5,-17,10,2);c.fillRect(-12,10,4,2);c.fillRect(8,10,4,2);}
+        else if(coil){c.fillRect(-12,-7,4,3);c.fillRect(8,-7,4,3);c.fillRect(-2,11,4,5);}
+        else {c.fillRect(-3,-16,6,3);c.fillRect(-3,13,6,3);}
+        c.restore();
     }
     const api=Object.freeze({ RADIUS, create, tick, drawArena, drawHazard, drawBoss });
     if (typeof module !== 'undefined' && module.exports) module.exports=api;

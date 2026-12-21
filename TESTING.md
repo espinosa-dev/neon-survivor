@@ -142,3 +142,10 @@ En cada publicación, comprueba la galería contra la versión que se va a publi
 ### Tienda de cosméticos
 
 Con `NEON_COSMETIC_SHOP_TEST=1`, el navegador comprueba los cinco retratos destacados, las muestras y el diseño móvil, la compra y el equipamiento por separado, los colores exclusivos de conjunto y la persistencia de los atuendos por piloto. `NEON_COSMETIC_SHOP_SHOT` guarda las capturas con el prefijo indicado. `tests/supabase-hero-outfits.sql` verifica el coste en neones, la propiedad por cuenta y los permisos de equipamiento para los cinco pilotos.
+
+### Tamaño visual y accesorios de piloto
+
+`NEON_VISUAL_SCALE_TEST=1` comprueba en Chrome que la escala de piloto aumenta sin alterar su radio de colisión, el martillo y el repulsor se reservan a sus atuendos y los astros y jefes se dibujan en escritorio y móvil. `NEON_VISUAL_SCALE_SHOT` permite guardar capturas con un prefijo. Las pruebas de mundo cubren las colisiones, el límite de captura visible, la escala de los objetos y el modo gráfico bajo.
+
+### HUD de vuelo y experiencia
+La prueba del navegador comprueba barras, iconos, daño y regeneración en PV/s, porcentajes y distancia al reloj a 390 px con la vista previa activada (`NEON_VITALS_PREVIEW`). Los tests de XP verifican el primer salto de 10 XP, los 100 primeros umbrales redondeados, el cambio de 1/10 a 1/125 al nivel 50 y las 102.967 XP hasta el nivel 100 y el excedente por piloto en cooperativo.

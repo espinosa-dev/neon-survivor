@@ -178,7 +178,7 @@ test('browser global renders transition tile buffers and satellite progress into
   const fake = () => ({
     createLinearGradient: () => ({ addColorStop: () => stops++ }), createRadialGradient: () => ({ addColorStop() {} }),
     drawImage(...args) { images++; draws.push(args) }, fillRect() {}, beginPath() {}, arc() {}, stroke() {},
-    save() {}, restore() {}, translate() {}, rotate() {}, ellipse() {}, strokeText() {}, fillText(t) { labels.push(t) }
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, ellipse() {}, strokeText() {}, fillText(t) { labels.push(t) }
   });
   const sandbox = { window: {}, document: { createElement: () => { created++; return { getContext: fake } } } };
   const src = fs.readFileSync(path.join(__dirname, '../public/game/world.js'), 'utf8');
@@ -291,4 +291,34 @@ test('all iconic bodies are rare, visually large, seeded, exclusive, and practic
     const s=world.STELLAR_TEST_SEED, ton=world.objectAt(2,0,s);
     assert.equal(ton.type,'ton618');
     const p={x:96,y:96,hp:100}; world.applyCelestialGravity(p,.1,s); assert.equal(p.x,96);
+});
+
+test('enlarged asteroid/planet art survives edge culling without increasing collision', () => {
+  let planet;
+  for(let y=-15;y<=15&&!planet;y++)for(let x=-15;x<=15;x++){const o=world.objectAt(x,y,seed);if(o?.planet){planet=o;break;}}
+  assert.ok(planet);
+  const {x,y,r}=planet, edge=x+Math.ceil(r*1.4);
+  assert.equal(world.solid(edge,y,0,seed),false);
+  const draws=[];
+  const fake=()=>({fillRect(){},createLinearGradient(){return {addColorStop(){}}},
+    drawImage(...args){draws.push(args)},save(){},restore(){},translate(){},rotate(){},beginPath(){},ellipse(){},stroke(){}});
+  const sandbox={window:{},document:{createElement:()=>({getContext:fake})}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../public/game/world.js'),'utf8'),sandbox);
+  sandbox.window.NeonWorld.drawWorld(fake(),{x:edge,y:y-4},8,8,seed,0);
+  assert.ok(draws.some(([canvas,atX,atY])=>canvas.width!==world.CELL&&atX+canvas.width/2===x-edge&&atY+canvas.height/2===4),
+    'sprite is still rendered even though the entire camera is outside its physical radius');
+});
+
+test('stellar art keeps the exact capture radius marked and low graphics reduces its draw work', () => {
+  const s=world.STELLAR_TEST_SEED, ton=world.objectAt(2,0,s), state=world.createRun();
+  const render=low=>{
+    let fills=0; const radii=[];
+    const c={save(){},restore(){},fillRect(){fills++},strokeText(){},fillText(){},beginPath(){},arc(x,y,r){if(x===ton.x&&y===ton.y)radii.push(r)},stroke(){},createRadialGradient(){return {addColorStop(){}}}};
+    state.draw(c,{x:ton.x-1,y:ton.y-1},2,2,s,5,low);
+    return {fills,radii};
+  };
+  const full=render(false), low=render(true);
+  assert.ok(full.fills>low.fills+40);
+  assert.deepEqual(full.radii,Array(4).fill(ton.r)); assert.deepEqual(full.radii,low.radii);
+  assert.equal(state.celestialAt(ton.x+ton.r+1,ton.y,s),null);
 });

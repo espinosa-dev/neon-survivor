@@ -433,10 +433,11 @@
     const xpCosts = [10];
     function xpForLevel(level) {
         const n = Number.isFinite(level) ? Math.max(0, Math.floor(level) - 1) : 0;
-        // XP comes in whole points: always round the extra third up, and stay in the safe integer range.
+        // Index zero is level 1; the outgoing cost at level 50 is the first raised by 1/125.
         while (xpCosts.length <= n && xpCosts.at(-1) < Number.MAX_SAFE_INTEGER) {
             const previous = xpCosts.at(-1);
-            xpCosts.push(Math.min(Number.MAX_SAFE_INTEGER, previous + Math.ceil(previous / 3)));
+            const divisor = xpCosts.length + 1 >= 50 ? 125 : 10;
+            xpCosts.push(Math.min(Number.MAX_SAFE_INTEGER, previous + Math.ceil(previous / divisor)));
         }
         return xpCosts[Math.min(n, xpCosts.length - 1)];
     }

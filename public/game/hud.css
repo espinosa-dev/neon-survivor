@@ -198,3 +198,47 @@
     .game-screen .pilot-metrics dl div{padding-block:1px}
     .game-screen .pilot-metrics dd{white-space:normal}
 }
+
+/* Flight instruments: two contrasting vitals and icon-first vertical telemetry. */
+.game-screen .bars { gap:8px; width:clamp(150px,28vw,390px); }
+.game-screen .bars > .bar {
+    height:clamp(26px,3.8vh,34px); --cell:24px;
+    box-shadow:inset 0 0 0 1px var(--rim), inset 0 0 0 3px #162436, 3px 4px #030611;
+}
+.game-screen .bar.hp { --rim:#59ddbd; --glint:#b4ffda; --ink-mid:#288c70; --ink-base:#156154; }
+.game-screen .bar.hp.is-critical { --rim:#fd7494; --glint:#ffbdd0; --ink-mid:#aa3454; --ink-base:#7a2143; }
+.game-screen .bar.xp { --rim:#be9df9; --ink-mid:#8051c2; --ink-base:#563387; }
+.game-screen .bars > .bar span { padding-inline:7px; }
+.game-screen .bar span em { display:flex; align-items:center; gap:5px; font-style:normal; color:#f8fbff; }
+.game-screen .bar span small { font:inherit; }
+.game-screen .bar span svg { width:13px; height:13px; color:var(--glint); flex:none; filter:drop-shadow(1px 1px #0a1626); }
+.game-screen .bar span b { padding:3px 4px; background:#0b1325; white-space:nowrap; }
+.game-screen .pilot-metrics { width:min(100%,152px); box-sizing:border-box; }
+.game-screen .pilot-metrics h2 { font-size:clamp(8px,.78vw,11px); }
+.game-screen .pilot-metrics dl { grid-template-columns:1fr; font-size:clamp(9px,.8vw,11px); }
+.game-screen .pilot-metrics dl div {
+    align-items:center; grid-template-columns:18px minmax(0,1fr); min-height:17px;
+    padding:2px 6px; gap:5px; letter-spacing:0;
+}
+.game-screen .pilot-metrics dt { display:flex; color:#92dcee; }
+.game-screen .pilot-metrics .telemetry-icon { display:block; width:18px; height:18px; image-rendering:pixelated; }
+.game-screen .pilot-metrics dl div:nth-child(-n+2) dt,
+.game-screen .pilot-metrics dl div:nth-child(-n+2) dd { color:#b5ffe5; }
+.game-screen .pilot-metrics dd { text-align:right; white-space:nowrap; }
+@media (max-width:500px) {
+    .game-screen .bars { width:32vw; gap:5px; }
+    .game-screen .bars > .bar { --cell:13px; }
+    .game-screen .bars > .bar span { padding-inline:5px; font-size:9px; }
+    .game-screen .pilot-metrics { width:min(100%,107px); }
+    .game-screen .pilot-metrics dl div { min-height:14px; padding:1px 5px; }
+    .game-screen .pilot-metrics .telemetry-icon { width:14px; height:14px; }
+}
+@media (max-height:520px) {
+    .game-screen .pilot-metrics { width:min(100%,205px); }
+    .game-screen .pilot-metrics dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .game-screen .pilot-metrics dl div { gap:3px; padding:1px 4px; }
+    .game-screen .pilot-metrics .telemetry-icon { width:14px; height:14px; }
+}
+@media (max-width:500px) and (min-height:540px) {
+    .game-screen:not(.celestial-arena) .level-banner { top:46%; }
+}
