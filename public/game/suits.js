@@ -2,6 +2,11 @@
 (() => {
     'use strict';
     const slots = Object.freeze({ helmet: 'Casco', body: 'Peto', boots: 'Botas', visor: 'Visor', pattern: 'Estampado', shape: 'Forma' });
+    const heroOutfits = Object.freeze({
+        'fantastic-four': Object.freeze({name:'4 Fantásticos', text:'Uniforme azul y blanco de la expedición cósmica.', hex:'#3979df', price:2500, suitVersion:6}),
+        thor: Object.freeze({name:'Thor', text:'Casco alado y capa carmesí. Incluye una silueta propia.', hex:'#af3f54', price:3500, suitVersion:6, form:true}),
+        'iron-man': Object.freeze({name:'IronMan', text:'Blindaje carmesí y dorado con un reactor luminoso. Incluye una silueta propia.', hex:'#c93e48', price:4000, suitVersion:6, form:true})
+    });
     const colours = Object.freeze({
         default: { name: 'Explorador', hex: '#a9c5d9' },
         ember: { name: 'Brasa', hex: '#dc927b' },
@@ -18,8 +23,11 @@
         glacier: { name: 'Hielo azul', hex: '#97cedf', accent: '#dffaff', price: 125, suitVersion: 5 },
         orchid: { name: 'Orquídea', hex: '#aa67bb', accent: '#f2bff1', price: 130, suitVersion: 5 },
         obsidian: { name: 'Obsidiana', hex: '#5d6174', accent: '#bbb9d4', price: 135, suitVersion: 5 },
-        citrine: { name: 'Citrino', hex: '#d6ae47', accent: '#fff3a2', price: 140, suitVersion: 5 }
+        citrine: { name: 'Citrino', hex: '#d6ae47', accent: '#fff3a2', price: 140, suitVersion: 5 },
+        ...heroOutfits
     });
+    const isFullOutfit = id => id === 'holiday' || id === 'ton-darkness' || Object.hasOwn(heroOutfits, id);
+    const pieceColours = Object.freeze(Object.fromEntries(Object.entries(colours).filter(([id]) => !isFullOutfit(id))));
     const patterns = Object.freeze({
         none: { name: 'Liso', price: 0 },
         stripe: { name: 'Franja solar', price: 30, set: 'ember' },
@@ -51,7 +59,8 @@
     const specialistOutfits = Object.freeze({
         none: Object.freeze({ name: 'Traje personalizado' }),
         holiday: Object.freeze({ name: 'Nochebuena', suitVersion: 5 }),
-        'ton-darkness': Object.freeze({ name: 'Horizonte Oscuro', suitVersion: 5 })
+        'ton-darkness': Object.freeze({ name: 'Horizonte Oscuro', suitVersion: 5 }),
+        ...heroOutfits
     });
     const pilotLooks = Object.freeze({
         aurora: wardrobe(
@@ -82,7 +91,7 @@
             boots: choose(look?.colors, value?.boots, color), visor: choose(look?.colors, value?.visor, color),
             pattern: choose(look?.patterns, value?.pattern), shape: choose(look?.shapes, value?.shape), outfit: choose(look && specialistOutfits, value?.outfit, 'none') };
     }
-    const catalogFor = slot => slot === 'shape' ? shapes : slot === 'pattern' ? patterns : colours;
+    const catalogFor = slot => slot === 'shape' ? shapes : slot === 'pattern' ? patterns : pieceColours;
     const colourPrices = { default: 0, ember: 35, ion: 60, void: 80, aurora: 90, eclipse: 100 };
     const setPattern = { default: 'none', ember: 'stripe', ion: 'circuit', void: 'stars' };
     const clampColour = key => Object.hasOwn(colours, key) ? key : 'default';
@@ -94,7 +103,7 @@
         const base = fullSet(fallback);
         if (!value || typeof value !== 'object') return base;
         for (const slot of Object.keys(slots)) {
-            const catalog = catalogFor(slot);
+            const catalog = slot === 'shape' || slot === 'pattern' ? catalogFor(slot) : colours;
             if (typeof value[slot] === 'string' && Object.hasOwn(catalog, value[slot])) base[slot] = value[slot];
         }
         return base;
@@ -134,7 +143,7 @@
             regen: .3 * lv('regen'), armor: .04 * lv('armor'), cooldownMod: 1 - .05 * lv('ability'),
             xpGain: 1 + .08 * lv('xp'), mag: 95 + 14 * lv('mag') };
     }
-    const api = Object.freeze({ slots, colours, patterns, shapes, catalogFor, fullSet, normalize, price, owns, cleanParts, token, shotBase, startingStats, starterIds, starterPrices, normalizeStarter, pilotLooks, specialistOutfits, normalizePilotLook });
+    const api = Object.freeze({ slots, colours, pieceColours, heroOutfits, isFullOutfit, patterns, shapes, catalogFor, fullSet, normalize, price, owns, cleanParts, token, shotBase, startingStats, starterIds, starterPrices, normalizeStarter, pilotLooks, specialistOutfits, normalizePilotLook });
     if (typeof module === 'object' && module.exports) module.exports = api;
     else window.NeonSuits = api;
 })();

@@ -39,7 +39,7 @@ begin
   if public.neon_suit_buy('visor','ion') is distinct from receipt or public.neon_suit_buy('pattern','circuit') is distinct from receipt
     then raise exception 'Full set should own its colours and pattern'; end if;
   if public.neon_suit_equip('helmet','ember')->'suit'->>'helmet' is distinct from 'ember' then raise exception 'Former piece ownership was lost'; end if;
-  if public.neon_profile()->>'suitVersion' is distinct from '5' then raise exception 'Missing catalog version'; end if;
+  if coalesce((public.neon_profile()->>'suitVersion')::int,0) < 5 then raise exception 'Missing catalog version'; end if;
   if jsonb_array_length(public.neon_profile()->'recurring') <> 8 then raise exception 'Recurring missions lost'; end if;
   before_change := public.neon_profile();
   begin
@@ -103,7 +103,10 @@ begin
   end if;
   if public.neon_buy('holiday') is distinct from receipt then raise exception 'Christmas set bought twice'; end if;
   if public.neon_equip('holiday')->>'skin' <> 'holiday' then raise exception 'Could not equip Christmas set'; end if;
-  if public.neon_suit_equip('helmet','holiday')->'suit'->>'helmet' <> 'holiday' then raise exception 'Owned Christmas piece not equippable'; end if;
+  begin
+    perform public.neon_suit_equip('helmet','holiday'); raise exception 'Christmas helmet equippable as piece';
+  exception when invalid_parameter_value then null;
+  end;
 end;
 $$;
 reset role;

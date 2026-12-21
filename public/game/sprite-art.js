@@ -62,7 +62,18 @@
                 rect(x-v,y+off,v*2+1,1,color);
             }
         };
-        return {rect,dot,poly,line,ellipse,armor};
+        const stencil = draw => {
+            if(!paint)return;
+            const marks=new Array(size*size), brush={fillStyle:'',
+                fillRect(x,y,w,h){
+                    for(let j=Math.max(0,y);j<Math.min(size,y+h);j++)
+                        for(let i=Math.max(0,x);i<Math.min(size,x+w);i++) marks[j*size+i]=this.fillStyle;
+                }
+            };
+            draw(artPainter(brush,size));
+            armor((x,y)=>marks[(y+half)*size+x+half]);
+        };
+        return {rect,dot,poly,line,ellipse,armor,stencil};
     }
     const suits = Object.freeze({
         default: { shade:'#22344b', deep:'#101a31', inset:'#375570', mid:'#6e91ad', metal:'#a9c5d9', bright:'#e9f4f9', glow:'#65f6ee', light:'#e6fff8', edge:'#298ba0', warm:'#f2b485' },
@@ -414,8 +425,102 @@
     }
     const specialistOutfits=Object.freeze({
         holiday:{helmet:['#ca3b42','#ffe9ca'],body:['#ad3149','#ffd882'],boots:['#1b6453','#91f3c6'],visor:['#20534e','#9cffc9']},
-        'ton-darkness':{helmet:['#38234e','#bb83f4'],body:['#392b50','#c587f3'],boots:['#2c2140','#ab6fe4'],visor:['#351e55','#efabff']}
+        'ton-darkness':{helmet:['#38234e','#bb83f4'],body:['#392b50','#c587f3'],boots:['#2c2140','#ab6fe4'],visor:['#351e55','#efabff']},
+        'fantastic-four':{helmet:['#498ed5','#c6f4ff'],body:['#2266ab','#e7f7ff'],boots:['#24548b','#d9f6ff'],visor:['#184875','#baf7ff']}
     });
+    const heroFrames = new Set(['thor','iron-man']);
+    const divisionTrim=Object.freeze({
+        explorer:{belt:8,chest:0,y:2,accent:'#a6e8ff'},aurora:{belt:9,chest:0,y:5,accent:'#a4f5ea'},
+        bastion:{belt:10,chest:0,y:4,accent:'#d7ecff'},vector:{belt:6,chest:0,y:4,accent:'#b3f6ff'},
+        harpoon:{belt:8,chest:-1,y:5,accent:'#c9d8ff'}
+    });
+    function drawQuartetDetails(p,id) {
+        const trim=divisionTrim[id]||divisionTrim.explorer, {belt,chest:x,y,accent}=trim, ink='#102845';
+        for(const side of [-1,1]) {
+            p.line(side*(belt+2),-4,side*(belt+1),1,ink,2);
+            p.line(side*(belt+1),-4,side*belt,0,'#e3f6ff',1);
+            p.line(side*(belt-4),15,side*(belt-2),17,accent);
+            p.dot(side*(belt+1),-4,'#ffffff');
+        }
+        p.line(-belt,10,belt,10,ink,2);p.line(-belt+2,10,belt-2,10,'#b2d8ec');
+        p.ellipse(x,y,6,6,ink);p.ellipse(x,y,5,5,'#c6e7fb');p.ellipse(x,y,4,4,'#2464a7');
+        p.line(x-2,y+1,x,y-3,'#eaffff');p.line(x-2,y+1,x+2,y+1,'#eaffff');p.line(x+1,y-2,x+1,y+3,'#ffffff');
+        p.dot(x-3,y-3,accent);
+    }
+    const heroFit=Object.freeze({
+        explorer:{size:0,wing:0,engine:0,signal:'#9afff5'},aurora:{size:-1,wing:1,engine:-1,signal:'#afffd9'},
+        bastion:{size:3,wing:1,engine:2,signal:'#ffe0a2'},vector:{size:-2,wing:3,engine:3,signal:'#b5edff'},
+        harpoon:{size:1,wing:-1,engine:1,signal:'#e7d5ff'}
+    });
+    function drawThunderSuit(p,id,phase) {
+        const spec=heroFit[id]||heroFit.explorer, drift=[0,1,0,-1][phase], sway=[0,1,0,-1][phase];
+        const ink='#0b1021', steel='#526f94', silver='#b8d5ea', bright='#edfaff', slate='#20334c';
+        const mirror=(points,side)=>points.map(([x,y])=>[x*side,y]);
+        classPlate(p,[[-10,-9],[-17,-9],[-19,7],[-24-sway,26],[-15,28],[-8,25],[-3,28],[7,25],[14,27],[21+sway,23],[16,5],[15,-8],[9,-10]],'#842b51',ink);
+        p.poly([[-16,-5],[-11,-3],[-13,11],[-20-sway,23],[-15,26],[-9,23],[-8,7]],'#d24760');
+        p.poly([[11,-4],[14,1],[17+sway,23],[13,25],[7,21],[8,7]],'#b53155');
+        p.line(-17,11,-22-sway,24,'#fc7b77',2); p.line(14,8,19+sway,21,'#53223d',2);
+        p.line(-18,24,-10,25,'#ea6069');p.line(9,24,17,25,'#cc435d');
+        for(const side of [-1,1]){
+            const j=spec.size, q=drift*side;
+            classPlate(p,mirror([[6,-8],[13+j,-13],[18+j,-10],[20+j,0],[16+j,6],[12+j,3],[8,-1]],side),steel,ink);
+            p.poly(mirror([[10,-7],[13+j,-11],[17+j,-9],[17+j,-5],[13+j,-2]],side),silver);
+            p.line(side*(13+j),-10,side*(17+j),-9,bright,2);
+            classPlate(p,mirror([[2,8],[9+j,7],[11+j,14+q],[12+j,21+q],[9+j,24+q],[3,23+q]],side),slate,ink);
+            p.line(side*4,11+q,side*(7+j),18+q,steel,2);p.line(side*5,20+q,side*(10+j),21+q,silver,2);
+            const w=spec.wing;
+            classPlate(p,mirror([[8,-18],[15,-22],[20+w,-28],[22+w,-27],[19+w,-18],[15,-12],[10,-12]],side),silver,ink);
+            p.line(side*12,-18,side*(19+w),-24,bright,2);
+            p.line(side*(15+w),-15,side*(19+w),-21,steel,2);
+            p.dot(side*(20+w),-26,'#ffffff');
+        }
+        classPlate(p,[[-10,-10],[10,-10],[12,0],[8,9],[2,14],[-4,13],[-9,7],[-13,-1]],'#2c4161',ink);
+        p.poly([[-8,-7],[6,-8],[9,-2],[6,5],[1,8],[-5,6],[-8,2]],steel);p.line(-7,-3,-5,4,silver);
+        p.rect(-7,9,15,3,ink);p.rect(-2,9,5,3,'#ba9e72');p.rect(-1,9,3,1,'#f9dfa5');
+        for(const side of [-1,1]){p.ellipse(side*6,-3,3,3,ink);p.ellipse(side*6,-3,2,2,silver);p.dot(side*6,-4,bright);}
+        p.line(-1,0,2,2,bright);p.line(2,2,0,5,'#7ddff5');p.dot(0,6,spec.signal);
+        classPlate(p,[[-8,-23],[-4,-26],[4,-26],[9,-22],[12,-16],[11,-9],[7,-6],[-7,-6],[-11,-9],[-12,-16]],steel,ink);
+        p.poly([[-6,-22],[-3,-24],[3,-24],[8,-20],[10,-16],[7,-14],[-7,-14],[-10,-16]],silver);
+        p.line(-5,-22,2,-23,bright,2);p.line(0,-24,0,-15,steel,2);
+        p.poly([[-8,-14],[-3,-15],[0,-13],[3,-15],[8,-14],[8,-10],[6,-8],[-6,-8],[-8,-11]],'#222c43');
+        p.line(-6,-13,-2,-12,'#8ee8fa',2);p.line(2,-12,6,-13,'#8ee8fa',2);p.dot(-4,-13,bright);p.dot(4,-13,bright);
+        p.line(-9,-12,-6,-8,steel);p.line(6,-8,9,-12,silver);
+    }
+    function drawReactorSuit(p,id,phase) {
+        const j=(heroFit[id]||heroFit.explorer).size, e=(heroFit[id]||heroFit.explorer).engine, drift=[0,1,0,-1][phase];
+        const ink='#210e20', dark='#631c33', red='#ad3050', gloss='#ed5260', gold='#d89d4e', bright='#ffe5a0', cyan='#7defff', white='#f6ffff';
+        for(const side of [-1,1]) {
+            const mx=points=>points.map(([x,y])=>[x*side,y]), q=drift*side;
+            classPlate(p,mx([[9,-8],[14+j,-13],[21+j,-9],[22+j,-2],[18+j,7],[13,6],[9,0]]),'#74273e',ink);
+            p.poly(mx([[12,-8],[15+j,-11],[19+j,-8],[20+j,-4],[15+j,-4]]),gloss);
+            p.line(side*(14+j),-7,side*(20+j),-6,gold,2);p.dot(side*(18+j),-6,bright);
+            classPlate(p,mx([[13+j,1],[18+j,2],[20+j,8],[17+j,13],[12+j,12],[11+j,6]]),red,ink);
+            p.line(side*(14+j),7,side*(17+j),7,gold,2);p.dot(side*(17+j),8,cyan);
+            classPlate(p,mx([[2,8],[9+j,7],[12+j,12+q],[12+j,19+q],[14+j,23+q],[11+j,25+q],[4,24+q],[2,21+q]]),dark,ink);
+            p.poly(mx([[5,12+q],[9+j,11+q],[11+j,16+q],[10+j,19+q],[5,18+q]]),red);
+            p.line(side*5,17+q,side*(9+j),18+q,gloss);
+            p.line(side*(5+e),22+q,side*(10+j),22+q,gold,2);p.dot(side*(8+e),23+q,bright);
+        }
+        classPlate(p,[[-10,-10],[-5,-12],[5,-12],[11,-9],[14,-3],[10,7],[6,13],[-6,13],[-10,7],[-14,-3]],red,ink);
+        p.poly([[-10,-7],[-5,-9],[-6,3],[-8,7],[-10,4]],dark);p.poly([[5,-9],[10,-7],[11,-4],[8,5],[5,5]],gloss);
+        p.line(-9,-6,-5,-6,gold,2);p.line(5,-6,9,-6,gold,2);
+        p.line(-7,7,-4,10,gloss);p.line(4,10,7,7,bright);p.rect(-4,10,8,2,dark);
+        classPlate(p,[[-6,-2],[0,-6],[6,-2],[6,3],[0,7],[-6,3]],'#292241',ink);
+        p.poly([[-4,-1],[0,-4],[4,-1],[3,3],[0,5],[-3,3]],cyan);p.poly([[-2,-1],[2,-1],[1,2],[0,3],[-1,2]],white);
+        p.dot(-3,4,'#3a92d3');p.dot(4,1,'#b2ffff');
+        classPlate(p,[[-8,-24],[-3,-27],[5,-27],[11,-23],[13,-16],[12,-10],[9,-6],[4,-3],[-4,-3],[-9,-6],[-12,-10],[-13,-16]],red,ink);
+        p.poly([[-7,-23],[-3,-25],[4,-25],[9,-22],[8,-18],[11,-14],[9,-9],[6,-6],[-6,-6],[-9,-9],[-11,-14],[-8,-18]],gold);
+        p.poly([[-6,-22],[-3,-24],[3,-24],[8,-21],[6,-19],[-5,-19]],bright);
+        p.line(-10,-14,-8,-10,'#9b5b39',2);p.line(8,-10,10,-14,'#9b5b39',2);p.line(-6,-7,7,-7,'#ad693e');
+        p.poly([[-9,-15],[-3,-16],[0,-14],[4,-16],[9,-15],[8,-12],[3,-12],[0,-13],[-3,-12],[-8,-12]],'#4e2c34');
+        p.line(-7,-14,-2,-13,cyan,2);p.line(2,-13,7,-14,cyan,2);
+        p.dot(-5,-14,white);p.dot(5,-14,white);p.dot(-8,-20,gloss);p.dot(8,-20,gloss);
+    }
+    function drawHeroFrame(ctx,x,y,id,theme,phase,opts) {
+        const w=64, model=theme==='thor'?drawThunderSuit:drawReactorSuit;
+        const texture=bake(['heroFrame',id,theme,phase].join(':'),w,p=>model(p,id,phase));
+        return blit(ctx,texture,x,y,(opts.size||45)*w/48,opts);
+    }
     const tailored=Object.freeze({
         aurora:{hat:[-11,10,3,-2],cape:[[-12,-11],[-20,0],[-22,16],[-16,22],[-13,15],[-9,23],[6,18],[13,24],[18,17],[20,5],[11,-8]]},
         bastion:{hat:[-14,13,-1,0],cape:[[-18,-9],[-23,-6],[-24,18],[-16,25],[-7,21],[4,24],[16,25],[24,18],[24,-3],[18,-9]]},
@@ -440,6 +545,7 @@
         }
     }
     function drawCostumeTrim(p,id,outfit) {
+        if(outfit==='fantastic-four') { p.stencil(q=>drawQuartetDetails(q,id)); return; }
         if(!tailored[id])return;
         if(outfit==='holiday') {
             const [l,r,lean,lift]=tailored[id].hat, base=-21+Math.round(lift/2), highest=-29+Math.round(lift/2), pin=11+lean;
@@ -710,6 +816,7 @@
         const id=typeof opts.pilotClass==='string'?opts.pilotClass:'explorer';
         if (Object.hasOwn(modelByClass,id) && catalog?.pilotLooks?.[id]) {
             const fit=catalog.normalizePilotLook(id,opts.pilotLook);
+            if(heroFrames.has(fit.outfit)) return drawHeroFrame(ctx,x,y,id,fit.outfit,phase,opts);
             const colors=catalog.pilotLooks[id].colors, model=modelByClass[id];
             const parts=['helmet','body','boots','visor'];
             const theme=Object.hasOwn(specialistOutfits,fit.outfit)?fit.outfit:'none';
@@ -733,14 +840,23 @@
             :catalog?.normalize(look,typeof look==='string'?look:'default')
                 ||{helmet:'default',body:'default',boots:'default',visor:'default',pattern:'none',shape:'standard'};
         const {helmet,body,boots,visor,pattern,shape}=mix;
+        if(heroFrames.has(helmet)) return drawHeroFrame(ctx,x,y,'explorer',helmet,phase,opts);
         const key=[helmet,body,boots,visor,pattern,shape,phase].join(':');
         const parts={helmet:explorerPalette(helmet,catalog),body:explorerPalette(body,catalog),boots:explorerPalette(boots,catalog),visor:explorerPalette(visor,catalog),pattern,shape};
+        if(helmet==='fantastic-four') for(const piece of ['helmet','body','boots','visor']) {
+            const [metal,glow]=specialistOutfits['fantastic-four'][piece];
+            const base=explorerPalette('fantastic-four',catalog);
+            parts[piece]={...base,metal,glow,deep:blend(metal,'#0b1325',.82),shade:blend(metal,'#0d213b',.59),
+                inset:blend(metal,'#234062',.41),mid:blend(metal,'#1b4573',.28),edge:blend(glow,'#1d4a7a',.54),
+                bright:blend(metal,'#d7f0ff',.58),light:'#e6fbff',warm:'#abd2f0'};
+        }
         const size=Object.hasOwn(extraForms,shape)?60:helmet==='holiday'?56:48;
         return blit(ctx,bake('pilot:'+key,size,p=>{
             drawExtraForm(p,parts,shape);
             pilot(p,parts,phase);
             finishArmor(p,'explorer',parts,shape);
             coatPattern(p,pattern,parts);
+            if(helmet==='fantastic-four') p.stencil(q=>drawQuartetDetails(q,'explorer'));
         },true),x,y,(opts.size||45)*size/48,opts);
     }
     function drawMob(ctx,key,x,y,size,opts={}) {

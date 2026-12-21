@@ -50,7 +50,7 @@ También: [portada en móvil](docs/media/actual/hangar-movil.webp), [mejoras per
 
 [![Lámina de la Taquilla: los conjuntos iniciales, las cuatro formas clásicas y el catálogo de estampados del Explorador.](docs/media/taquilla.webp)](docs/media/taquilla.webp)
 
-Prueba sin gastar: combina el color de **casco, peto, botas y visor**, añade un estampado y cambia la silueta. Hay **40 colores nuevos**, ocho por piloto. Los nuevos colores del Explorador cuestan entre **105 y 140 neones por pieza**; los de los especialistas vienen incluidos al reclutarlos. Empieza con **Explorador** o desbloquea con neones **Brasa**, **Ion**, **Vacío** o el especial **Nochebuena** (gorro, abeto y visor verde menta). **Horizonte Oscuro** se obtiene al vencer a La Oscuridad dentro de TON 618 en una partida normal. **Nochebuena y Horizonte Oscuro se desbloquean una sola vez para los cinco pilotos.** Equípalos en **Taquilla → Personalizar → Conjuntos**. Cada especialista conserva su forma y puede volver a su diseño por piezas sin perderlo. Las piezas cambian el aspecto, no las estadísticas. Los estampados recorren la armadura y se adaptan al casco, peto y botas, con el visor despejado. Cada opción de forma y estampado muestra una miniatura real. Las armaduras tienen relieves, juntas, remaches y ventilación distintos según la clase y la forma.
+Prueba sin gastar: combina el color de **casco, peto, botas y visor**, añade un estampado y cambia la silueta. Hay **40 colores nuevos**, ocho por piloto. Los nuevos colores del Explorador cuestan entre **105 y 140 neones por pieza**; los de los especialistas vienen incluidos al reclutarlos. Compra conjuntos, colores por pieza, formas y estampados desde **Tienda**. En **Taquilla → Personalizar** puedes probarlos gratis y equipar lo que ya tengas. **Nochebuena** y **Horizonte Oscuro** solo aparecen como conjuntos. Horizonte Oscuro está visible en la Tienda como trofeo, pero solo se desbloquea venciendo a La Oscuridad dentro de TON 618 en una partida normal. Cada especialista puede volver a su diseño por piezas sin perder los colores, la forma ni el estampado guardados. Las piezas cambian el aspecto, no las estadísticas. Los estampados recorren la armadura y se adaptan al casco, peto y botas, con el visor despejado. Cada opción de forma y estampado muestra una miniatura real. Las armaduras tienen relieves, juntas, remaches y ventilación distintos según la clase y la forma.
 
 **25 formas nuevas** (cinco por piloto). Se pueden probar gratis en la pestaña **Forma**. Los diseños del Explorador se compran con neones de partida; los de los especialistas vienen incluidos al reclutarlos.
 
@@ -64,13 +64,29 @@ Prueba sin gastar: combina el color de **casco, peto, botas y visor**, añade un
 
 [![Lámina de formas y estampados de los cinco pilotos](docs/media/formas-y-estampados.webp)](docs/media/formas-y-estampados.webp)
 
-[Ver las paletas y los diez diseños de Nochebuena y Horizonte Oscuro en la flota](docs/media/paletas-y-atuendos.webp).
+[Ver las paletas y los diseños de Nochebuena y Horizonte Oscuro en la flota](docs/media/paletas-y-atuendos.webp).
 
 | Conjunto de Nochebuena | Horizonte Oscuro | Paletas |
 | --- | --- | --- |
 | [![Nochebuena en la Taquilla](docs/media/actual/flota-nochebuena.webp)](docs/media/actual/flota-nochebuena.webp) | [![Horizonte Oscuro en la Taquilla](docs/media/actual/flota-horizonte-oscuro.webp)](docs/media/actual/flota-horizonte-oscuro.webp) | [![Colores de armadura por pieza](docs/media/actual/flota-paletas.webp)](docs/media/actual/flota-paletas.webp) |
 
 ### Pilotos
+
+**Tienda de cosméticos.** Cada tarjeta de conjunto muestra al piloto con el atuendo. Los colores muestran una muestra cuadrada; las formas y los estampados, una vista aplicada. Todas las compras usan neones ganados jugando y los conjuntos especiales se desbloquean una sola vez para los cinco pilotos.
+
+| Conjunto | Coste | Aspecto |
+| --- | ---: | --- |
+| 4 Fantásticos | 2.500 neones | Uniforme azul y blanco de la expedición cósmica. |
+| Thor | 3.500 neones | Atuendo y forma con casco alado y capa carmesí. |
+| IronMan | 4.000 neones | Atuendo y forma con blindaje rojo, casco dorado y reactor luminoso. |
+| Nochebuena | 2.000 neones | Gorro festivo, abeto y visor verde menta. |
+| Horizonte Oscuro | Trofeo de TON 618 | Armadura de obsidiana y visor violeta; no se compra. |
+
+| Conjuntos de la tienda | Colores por pieza | Vista móvil |
+| --- | --- | --- |
+| [![Los conjuntos con pilotos en la Tienda](docs/media/actual/tienda-conjuntos.webp)](docs/media/actual/tienda-conjuntos.webp) | [![Muestras de color](docs/media/actual/tienda-colores.webp)](docs/media/actual/tienda-colores.webp) | [![Tienda en móvil](docs/media/actual/tienda-movil.webp)](docs/media/actual/tienda-movil.webp) |
+
+[Formas en la Tienda](docs/media/actual/tienda-formas.webp) · [Conjuntos en Taquilla](docs/media/actual/taquilla-conjunto-ironman.webp) · [Los tres nuevos conjuntos en los cinco pilotos](docs/media/conjuntos-de-heroes.webp).
 
 **Explorador** viene incluido y conserva su progreso y todos sus trajes. Recluta especialistas en **Tienda → Reclutamiento**. Cada tirada cuesta **1.500 neones ganados jugando**: mientras falte algún piloto, hay un **8 %** de probabilidad total de desbloquear uno (repartido entre los que faltan) y un **92 %** de sacar un repetido (repartido entre los que ya tienes). Un repetido devuelve **450 neones**. Con la colección completa, todas las tiradas son repetidas.
 
@@ -109,7 +125,7 @@ El fondo del hangar simula una oleada con Explorador y Bastión. Usa el mapa, lo
 
 | Módulo | Qué encontrarás |
 | --- | --- |
-| Tienda | Ruleta de reclutamiento con lotes y devolución por repetidos, y conjuntos de Explorador. Acceso a la taquilla para probártelos. El especial **Nochebuena** se desbloquea por **2.000 neones** para toda la flota, una sola vez. El saldo global de neones se ve arriba junto a la cuenta. |
+| Tienda | Conjuntos con retrato del piloto, muestras de color, formas y estampados. Aquí se compran los cosméticos. La ruleta sigue en **Reclutamiento**, con lotes y devolución por repetidos. El saldo global de neones se ve arriba junto a la cuenta. |
 | Taquilla | Prueba el traje en la vista previa sin comprar ni equipar. Mezcla colores de casco, peto, botas y visor con un estampado y una forma del traje. Los cambios se acumulan en la vista previa; desbloquea con neones y equipa por separado. El traje original viene incluido. El piloto y los selectores quedan visibles mientras desplazas el catálogo. |
 | Mejoras | Consulta el piloto equipado y compra mejoras permanentes. El **Explorador** puede equipar cualquiera de sus **20 habilidades propias** en las ranuras iniciales desbloqueadas. Debajo puedes desbloquear «Elegir arma principal» por 10.000 neones y seleccionar un arma por su icono. También puedes desbloquear «Autohabilidad» por 3.000 neones para lanzar las habilidades al terminar la recarga. Equipamiento e interruptor se aplican a la siguiente partida; cambiar después es gratis. También puedes desbloquear **Exclusión 1** y **Exclusión 2** para quitar habilidades del sorteo de la próxima partida. |
 | Misiones | Cuatro contratos diarios y cuatro semanales, con 19 variantes en total. Además de bajas y rupturas, hay objetivos de daño, habilidades, proyectiles, puntuación, nivel y Ecos de La Eternidad. Reclama sus neones desde el hangar. |
@@ -356,6 +372,10 @@ Prepara y prueba el flujo primero en proyectos de **desarrollo**:
    19. [`202612210003_more_contracts.sql`](supabase/migrations/202612210003_more_contracts.sql): amplía los contratos sin reiniciar reclamaciones ni progreso.
    20. [`202612210004_recruitment_batches.sql`](supabase/migrations/202612210004_recruitment_batches.sql): reclutamiento ponderado y liquidación atómica de lotes y devoluciones.
    21. [`202612210005_specialist_piece_colors.sql`](supabase/migrations/202612210005_specialist_piece_colors.sql): colores por pieza sin sustituir el color guardado de los especialistas.
+   22. [`20261221006_explorer_arsenal.sql`](supabase/migrations/202612210006_explorer_starter_pool.sql): arsenal y habilidades del Explorador.
+   23. [`20261221007_pilot_shapes.sql`](supabase/migrations/202612210007_pilot_shapes.sql): más formas para los cinco pilotos.
+   24. [`20261221008_pilot_colors_outfits.sql`](supabase/migrations/202612210008_pilot_colors_outfits.sql): más colores y conjuntos de evento compartidos.
+   25. [`20261221009_hero_outfits.sql`](supabase/migrations/202612210009_hero_outfits.sql): tres conjuntos de héroes y protección de los conjuntos completos frente a cambios por pieza.
 2. En **Realtime Settings**, deshabilita **Allow public access** solo en el proyecto dedicado. Las salas online usan canales privados autorizados para hasta cuatro integrantes.
 3. Importa el repositorio en Vercel o usa un despliegue de prueba. [`vercel.json`](vercel.json) usa `npm ci`, `npm run build` y publica `dist/`. Configura `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en el entorno correspondiente. Usa solo una clave publicable, nunca `service_role` ni una clave secreta.
 4. Abre el **mismo despliegue** en dos a cuatro perfiles, inicia sesión con usuarios diferentes y elige **Cooperativo en red → Internet**. Comparte el enlace y el código de seis caracteres. El anfitrión ocupa la primera plaza; las otras tres muestran el nombre y el aspecto equipado de cada piloto conectado. La partida puede empezar con dos, tres o cuatro y se cierra a nuevos jugadores al iniciarla.

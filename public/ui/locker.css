@@ -183,3 +183,45 @@
     .suit-options[data-suit-category=palette] .suit-actions { gap:3px; }
     .suit-options[data-suit-category=palette] .suit-actions button { padding-inline:4px; }
 }
+
+/* Hangar storefront: full portraits for sets and real swatches for paints. */
+.shop-tabs { position:sticky; top:0; z-index:2; padding:2px 0 9px; background:#0b1524; }
+.cosmetic-shop { display:grid; gap:13px; padding:3px 1px 18px; }
+.cosmetic-shop-heading { padding:5px 0 3px; }
+.cosmetic-shop-heading h3 { margin:0 0 5px; font-size:clamp(17px,2.4vw,25px); letter-spacing:.025em; color:#e7f6ff; }
+.cosmetic-shop-heading p { margin:0; max-width:76ch; color:#b4c9dd; line-height:1.55; }
+.cosmetic-shop-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:12px; }
+.cosmetic-shop-grid.is-palettes { grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)); }
+.cosmetic-product { --display:#5593ba; display:grid; grid-template-rows:auto 1fr auto; min-width:0; border:1px solid #335575; background:#101f33; }
+.cosmetic-product[data-shop-item="fantastic-four"] { --display:#4f9cff; }
+.cosmetic-product[data-shop-item="thor"] { --display:#b164ac; }
+.cosmetic-product[data-shop-item="iron-man"] { --display:#e57963; }
+.cosmetic-product[data-shop-item="holiday"] { --display:#519f87; }
+.cosmetic-product[data-shop-item="ton-darkness"] { --display:#a375df; }
+.cosmetic-product-visual { position:relative; min-width:0; height:132px; display:grid; place-items:center; overflow:hidden; background:
+  linear-gradient(90deg,transparent 95%,#779cc51b 95%) 0 0/19px 19px,
+  linear-gradient(0deg,transparent 95%,#779cc51b 95%) 0 0/19px 19px,
+  radial-gradient(ellipse at 50% 99%,color-mix(in srgb,var(--display) 43%,#060b17),#080f20 67%);
+  border-bottom:1px solid #314d68; }
+.cosmetic-product-preview { image-rendering:pixelated; height:116px; max-width:100%; object-fit:contain; transform:translateY(6px); filter:drop-shadow(0 10px 12px #020512b5); }
+.cosmetic-product-visual.is-colour { height:92px; }
+.cosmetic-product-visual .suit-chip { width:48px; height:48px; margin:0; background:var(--wardrobe-swatch,#a9c5d9); border:2px solid #cfecff99; box-shadow:0 5px 18px #010613af; }
+.cosmetic-product-tag { position:absolute; left:7px; top:7px; padding:3px 6px; border:1px solid color-mix(in srgb,var(--display) 55%,#263852); background:#07101de8; color:#d5ecff; font-size:9px; letter-spacing:.045em; }
+.cosmetic-product-copy { align-self:start; padding:9px 10px 4px; }
+.cosmetic-product-copy h3 { margin:0 0 4px; font-size:14px; color:#f2f8ff; }
+.cosmetic-product-copy p { margin:0; color:#bbcee1; line-height:1.45; }
+.cosmetic-product-actions { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:6px 9px 10px; }
+.cosmetic-product-actions .tile-btn { min-width:0; margin:0; }
+.cosmetic-owned { color:#b2e8de; font-size:11px; }
+@media (max-width:640px) {
+  .shop-tabs { position:static; flex-wrap:wrap; }
+  .cosmetic-shop-grid,.cosmetic-shop-grid.is-palettes { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .cosmetic-product-visual { height:114px; }
+  .cosmetic-product-preview { height:98px; }
+  .cosmetic-product-copy { padding:8px 7px 3px; }
+  .cosmetic-product-copy h3 { font-size:12px; }
+  .cosmetic-product-copy p { font-size:10px; }
+  .cosmetic-product-tag { font-size:8px; left:4px; top:4px; }
+  .cosmetic-product-actions { padding:7px; }
+  .cosmetic-product-actions .tile-btn { width:100%; white-space:normal; }
+}

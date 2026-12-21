@@ -17,7 +17,8 @@
     ion: { name: 'Ion', text: 'Azul eléctrico para destacar entre las estrellas.', price: 220 },
     void: { name: 'Vacío', text: 'Aleación violeta y mapa de estrellas.', price: 340 },
     holiday: { name: 'Nochebuena', text: 'Gorro de piloto, peto con abeto y visor verde menta.', price: 2000, festive: true },
-    'ton-darkness': { name: 'Horizonte Oscuro', text: 'Armadura de obsidiana y visor violeta. Vence a La Oscuridad dentro de TON 618 para desbloquearlo.', price: null, trophy: true }
+    'ton-darkness': { name: 'Horizonte Oscuro', text: 'Armadura de obsidiana y visor violeta. Vence a La Oscuridad dentro de TON 618 para desbloquearlo.', price: null, trophy: true },
+    ...window.NeonSuits.heroOutfits
   };
   const STATS = {
     xp: { name: 'Aprendizaje', text: '+8 % de EXP.' },
@@ -86,7 +87,7 @@
       skillExclusionUnlocked, skillExclusions, hasSkillExclusions: Number.isInteger(x.skillExclusionUnlocked),
       primaryUnlocked: x.primaryUnlocked === true, primaryWeapon: x.primaryUnlocked === true ? Ships.normalizeWeapon(x.primaryWeapon) : 'standard',
       autoSkillUnlocked: x.autoSkillUnlocked === true, autoSkill: x.autoSkillUnlocked === true && x.autoSkill === true,
-      hasAutoSkill: typeof x.autoSkillUnlocked === 'boolean', hasPrimaryWeapon: typeof x.primaryUnlocked === 'boolean', hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 5), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 8) : null, hasPilotRoster:typeof x.hasPilotRoster === 'boolean' ? x.hasPilotRoster : Array.isArray(x.pilotsUnlocked),
+      hasAutoSkill: typeof x.autoSkillUnlocked === 'boolean', hasPrimaryWeapon: typeof x.primaryUnlocked === 'boolean', hasTraining: typeof x.starterSlots === 'number', hasExtendedStats: EXTENDED_STATS.every(id => typeof x[id] === 'number'), runs: cap(x.runs), kills: cap(x.kills), rifts: cap(x.rifts), time: cap(x.time), suitParts: window.NeonSuits.cleanParts(x.suitParts), suit: window.NeonSuits.normalize(x.suit, skins.includes(x.skin) ? x.skin : 'default'), hasSuit: Array.isArray(x.suitParts), suitVersion: cap(x.suitVersion, 6), claimed: Array.isArray(x.claimed) ? x.claimed : [], missionLedger: Missions.cleanLedger(x.missionLedger), recurring: Array.isArray(x.recurring) ? x.recurring.slice(0, 8) : null, hasPilotRoster:typeof x.hasPilotRoster === 'boolean' ? x.hasPilotRoster : Array.isArray(x.pilotsUnlocked),
       pilotsUnlocked: cleanOwned(x.pilotsUnlocked), pilotSeats: Array.isArray(x.pilotSeats) ? cleanSeats(x.pilotSeats,x.pilotsUnlocked) : null,
       pilotConfigs: cleanPilotConfigs(x.pilotConfigs,x.pilotsUnlocked,skins) }
   }
@@ -514,7 +515,7 @@
         localSave()
       }
       if (type === 'equip') suitPreview = null;
-      return { equip: 'Aspecto equipado.', claim: 'Recompensa recibida.' }[type]
+      return { buy: 'Compra completada. Puedes equipar el conjunto desde la Taquilla.', equip: 'Aspecto equipado.', claim: 'Recompensa recibida.' }[type]
     })
   }
   function skinItem(id, skin, action) {
@@ -525,7 +526,7 @@
     if (skin.trophy) copy.append(elem('span','seasonal-tag','TROFEO · TON 618'));
     return put(elem('article', skin.festive ? 'shop-item seasonal-suit' : 'shop-item'), copy, action);
   }
-  let shopPage = 'recruit', lastPlayedReceipt = null;
+  let shopPage = 'suits', shopSlot = 'helmet', lastPlayedReceipt = null;
   function recruitWheel(pool, { winner, spin, index, sharedPortraits } = {}) {
     if(!pool.length) return null;
     const compact=Number.isInteger(index), stop=5, start=compact?17+(index%4):22;
@@ -576,9 +577,9 @@
   }
   function renderShop() {
     const p = profile();
-    const shopNav = put(elem('div','pilot-tabs'),
-      pilotTab('Reclutamiento',shopPage==='recruit',()=>{shopPage='recruit';render(true)}),
-      pilotTab('Aspectos',shopPage==='suits',()=>{shopPage='suits';render(true)}));
+    const shopNav = put(elem('div','pilot-tabs shop-tabs'), ...[
+      ['suits','Conjuntos'],['colours','Colores'],['shape','Formas'],['pattern','Estampados'],['recruit','Reclutamiento']
+    ].map(([page,label])=>pilotTab(label,shopPage===page,()=>{shopPage=page;render(true)})));
     if(shopPage==='recruit'&&Pilots) {
       const owned=ownedPilots(), ids=Object.keys(Pilots.catalog), available=ids.filter(id=>!owned.includes(id));
       const {price,refund,chance,batches}=Pilots.recruitment;
@@ -637,17 +638,72 @@
       else if(p.neons<price)card.append(elem('small','recruit-note','Te faltan '+num(price-p.neons)+' neones para la primera tirada.'));
       return [shopNav,card];
     }
-    return [shopNav,...['holiday', ...Object.keys(SKINS).filter(id=>id !== 'holiday' && !SKINS[id].trophy)].map(id => {
-      const skin=SKINS[id], action=button('Ver y probar', () => {
-        suitSlot = 'set'; open('locker'); rosterFocus='explorer'; showLockerEditor('explorer'); previewSuit(profile(), Cosmetics.fullSet(id)); $('hangarBody').querySelector?.('.locker-back')?.focus?.({preventScroll:true});
-      });
-      if (!skin.festive) return skinItem(id, skin, action);
-      const c=elem('canvas','seasonal-avatar'); c.width=c.height=64;
-      c.setAttribute('aria-hidden','true'); paintAvatar(c,Cosmetics.fullSet(id),52,'explorer');
-      const price=p.skins.includes(id) ? elem('span','seasonal-price','Desbloqueado')
-        : put(elem('span','seasonal-price',num(skin.price)+' neones'),currencyIcon());
-      return skinItem(id, skin, put(elem('div','seasonal-actions'),c,price,action));
-    })];
+    return [shopNav, ...renderCosmeticShop(p)];
+  }
+  function visitCosmeticShop(slot) {
+    shopPage=slot==='set'?'suits':paletteSlots.has(slot)?'colours':slot;
+    if(paletteSlots.has(slot)) shopSlot=slot;
+    open('shop');
+  }
+  function visitCosmeticPreview(slot,id) {
+    const pilot=slot==='set'&&Cosmetics.isFullOutfit(id)?pilotClass():'explorer';
+    open('locker');
+    rosterFocus=pilot; showLockerEditor(pilot);
+    if(pilot!=='explorer') { specialistPreview={outfit:id}; render(true); $('hangarBody').querySelector?.('.locker-back')?.focus?.({preventScroll:true}); return; }
+    suitSlot=slot;
+    const p=profile(), base=Cosmetics.isFullOutfit(p.suit.helmet)?Cosmetics.fullSet('default'):p.suit;
+    const next=slot==='set'?Cosmetics.fullSet(id):{...base,[slot]:id};
+    suitPreview=sameSuit(p.suit,next)?null:next;
+    render(true);
+    $('hangarBody').querySelector?.('.locker-back')?.focus?.({preventScroll:true});
+  }
+  function storeProduct(slot,id,item,{owned,cost,disabled,trophy=false}) {
+    const set=slot==='set', isColour=paletteSlots.has(slot), isHero=Object.hasOwn(Cosmetics.heroOutfits,id);
+    const art=elem('div','cosmetic-product-visual'+(isColour?' is-colour':''));
+    if(isColour) art.append(wardrobeSwatch(item,id,slot));
+    else {
+      const canvas=elem('canvas','cosmetic-product-preview'); canvas.width=canvas.height=144;
+      canvas.setAttribute('aria-hidden','true');
+      paintAvatar(canvas,set?Cosmetics.fullSet(id):{...Cosmetics.fullSet('default'),[slot]:id},122);
+      art.append(canvas);
+    }
+    const label=isHero ? (item.form?'CONJUNTO + FORMA':'CONJUNTO') :
+      trophy?'TROFEO · TON 618':item.festive?'ESPECIAL DE NAVIDAD':set?'CONJUNTO':Cosmetics.slots[slot].toLocaleUpperCase('es-ES');
+    art.append(elem('span','cosmetic-product-tag',label));
+    const copy=put(elem('div','cosmetic-product-copy'),elem('h3','',item.name));
+    if(item.text) copy.append(elem('p','',item.text));
+    const action=owned?elem('span','cosmetic-owned','En tu taquilla'):trophy?elem('span','cosmetic-owned','Solo por desafío'):
+      pricedButton(cost,'No disponible',set?mutate('buy',id):suitMutation('buy',slot,id),disabled);
+    if(!owned&&!trophy) {
+      action.setAttribute('aria-label','Comprar '+item.name+' por '+num(cost)+' neones');
+      if(disabled) action.title=profile().neons<cost?'Te faltan '+num(cost-profile().neons)+' neones.':'Requiere actualizar el servidor.';
+    }
+    const preview=button('Ver y probar',()=>visitCosmeticPreview(slot,id),'tile-btn');
+    preview.setAttribute('aria-label','Ver y probar '+item.name);
+    const row=put(elem('article','cosmetic-product'),art,copy,put(elem('div','cosmetic-product-actions'),action,preview));
+    row.dataset.shopCategory=slot;row.dataset.shopItem=id;
+    return row;
+  }
+  function renderCosmeticShop(p) {
+    const sets=shopPage==='suits', colours=shopPage==='colours';
+    const slot=sets?'set':colours?shopSlot:shopPage;
+    const choices=sets?['fantastic-four','thor','iron-man','holiday','ton-darkness','ember','ion','void']:Object.keys(Cosmetics.catalogFor(slot));
+    const tabs=colours?put(elem('div','suit-tabs shop-piece-tabs'),...Array.from(paletteSlots,key=>
+      pilotTab(Cosmetics.slots[key],shopSlot===key,()=>{shopSlot=key;render(true)}))):null;
+    const heading=sets?'Conjuntos de piloto':colours?'Colores del Explorador':Cosmetics.slots[slot]+' del Explorador';
+    const description=sets?'Compra con neones ganados jugando y equipa tus conjuntos en la Taquilla. Los conjuntos especiales se desbloquean una vez para toda la flota.':
+      'Compra las piezas del Explorador aquí. Los especialistas incluyen sus propios diseños al reclutarlos.';
+    const box=put(elem('section','cosmetic-shop'),put(elem('header','cosmetic-shop-heading'),elem('h3','',heading),elem('p','',description)));
+    if(tabs) box.append(tabs);
+    const cards=elem('div','cosmetic-shop-grid'+(colours?' is-palettes':''));
+    for(const id of choices) {
+      const item=sets?SKINS[id]:Cosmetics.catalogFor(slot)[id], cost=sets?item.price:Cosmetics.price(slot,id);
+      const owned=sets?p.skins.includes(id):Cosmetics.owns(p,slot,id);
+      const minVersion=sets?(id==='void'?2:id==='holiday'?3:0):(slot==='shape'||['aurora','eclipse','chevron','nebula','hazard','void'].includes(id)?2:0);
+      const disabled=needsNewSuitServer(item)||isCloud()&&(!sets&&!p.hasSuit||p.suitVersion<minVersion)||p.neons<cost;
+      cards.append(storeProduct(slot,id,item,{owned,cost,disabled,trophy:!!item.trophy}));
+    }
+    box.append(cards);return [box];
   }
   let suitSlot = 'set', suitPreview = null, specialistPreview = null;
   const Cosmetics = window.NeonSuits;
@@ -681,10 +737,12 @@
         if (suitPreview) { suitPreview = { ...suitPreview, [slot]: id }; if (sameSuit(suitPreview, profile().suit)) suitPreview = null; }
         return 'Pieza equipada.';
       }
+      return 'Pieza comprada. Puedes equiparla desde la Taquilla.';
     });
   }
   function suitLegend(p) {
-    const title = (slot,id) => Cosmetics.catalogFor(slot)[id].name;
+    if (Cosmetics.isFullOutfit(p.suit.helmet) && sameSuit(p.suit,Cosmetics.fullSet(p.suit.helmet))) return SKINS[p.suit.helmet].name;
+    const title = (slot,id) => (Cosmetics.catalogFor(slot)[id] || Cosmetics.colours[id])?.name || 'Original';
     const names = ['helmet','body','boots','visor'].map(slot => title(slot,p.suit[slot]));
     const palette = new Set(names).size === 1 ? names[0] : 'Colores combinados';
     return palette + ' · ' + title('shape',p.suit.shape) + ' · ' + title('pattern',p.suit.pattern);
@@ -772,8 +830,8 @@
       items.append(elem('p','module-caption','Combina colores, estampados y formas en la vista previa sin gastar neones.'));
       for (const [id, skin] of Object.entries(SKINS)) {
         const own = p.skins.includes(id), next = Cosmetics.fullSet(id), equipped = sameSuit(p.suit,next);
-        const equip = own ? button(equipped ? 'Equipado' : 'Equipar', mutate('equip',id),'tile-btn',equipped)
-          : pricedButton(skin.price, 'Vence a La Oscuridad', mutate('buy',id),skin.price === null || p.neons < skin.price || (isCloud() && ((id === 'void' && p.suitVersion < 2) || (id === 'holiday' && p.suitVersion < 3))));
+        const equip = own ? button(equipped ? 'Equipado' : 'Equipar', mutate('equip',id),'tile-btn',equipped || needsNewSuitServer(skin))
+          : skin.trophy ? button('Sin desbloquear',()=>{},'tile-btn',true) : button('Ir a la Tienda',()=>visitCosmeticShop('set'),'tile-btn');
         items.append(skinItem(id,skin,put(elem('div','suit-actions'),button('Probar', () => previewSuit(p,next),'tile-btn',equipped),equip)));
       }
     } else {
@@ -781,9 +839,12 @@
       if(hasPortrait) portraitChoicesCaption(items,slot,catalog);
       if(paletteSlots.has(slot))items.dataset.suitCategory='palette';
       if (isCloud() && p.suitVersion < 2) items.append(elem('p','module-caption',p.hasSuit ? 'Puedes probar las novedades. Sus compras aún no están disponibles en este servidor.' : 'Puedes probar los diseños. Este servidor aún no permite guardar piezas sueltas.'));
+      const fullOutfit=Cosmetics.isFullOutfit(p.suit.helmet);
+      if(fullOutfit) items.append(elem('p','module-caption','Para equipar piezas sueltas, primero cambia a otro traje en Conjuntos. Puedes probarlas aquí.'));
       for (const [id, item] of Object.entries(catalog)) {
-        const own = Cosmetics.owns(p,slot,id), cost = Cosmetics.price(slot,id), equipped = p.suit[slot] === id;
-        const next = { ...(suitPreview || p.suit), [slot]: id };
+        const own = Cosmetics.owns(p,slot,id), equipped = p.suit[slot] === id;
+        const base=suitPreview||p.suit;
+        const next = { ...(Cosmetics.isFullOutfit(base.helmet)?Cosmetics.fullSet('default'):base), [slot]: id };
         const chip = wardrobeSwatch(item,id,slot);
         const title = put(elem('b'),chip,document.createTextNode(item.name));
         const description=item.text ? put(elem('div'),title,elem('p','',item.text)) : title;
@@ -791,8 +852,8 @@
         const finishedTitle=thumbnail?put(elem('div','suit-art-caption'),thumbnail,description):description;
         const needsNewCatalog = slot === 'shape' || ['aurora','eclipse','chevron','nebula','hazard'].includes(id) || (!own && id === 'void');
         const disabled = needsNewSuitServer(item) || isCloud() && (!p.hasSuit || (needsNewCatalog && p.suitVersion < 2) || (id === 'holiday' && p.suitVersion < 3));
-        const action = own ? button(equipped ? 'Equipado' : 'Equipar', suitMutation('equip',slot,id),'tile-btn',equipped || disabled)
-          : pricedButton(cost, 'Conjunto', suitMutation('buy',slot,id), cost === null || p.neons < cost || disabled);
+        const action = own ? button(equipped ? 'Equipado' : 'Equipar', suitMutation('equip',slot,id),'tile-btn',equipped || disabled || fullOutfit)
+          : button('Ir a la Tienda',()=>visitCosmeticShop(slot),'tile-btn');
         const selected=sameSuit(next,suitPreview || p.suit);
         const tryOn=button('Probar',()=>{
           if(selected)return;
@@ -872,7 +933,7 @@
       const equipped=(look.outfit || 'none')===key, shown=(specialistPreview?.outfit || look.outfit || 'none')===key;
       const outdated=needsNewSuitServer(item);
       const description=key==='none' ? 'Recupera tu personalización por piezas.' : owned ? 'Desbloqueado para todos tus pilotos.' :
-        key==='holiday' ? 'Cómpralo una vez para toda la colección.' : 'Vence a La Oscuridad en TON 618 para desbloquearlo.';
+        key==='ton-darkness' ? 'Vence a La Oscuridad en TON 618 para desbloquearlo.' : 'Disponible en la Tienda para toda la flota.';
       const nextLook={...look,...specialistPreview,outfit:key};
       const thumbnail=suitOptionThumbnail(Pilots.appearance(Cosmetics.fullSet('default'),id),id,nextLook);
       const label=put(elem('div','suit-art-caption'),thumbnail,put(elem('div'),elem('b','',name),elem('p','',description)));
@@ -888,10 +949,8 @@
       if(owned) {
         action=button(equipped?'Equipado':'Equipar',()=>setPilotLook(id,'outfit',key),'tile-btn',equipped || outdated);
         action.setAttribute('aria-label',(equipped?'Equipado':'Equipar')+' Conjunto: '+name);
-      } else if(key==='holiday') {
-        action=pricedButton(SKINS.holiday.price,'Comprar',mutate('buy','holiday'),outdated || p.neons<SKINS.holiday.price);
-        action.setAttribute('aria-label','Comprar '+name+' por '+num(SKINS.holiday.price)+' neones');
-      } else action=button('Sin desbloquear',()=>{},'tile-btn',true);
+      } else if(key==='ton-darkness') action=button('Sin desbloquear',()=>{},'tile-btn',true);
+      else action=button('Ir a la Tienda',()=>visitCosmeticShop('set'),'tile-btn');
       if(outdated) action.title='Actualiza el servidor para guardar este conjunto.';
       items.append(suitOptionRow('outfit',key,label,put(elem('div','suit-actions'),tryOn,action),thumbnail));
     }

@@ -138,3 +138,7 @@ En cada publicación, comprueba la galería contra la versión que se va a publi
 ### Reanudación de partidas
 
 `NEON_RESUME_TEST=1` comprueba en Chrome que la última retirada se restaura una sola vez en el mismo navegador, conserva la telemetría y no vuelve a ofrecer reanudar tras una segunda retirada. Una partida posterior sí puede reanudarse; la prueba incluye teclado compartido dentro de TON 618.
+
+### Tienda de cosméticos
+
+Con `NEON_COSMETIC_SHOP_TEST=1`, el navegador comprueba los cinco retratos destacados, las muestras y el diseño móvil, la compra y el equipamiento por separado, los colores exclusivos de conjunto y la persistencia de los atuendos por piloto. `NEON_COSMETIC_SHOP_SHOT` guarda las capturas con el prefijo indicado. `tests/supabase-hero-outfits.sql` verifica el coste en neones, la propiedad por cuenta y los permisos de equipamiento para los cinco pilotos.

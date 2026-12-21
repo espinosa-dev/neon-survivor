@@ -171,6 +171,67 @@ async function main() {
             return;
         }
 
+
+        // Shop: previews never mutate balance, purchases are centralized, and hero sets persist.
+        if (process.env.NEON_COSMETIC_SHOP_TEST) {
+            const base='http://127.0.0.1:'+serverPort+'/';
+            const select=sel=>h.js('document.querySelector('+JSON.stringify(sel)+').click()');
+            const press=label=>h.js("[...document.querySelectorAll('#hangarBody button')].find(x=>x.textContent==="+JSON.stringify(label)+").click()");
+            const card=id=>'[data-shop-item='+id+']';
+            const wardrobe=(pilot='explorer')=>select('[data-panel=locker]').then(()=>select('[data-roster-pilot='+pilot+']')).then(()=>select('.roster-customize'));
+            const shop=()=>select('[data-panel=shop]');
+            const shot=async label=>{if(process.env.NEON_COSMETIC_SHOP_SHOT) {await delay(200);await h.shot(process.env.NEON_COSMETIC_SHOP_SHOT+'-'+label+'.png');}};
+            const mock={neons:12500,pilotsUnlocked:['explorer','aurora','bastion','vector','harpoon'],pilotConfigs:{aurora:{pilotLook:{helmet:'sakura',shape:'seraph',pattern:'bloom'}}}};
+            await h.viewport(1440,940); await h.visit(base);
+            await h.js("localStorage.setItem('neon-survivor.hangar.local.v1',"+JSON.stringify(JSON.stringify({profile:mock}))+")");
+            await h.visit(base); await shop();
+            assert.ok(await h.js(`(() => {
+                const selectors=['fantastic-four','thor','iron-man','holiday','ton-darkness'];
+                const images=selectors.map(id=>document.querySelector('[data-shop-item='+id+'] canvas'));
+                const colors=images.map(c=>c.toDataURL());
+                return images.every(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)) && new Set(colors).size===5;
+            })()`));
+            await shot('conjuntos');
+            await h.viewport(390,900);
+            assert.ok(await h.js("document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.cosmetic-product')].every(e=>e.getBoundingClientRect().right<=innerWidth)"));
+            await shot('movil'); await h.viewport(1440,940);
+            assert.equal(await h.js("!!document.querySelector('[data-shop-item=ton-darkness] .neon-price')"),false);
+            await select(card('iron-man')+' button[aria-label^="Ver y probar"]');
+            assert.ok(await h.js("document.querySelector('.locker-preview').textContent.includes('IronMan') && !document.querySelector('#hangarBody .neon-price')"));
+            assert.equal(await text(h,'wallet'),'12.500');
+            assert.equal(await h.js("NeonHangar.loadout().suit.helmet"),'default');
+            await shop();
+            for(const [id,balance] of [['fantastic-four','10.000'],['thor','6.500'],['iron-man','2.500']]){
+                await select(card(id)+' .neon-price'); await until(async()=>await text(h,'wallet')===balance,'cargo de '+id);
+                assert.equal(await h.js('!!document.querySelector('+JSON.stringify(card(id)+' .neon-price')+')'),false);
+            }
+            await press('Colores');
+            assert.equal(await h.js("document.querySelectorAll('.cosmetic-product-visual .suit-chip').length"),14);
+            assert.equal(await h.js("!!document.querySelector('[data-shop-item=holiday],[data-shop-item=ton-darkness],[data-shop-item=thor]')"),false);
+            assert.equal(await h.js("getComputedStyle(document.querySelector('[data-shop-item=cobalt] .suit-chip')).backgroundColor"),'rgb(63, 112, 206)');
+            await shot('colores');
+            await press('Visor'); await select(card('cobalt')+' .neon-price');
+            await until(async()=>await text(h,'wallet')==='2.395','cobro único de la pintura');
+            assert.equal(await h.js("NeonHangar.loadout().suit.visor"),'default');
+            await press('Formas'); assert.equal(await h.js("document.querySelectorAll('.cosmetic-product canvas').length"),9);
+            await shot('formas'); await press('Estampados'); assert.equal(await h.js("document.querySelectorAll('.cosmetic-product canvas').length"),8);
+            await wardrobe(); await select('[data-suit-tab=visor]');
+            assert.ok(await h.js("!document.querySelector('#hangarBody .neon-price') && !document.querySelector('[data-cosmetic-id=holiday],[data-cosmetic-id=ton-darkness]')"));
+            await select('[data-cosmetic-id=cobalt] button:nth-child(2)');
+            await until(()=>h.js("NeonHangar.loadout().suit.visor==='cobalt'"),'equipado desde la Taquilla');
+            await select('.locker-back'); await select('[data-roster-pilot=aurora]'); await select('.roster-equip'); await until(()=>h.js("NeonHangar.loadout().pilotClass==='aurora'"),'Aurora equipada'); await select('.roster-customize');
+            const equip=id=>select('[data-cosmetic-slot=outfit][data-cosmetic-id='+id+'] button[aria-label^="Equipar"]');
+            for(const id of ['fantastic-four','thor','iron-man']){
+                await equip(id); await until(()=>h.js("NeonHangar.loadout().pilotLook.outfit==="+JSON.stringify(id)),'atuendo global '+id);
+            }
+            await shot('taquilla');
+            await h.visit(base);
+            assert.deepEqual(await h.js("((p)=>[p.outfit,p.helmet,p.shape,p.pattern])(NeonHangar.loadout().pilotLook)"),['iron-man','sakura','seraph','bloom']);
+            assert.equal(await text(h,'wallet'),'2.395');
+            assert.deepEqual(errors,[]);
+            console.log('OK: Tienda y Taquilla separadas, cinco conjuntos con sprite, muestras de color, escritorio/móvil y compra única persistente.');
+            return;
+        }
         if (process.env.NEON_UNIVERSAL_OUTFIT_TEST) {
             const base='http://127.0.0.1:'+serverPort+'/';
             const select=sel=>h.js('document.querySelector('+JSON.stringify(sel)+').click()');
@@ -197,8 +258,9 @@ async function main() {
             assert.equal(await wallet(),'5.200');
             assert.ok(await h.js("document.querySelector("+JSON.stringify(row('ton-darkness'))+").textContent.includes('La Oscuridad')"));
             assert.equal(await h.js("Array.from(document.querySelectorAll("+JSON.stringify(row('ton-darkness')+' button')+")).some(x=>(x.getAttribute('aria-label')||x.textContent).startsWith('Equipar')&&!x.disabled)"),false);
-            await select(row('holiday')+' .neon-price');
+            await select('[data-panel=shop]'); await select('[data-shop-item=holiday] .neon-price');
             await until(async()=>await wallet()==='3.200','un único cargo de Nochebuena');
+            await select('[data-panel=locker]'); await open('aurora');
             await act('holiday','Equipar');
             assert.deepEqual(await kit(),{...await kit(),outfit:'holiday',shape:'seraph',helmet:'sakura',pattern:'bloom'});
             await shot('navidad');
@@ -216,7 +278,9 @@ async function main() {
                 assert.equal(await h.js("!!document.querySelector("+JSON.stringify(row('holiday')+' .neon-price')+")"),false);
                 const standard=await portrait();
                 await act('holiday','Equipar');const festive=await portrait();assert.notEqual(standard,festive);
-                await act('ton-darkness','Equipar');assert.notEqual(await portrait(),festive);
+                await act('ton-darkness','Equipar');
+                await until(()=>h.js("JSON.parse(localStorage.getItem('neon-survivor.hangar.local.v1')).profile.pilotConfigs["+JSON.stringify(id)+"].pilotLook.outfit==='ton-darkness'"),'trofeo de '+id);
+                assert.notEqual(await portrait(),festive);
             }
             assert.equal(await wallet(),'3.200');
             await exit();await open('harpoon');await select('[data-suit-tab=helmet]');
@@ -229,6 +293,7 @@ async function main() {
             await select('[data-panel=locker]');
             await h.js("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Segundo jugador local').click()");
             await select('[data-roster-pilot=bastion]');await select('.roster-equip');
+            await until(()=>h.js("NeonHangar.loadout(1).pilotClass==='bastion'"),'Bastión equipado en segundo jugador');
             assert.deepEqual(await h.js("[NeonHangar.loadout().pilotLook.outfit,NeonHangar.loadout(1).pilotLook.outfit]"),['holiday','ton-darkness']);
             await h.click('playHomeBtn');await h.click('localBtn');
             await until(()=>h.js("window.__smokeWaveRift('status')?.crewLooks?.length===2"),'looks incorporados al vuelo');
@@ -243,7 +308,7 @@ async function main() {
             await h.visit(pathToFileURL(path.join(original,'docs','media','render-atlas.html')).href,
                 "document.readyState==='complete' && document.querySelector('#pilot-palettes-download')?.href.startsWith('data:image/webp')");
             assert.deepEqual(await h.js("[Object.keys(NeonSuits.shapes).length,...Object.values(NeonSuits.pilotLooks).map(v=>Object.keys(v.shapes).length)]"),[9,8,8,8,8]);
-            assert.deepEqual(await h.js("[Object.keys(NeonSuits.colours).length,...Object.values(NeonSuits.pilotLooks).map(v=>Object.keys(v.colors).length)]"),[16,12,12,12,12]);
+            assert.deepEqual(await h.js("[Object.keys(NeonSuits.pieceColours).length,...Object.values(NeonSuits.pilotLooks).map(v=>Object.keys(v.colors).length)]"),[14,12,12,12,12]);
             for(const [id,file] of [['suits','taquilla.webp'],['pilot-styles','formas-y-estampados.webp'],['pilot-palettes','paletas-y-atuendos.webp']]){
                 const result=await h.js("document.querySelector('#"+id+"-download').href");
                 assert.ok(result.startsWith('data:image/webp;base64,'));
@@ -574,6 +639,7 @@ async function main() {
             await h.js("localStorage.setItem('neon-survivor.hangar.local.v1', JSON.stringify({profile:{neons:24000}}))");
             await h.visit(base);
             await h.js("document.querySelector('[data-panel=shop]').click()");
+            await click('Reclutamiento');
             assert.equal(await h.js("document.querySelectorAll('.recruit-odds li').length"),5);
             assert.deepEqual(await h.js("[...new Set([...document.querySelectorAll('.recruit-reel-tile canvas')].map(c=>c.parentElement.dataset.pilot))].sort()"),['aurora','bastion','explorer','harpoon','vector']);
             assert.equal(await h.js("document.querySelectorAll('.recruit-reel-marker').length"),1);
@@ -914,14 +980,15 @@ async function main() {
         assert.deepEqual(await h.js(consoleLayout), closedDesktop);
         assert.ok(await h.js("!document.getElementById('netLobby').open && document.getElementById('game').classList.contains('hidden')"));
         await h.js("document.querySelector('[data-panel=shop]').click()");
-        await h.js("[...document.querySelectorAll('#hangarBody button')].find(x=>x.textContent==='Aspectos').click()");
+        await h.js("[...document.querySelectorAll('#hangarBody button')].find(x=>x.textContent==='Conjuntos').click()");
         assert.ok(await h.js(`(() => {
-            const card=document.querySelector('#hangarBody .seasonal-suit'), c=card?.querySelector('canvas');
-            if (!c || !card.innerText.includes('2.000 neones') || !c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)) return false;
-            card.querySelector('button').click();
+            const card=document.querySelector('[data-shop-item=holiday]'), c=card?.querySelector('canvas');
+            if (!c || card.querySelector('.neon-price')?.getAttribute('aria-label')!=='Comprar Nochebuena por 2.000 neones' || !c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)) return false;
+            if(!card.querySelector('.neon-price').disabled) return false;
+            card.querySelector('[aria-label="Ver y probar Nochebuena"]').click();
             const b=document.querySelector('#hangarBody'), preview=b.querySelector('.locker-preview');
             return preview?.textContent.includes('Nochebuena') && preview.textContent.includes('SIN EQUIPAR') &&
-                b.querySelector('.seasonal-suit .neon-price').disabled && NeonHangar.loadout().suit.helmet==='default';
+                !b.querySelector('.neon-price') && NeonHangar.loadout().suit.helmet==='default';
         })()`), 'Nochebuena se dibuja y deja probar el conjunto sin saldo');
         await h.js("document.querySelector('[data-panel=locker]').click()");
         if (process.env.NEON_LOCKER_DESKTOP || process.env.NEON_UPGRADES_DESKTOP) {
@@ -970,7 +1037,7 @@ async function main() {
                 const testItem=label=>[...b.querySelectorAll('.suit-options article')].find(x=>x.textContent.startsWith(label));
                 const proof=()=>b.querySelector('.locker-preview canvas').toDataURL();
                 tab('Forma'); const first=proof(), bastion=testItem('Bastión');
-                if(!bastion.querySelector('.neon-price').disabled) return false;
+                if(bastion.querySelector('.neon-price') || !bastion.textContent.includes('Ir a la Tienda')) return false;
                 bastion.querySelector('button').click(); const second=proof();
                 tab('Estampado'); if(proof()!==second) return false;
                 testItem('Zona de riesgo').querySelector('button').click();

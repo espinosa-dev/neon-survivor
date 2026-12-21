@@ -62,7 +62,7 @@ begin
       raise exception 'Specialist equip failed or spent neons: % / %',item.pilot,item.id; end if;
   end loop;
   p := public.neon_profile();
-  if p->'suit'->>'shape' is distinct from 'comet' or p->>'suitVersion' is distinct from '5'
+  if p->'suit'->>'shape' is distinct from 'comet' or coalesce((p->>'suitVersion')::int,0) < 5
      or p->'pilotConfigs'->'harpoon'->'pilotLook'->>'shape' is distinct from 'longscope' then
      raise exception 'Shapes not present on refreshed profile';
   end if;

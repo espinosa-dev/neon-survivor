@@ -292,3 +292,32 @@ test('all eight new Explorer color entries use catalog paint and are selectable 
         assert.equal(sprite.colors.size,before.colors.size);
     }
 });
+
+test('three new outfits render on five pilots, keep the Quartet forms and replace the two mythic silhouettes',()=>{
+    const {art,draws,ctx}=setup(), S=require('../public/game/suits.js');
+    const chosen={explorer:'sentinel',aurora:'seraph',bastion:'colossus',vector:'razor',harpoon:'longscope'};
+    const coords=s=>new Set([...s.colors.keys()].map(k=>[(k%s.width)-s.width/2,Math.floor(k/s.width)-s.height/2].join(',')));
+    const full=new Set();
+    function stamp(pilotClass,shape,outfit,t=0,moving=false) {
+        const raw=pilotClass==='explorer'?{...S.fullSet(outfit==='none'?'default':outfit),shape}:'default';
+        assert.equal(art.drawPilot(ctx,30,30,raw,t,{pilotClass,pilotLook:{shape,outfit},size:45,moving}),true);
+        return draws.at(-1)[0];
+    }
+    for(const [id,shape] of Object.entries(chosen)){
+        const plain=stamp(id,shape,'none'), quartet=stamp(id,shape,'fantastic-four'), bare=coords(plain);
+        assert.deepEqual(coords(quartet),bare,id+' retains every pixel of the chosen Quartet silhouette');
+        const q=new Set(quartet.colors.values());
+        assert.ok(q.has('#2464a7')&&q.has('#ffffff'),id+' blue-white uniform and insignia');
+        const thor=stamp(id,shape,'thor'), iron=stamp(id,shape,'iron-man');
+        assert.equal(thor,stamp(id,id==='explorer'?'standard':'base','thor'),id+' locked Thor frame');
+        assert.equal(iron,stamp(id,id==='explorer'?'standard':'base','iron-man'),id+' locked Iron Man frame');
+        for(const [key,img,expected] of [['thor',thor,['#842b51','#b8d5ea','#edfaff']],['iron-man',iron,['#ad3050','#ffe5a0','#7defff']]]){
+            const outline=coords(img), tones=new Set(img.colors.values());
+            assert.ok([...outline].filter(px=>!bare.has(px)).length>=55,id+'/'+key+' unique new silhouette');
+            assert.ok(expected.every(c=>tones.has(c)),id+'/'+key+' has signature outfit details');
+            assert.notEqual(stamp(id,shape,key,.11,true),img,id+'/'+key+' animates its own legs and cape');
+        }
+        for(const sprite of [quartet,thor,iron]) full.add([...sprite.colors.entries()].sort((a,b)=>a[0]-b[0]).join(';'));
+    }
+    assert.equal(full.size,15,'all class and costume combinations are individually rendered');
+});

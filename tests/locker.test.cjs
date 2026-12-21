@@ -116,7 +116,7 @@ test('online purchases use the server receipt and preserve compatibility with an
     assert.equal(retry.wallet.textContent, '200');
 });
 
-test('Taquilla previews, buys and equips slots separately, then resets by equipping a set', async () => {
+test('Explorer previews and equips in Taquilla, buys by slot in Tienda and resets by equipping a set', async () => {
     const view = hangar({ neons: 360, skins: ['default','void'] });
     const buttonNamed = (name, root = view.body) => root.find(e => e.tag === 'button' && e.textContent === name);
     const rowNamed = name => view.body.find(e => e.tag === 'article' && e.text.trimStart().startsWith(name));
@@ -126,13 +126,17 @@ test('Taquilla previews, buys and equips slots separately, then resets by equipp
     assert.match(view.body.text,/VISTA PREVIA · SIN EQUIPAR/);
     assert.ok(view.body.find(e => e.tag === 'canvas'));
     assert.equal(view.api.loadout().suit.helmet,'default');
-    const buyHelmet = buttonNamed('35',rowNamed('Brasa'));
+    buttonNamed('Ir a la Tienda',rowNamed('Brasa')).click();
+    const buyHelmet = buttonNamed('35',view.body.find(e=>e.dataset?.shopItem==='ember'));
     assert.ok(buyHelmet.find(e => e.tag === 'use' && e.href === '#neonCurrency'));
     await buyHelmet.click();
     assert.equal(view.wallet.textContent,'325');
+    view.triggers.locker.click(); enterExplorerEditor(view); buttonNamed('Casco').click();
     await buttonNamed('Equipar',rowNamed('Brasa')).click();
     buttonNamed('Estampado').click();
-    await buttonNamed('85',rowNamed('Doble destello')).click();
+    buttonNamed('Ir a la Tienda',rowNamed('Doble destello')).click();
+    await buttonNamed('85',view.body.find(e=>e.dataset?.shopItem==='flare')).click();
+    view.triggers.locker.click(); enterExplorerEditor(view); buttonNamed('Estampado').click();
     await buttonNamed('Equipar',rowNamed('Doble destello')).click();
     const saved=hangar({},null,view.values);assert.equal(saved.wallet.textContent,'240');
     assert.deepEqual(JSON.parse(JSON.stringify(saved.api.loadout().suit)),{helmet:'ember',body:'default',boots:'default',visor:'default',pattern:'flare',shape:'standard'});
@@ -177,13 +181,18 @@ test('Estampado y forma se prueban juntos gratis; comprar no equipa, y recargar 
     assert.equal(view.wallet.textContent,'325');
     assert.equal(view.api.loadout().suit.shape,'standard');
     assert.equal(view.api.loadout().suit.pattern,'none');
-    await b('125',row('Zona de riesgo')).click();
+    assert.equal(b('125',row('Zona de riesgo')),undefined);
+    b('Ir a la Tienda',row('Zona de riesgo')).click();
+    const product=id=>view.body.find(e=>e.dataset?.shopItem===id);
+    await b('125',product('hazard')).click();
     assert.equal(view.wallet.textContent,'200');
     assert.equal(view.api.loadout().suit.pattern,'none');
-    await b('Equipar',row('Zona de riesgo')).click();
-    b('Forma').click(); await b('160',row('Bastión')).click(); await b('Equipar',row('Bastión')).click();
+    b('Formas').click(); await b('160',product('bulwark')).click();
     assert.equal(view.wallet.textContent,'40');
-    assert.equal(b('190',row('Espectro')).disabled,true);
+    assert.equal(b('190',product('spectre')).disabled,true);
+    view.triggers.locker.click(); enterExplorerEditor(view);
+    b('Estampado').click(); await b('Equipar',row('Zona de riesgo')).click();
+    b('Forma').click(); await b('Equipar',row('Bastión')).click();
     assert.equal(b('Probar',row('Espectro')).disabled,false);
     const saved=hangar({},null,view.values);
     assert.equal(saved.api.loadout().suit.shape,'bulwark');
@@ -194,26 +203,29 @@ test('Nochebuena appears in Tienda for 2.000 neons, previews for free and persis
     const view = hangar({ neons: 2101 });
     const find = (label,root=view.body) => root.find(e=>e.tag==='button' && e.textContent===label);
     const row = () => view.body.find(e=>e.tag==='article' && e.text.trimStart().startsWith('Nochebuena'));
-    view.triggers.shop.click(); find('Aspectos').click();
-    assert.match(row().text,/ESPECIAL DE NAVIDAD/);
-    assert.match(row().text,/2\.000 neones/);
-    find('Ver y probar',row()).click();
+    const offer=()=>view.body.find(e=>e.dataset?.shopItem==='holiday');
+    view.triggers.shop.click();
+    assert.match(offer().text,/ESPECIAL DE NAVIDAD/);
+    assert.match(offer().text,/2\.000\s+neones/);
+    find('Ver y probar',offer()).click();
     assert.equal(view.pane['aria-label'],'TAQUILLA');
     assert.match(view.body.text,/VISTA PREVIA · SIN EQUIPAR/);
     assert.equal(view.api.loadout().suit.helmet,'default');
     assert.equal(view.wallet.textContent,'2.101');
     assert.equal(view.name.textContent,'PILOTO INVITADO');
     assert.equal(view.portraits.at(-1).helmet,'default', 'la prueba no altera el retrato');
-    await find('2.000',row()).click();
+    assert.equal(find('2.000',row()),undefined);
+    find('Ir a la Tienda',row()).click(); await find('2.000',offer()).click();
+    find('Ver y probar',offer()).click();
     assert.equal(view.wallet.textContent,'101');
     assert.equal(view.api.loadout().suit.helmet,'default');
     await find('Equipar',row()).click();
     assert.equal(view.portraits.at(-1).helmet,'holiday', 'el retrato cambia al equipar');
     assert.equal(hangar({},null,view.values).portraits.at(-1).helmet,'holiday');
-    const empty=hangar({neons:1999}); empty.triggers.shop.click(); find('Aspectos',empty.body).click();
-    empty.body.find(e=>e.tag==='article' && e.text.trimStart().startsWith('Nochebuena')).find(e=>e.tag==='button').click();
-    assert.equal(find('2.000',empty.body).disabled,true);
-    assert.match(empty.body.text,/VISTA PREVIA/);
+    const empty=hangar({neons:1999}); empty.triggers.shop.click();
+    const locked=empty.body.find(e=>e.dataset?.shopItem==='holiday');
+    assert.equal(find('2.000',locked).disabled,true);
+    find('Ver y probar',locked).click(); assert.match(empty.body.text,/VISTA PREVIA/);
 });
 
 test('Aprendizaje, Imán and two optional distinct starter skills persist in the local pilot', async () => {
@@ -360,9 +372,9 @@ test('Horizonte Oscuro is victory-only, free, equippable and survives a reload',
     const label = (root, name) => root.find(e=>e.tag==='button' && e.textContent===name);
     const trophy = v => v.body.find(e=>e.tag==='article' && e.text.trimStart().startsWith('Horizonte Oscuro'));
     view.triggers.shop.click();
-    assert.equal(trophy(view),undefined);
+    assert.match(view.body.find(e=>e.dataset?.shopItem==='ton-darkness').text,/Solo por desafío/);
     view.triggers.locker.click(); enterExplorerEditor(view);
-    assert.equal(label(trophy(view),'Vence a La Oscuridad').disabled,true);
+    assert.equal(label(trophy(view),'Sin desbloquear').disabled,true);
     assert.equal(await view.api.unlockTonSkin(),true);
     assert.equal(await view.api.unlockTonSkin(),false);
     assert.equal(view.wallet.textContent,'9.999');
@@ -441,7 +453,7 @@ test('Tienda shows weighted neon-only recruitment, permits duplicates and valida
     const math=Object.create(Math); math.random=()=>randoms.shift()??.5;
     const view=hangar({neons:9000},null,undefined,{Math:math});
     const draw=count=>view.body.find(e=>e.tag==='button' && e['aria-label']?.startsWith('Tirar '+count+' '));
-    view.triggers.shop.click();
+    view.triggers.shop.click(); view.body.find(e=>e.tag==='button' && e.textContent==='Reclutamiento').click();
     assert.match(view.body.text,/8\s% nuevo.*92\s% repetido/);
     assert.match(view.body.text,/Solo neones ganados jugando/);
     assert.equal(draw(10).disabled,true);
@@ -576,7 +588,9 @@ test('Taquilla lists the new wardrobe shapes with real sprite canvases and uncha
         if(pilot==='explorer') {
             assert.equal(view.api.loadout().suit.shape,'standard');
             assert.equal(view.wallet.textContent,'500');
-            await first.find(e=>e.tag==='button'&&e.textContent==='210').click();
+            first.find(e=>e.tag==='button'&&e.textContent==='Ir a la Tienda').click();
+            await view.body.find(e=>e.dataset?.shopItem==='pathfinder').find(e=>e.tag==='button'&&e.textContent==='210').click();
+            view.triggers.locker.click(); enterExplorerEditor(view); named('Forma').click();
             assert.equal(view.wallet.textContent,'290');
             await row('shape','pathfinder').find(e=>e.tag==='button'&&e.textContent==='Equipar').click();
             assert.equal(view.api.loadout().suit.shape,'pathfinder');
@@ -605,7 +619,9 @@ test('shared Conjuntos unlock once, keep distinct per-pilot designs, and never e
     b('Probar Conjunto: Horizonte Oscuro').click();
     assert.match(view.body.text,/VISTA PREVIA · SIN EQUIPAR.*Horizonte Oscuro/);
     assert.equal(view.api.loadout().pilotLook.outfit,'none');
-    await b('Comprar Nochebuena por 2.000 neones').click();
+    assert.equal(b('Comprar Nochebuena por 2.000 neones'),undefined);
+    view.triggers.shop.click(); await b('Comprar Nochebuena por 2.000 neones').click();
+    view.triggers.locker.click(); b('Ver ficha de Aurora').click(); b('Personalizar').click();
     assert.equal(view.wallet.textContent,'50');
     assert.equal(view.api.loadout().pilotLook.outfit,'none');
     await b('Equipar Conjunto: Nochebuena').click();

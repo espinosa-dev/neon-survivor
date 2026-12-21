@@ -37,7 +37,10 @@ begin
   if public.neon_claim_ton_suit('120ddee3-b1b4-40b5-8d35-fceb395887a1')->'skins' is distinct from receipt->'skins' then
     raise exception 'Trophy duplicated'; end if;
   if public.neon_equip('ton-darkness')->>'skin' is distinct from 'ton-darkness' then raise exception 'Could not equip set'; end if;
-  if public.neon_suit_equip('visor','ton-darkness')#>>'{suit,visor}' is distinct from 'ton-darkness' then raise exception 'Could not equip piece'; end if;
+  begin
+    perform public.neon_suit_equip('visor','ton-darkness'); raise exception 'TON visor equippable as piece';
+  exception when invalid_parameter_value then null;
+  end;
 end;
 $$;
 reset role;
