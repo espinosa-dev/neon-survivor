@@ -176,3 +176,50 @@
 }
 @keyframes recruit-results-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.recruit-report.is-reel-result{animation:none}}
+
+/* Wardrobe workbench: keep the specimen in frame while its controls scroll. */
+.station-pane:is([data-module=locker],[data-module=pilots]) #hangarBody > .specialist-workbench,
+.station-pane[data-module=locker] #hangarBody > .locker-layout{
+ display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);align-items:stretch;gap:12px;
+ flex:1 1 0;min-height:0;min-width:0;
+}
+.specialist-workbench .class-appearance-preview,.locker-layout .locker-preview{
+ display:grid;min-width:0;min-height:0;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;
+ gap:8px;padding:12px;text-align:center;
+ background:repeating-linear-gradient(90deg,transparent 0 23px,#59829f18 23px 24px),
+  repeating-linear-gradient(0deg,transparent 0 23px,#59829f18 23px 24px),
+  radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--class-tone,#6bdcd6) 20%,#142039),#091525 72%);
+}
+.specialist-workbench .class-appearance-preview canvas,.locker-layout .locker-preview .suit-canvas{
+ width:min(100%,252px);height:auto;margin:0;background:transparent;
+}
+.specialist-workbench .class-appearance-preview .pilot-class-copy{max-width:260px}
+.specialist-workbench .class-appearance-controls{
+ min-width:0;min-height:0;margin:0;display:block;overflow:auto;overscroll-behavior:contain;
+ padding:12px;border:1px solid #3b5870;background:#0b1528;scrollbar-gutter:stable;
+}
+.specialist-workbench .class-appearance-controls h3{margin:0;color:var(--cyan);font-size:12px}
+.specialist-workbench .class-appearance-row{
+ display:grid;grid-template-columns:minmax(70px,100px) minmax(0,1fr);margin:7px 0;padding:7px 5px;
+ border-top:1px solid #293d5c;
+}
+.specialist-workbench .class-appearance-options{min-width:0;flex-wrap:wrap}
+.specialist-workbench .class-appearance-options button[aria-pressed=true]{border-color:#90e6d5;background:#19384b;color:#b5fff1}
+.specialist-workbench .class-appearance-options button:focus-visible {outline:1px solid #cafff1;outline-offset:1px}
+@media(max-width:680px){
+ .station-pane:is([data-module=locker],[data-module=pilots]) #hangarBody > .specialist-workbench,
+ .station-pane[data-module=locker] #hangarBody > .locker-layout{
+   grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:7px
+ }
+ .specialist-workbench .class-appearance-preview,.locker-layout .locker-preview{
+   grid-template-columns:minmax(80px,31%) minmax(0,1fr);align-items:center;text-align:left;justify-items:start;padding:5px 6px
+ }
+ .specialist-workbench .class-appearance-preview canvas,.locker-layout .locker-preview .suit-canvas{width:min(100%,105px)}
+ .specialist-workbench .class-appearance-preview .pilot-class-copy > p:not(.pilot-overline){display:none}
+ .specialist-workbench .class-appearance-controls{padding:7px}
+ .specialist-workbench .class-appearance-row{grid-template-columns:1fr;gap:5px}
+ .specialist-workbench .class-appearance-row > b{padding-top:0}
+}
+.station-pane[data-module=pilots] #hangarBody:has(> .specialist-workbench){
+ display:flex;flex-direction:column;overflow:hidden;padding-inline-end:2px;scrollbar-gutter:auto
+}

@@ -138,10 +138,45 @@ test('the four class wardrobes own distinct silhouettes, colors, shapes and patc
         assert.notEqual(portrait(id,{}, {moving:true,t:.17}), base);
     }
     const aurora=S.normalizePilotLook('aurora',{color:'sakura',pattern:'bloom',shape:'halo'});
-    assert.deepEqual(aurora,{color:'sakura',pattern:'bloom',shape:'halo'});
-    for(const id of ['explorer','vector',undefined]) assert.deepEqual(S.normalizePilotLook(id,aurora),{color:'base',pattern:'base',shape:'base'});
+    assert.deepEqual(aurora,{color:'sakura',helmet:'sakura',body:'sakura',boots:'sakura',visor:'sakura',pattern:'bloom',shape:'halo'});
+    const empty={color:'base',helmet:'base',body:'base',boots:'base',visor:'base',pattern:'base',shape:'base'};
+    for(const id of ['explorer','vector',undefined]) assert.deepEqual(S.normalizePilotLook(id,aurora),empty);
+    assert.deepEqual(S.normalizePilotLook('aurora',{color:'sakura',helmet:'base',body:'tidal',boots:'void',visor:'__proto__'}),
+        {...aurora,helmet:'base',body:'tidal',pattern:'base',shape:'base'});
     art.drawPilot(ctx,30,30,'holiday',0,{pilotClass:'explorer',pilotLook:{color:'sakura'}});
     const old = draws.at(-1)[0];
     art.drawPilot(ctx,30,30,'holiday',0);
     assert.equal(draws.at(-1)[0],old,'the same Explorer cosmetic cache is used');
+});
+
+test('class colors are independent and older one-color loadouts render identically',()=>{
+    const {art,draws,ctx}=setup();
+    const S=require('../public/game/suits.js');
+    const slots=['helmet','body','boots','visor'];
+    const portrait=(pilotClass,pilotLook,time=0,opts={})=>{
+        assert.equal(art.drawPilot(ctx,30,30,'default',time,{pilotClass,pilotLook,...opts}),true);
+        return draws.at(-1)[0];
+    };
+    for(const [id,look] of Object.entries(S.pilotLooks)) {
+        const color=Object.keys(look.colors)[1];
+        const plain=portrait(id,{color});
+        const full=Object.fromEntries(slots.map(k=>[k,color]));
+        assert.equal(portrait(id,full),plain,id+' uses the same legacy cache');
+        assert.equal(portrait(id,{color,visor:'not-available'}),plain,id+' invalid color inherits legacy');
+        const base=portrait(id,{});
+        const changes=slots.map(piece=>{
+            const painted=portrait(id,{[piece]:color});
+            assert.notEqual(painted,base,id+'/'+piece+' gets its own cache entry');
+            assert.equal(painted.colors.size,base.colors.size);
+            assert.equal(portrait(id,{[piece]:color}),painted);
+            const indexes=[...painted.colors].filter(([i,value])=>base.colors.get(i)!==value).map(([i])=>i);
+            assert.ok(indexes.length>=12,id+'/'+piece+' visibly changes actual Canvas pixels');
+            return new Set(indexes);
+        });
+        for(let i=0;i<changes.length;i++)for(let j=i+1;j<changes.length;j++){
+            assert.ok([...changes[i]].every(k=>!changes[j].has(k)),id+' colors must paint separate pieces');
+        }
+        const all=portrait(id,{helmet:color,body:color,boots:color,visor:color});
+        assert.equal(all,plain,id+' all pieces match the original full outfit');
+    }
 });

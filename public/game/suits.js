@@ -55,9 +55,14 @@
     });
     function normalizePilotLook(id, value) {
         const look = Object.hasOwn(pilotLooks, id) ? pilotLooks[id] : null;
-        const choose = (group, item) => typeof item === 'string' && group && Object.hasOwn(group, item) ? item : 'base';
-        return { color: choose(look?.colors, value?.color), pattern: choose(look?.patterns, value?.pattern),
-            shape: choose(look?.shapes, value?.shape) };
+        const choose = (group, item, fallback = 'base') => typeof item === 'string' && group && Object.hasOwn(group, item) ? item : fallback;
+        // Older profiles only have one overall color. It remains the fallback for
+        // every piece, including partially specified or unrecognized definitions.
+        const color = choose(look?.colors, value?.color);
+        return { color,
+            helmet: choose(look?.colors, value?.helmet, color), body: choose(look?.colors, value?.body, color),
+            boots: choose(look?.colors, value?.boots, color), visor: choose(look?.colors, value?.visor, color),
+            pattern: choose(look?.patterns, value?.pattern), shape: choose(look?.shapes, value?.shape) };
     }
     const catalogFor = slot => slot === 'shape' ? shapes : slot === 'pattern' ? patterns : colours;
     const colourPrices = { default: 0, ember: 35, ion: 60, void: 80, aurora: 90, eclipse: 100 };

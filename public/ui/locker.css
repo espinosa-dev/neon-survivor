@@ -129,3 +129,24 @@
 .upgrade-flight-status { color:#b6cdf3; font-size:11px; }
 .upgrade-flight-status:empty { display:none; }
 .upgrade-purchases .neon-currency[hidden] { display:none; }
+
+/* Icon-first selection for permanent starter / exclusion slots. */
+.starter-training > .shop-item.has-skill-picker { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:5px; }
+.skill-loadout-picker { grid-column:1/-1; min-width:0; }
+.skill-loadout-summary { display:grid; grid-template-columns:30px minmax(0,1fr) auto; align-items:center; gap:7px; min-height:40px; padding:4px 7px; background:#0b1528; border:1px solid #52718d; color:var(--ink); cursor:pointer; font-size:11px; }
+.skill-loadout-summary::-webkit-details-marker { display:none; }
+.skill-loadout-summary::marker { content:''; }
+.skill-loadout-summary:hover,.skill-loadout-picker[open] .skill-loadout-summary { border-color:#6beed6; }
+.skill-loadout-command { color:#8ee5da; font-size:10px; white-space:nowrap; }
+.skill-loadout-command::after { content:' +'; }
+.skill-loadout-picker[open] .skill-loadout-command::after { content:' −'; }
+.skill-loadout-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,65px),1fr)); gap:5px; padding:6px; background:#0b1325; border:1px solid #395775; border-top:0; }
+.skill-loadout-option { display:flex; flex-direction:column; align-items:center; justify-content:start; gap:4px; min-width:0; min-height:62px; padding:5px 2px; border:1px solid #3c5876; background:#141f34; color:var(--ink); text-align:center; }
+.skill-loadout-option:focus-visible,.skill-loadout-summary:focus-visible { outline:2px solid #ffc885; outline-offset:0; }
+.skill-loadout-option:hover:not(:disabled) { background:#173242; border-color:#6beed6; }
+.skill-loadout-option[aria-pressed=true] { border-color:#8bfff0; box-shadow:inset 0 -3px #69e1ce; background:#173344; }
+.skill-loadout-option:disabled { opacity:.64; cursor:not-allowed; }
+.skill-loadout-name { font-size:9px; line-height:1.15; overflow-wrap:anywhere; }
+.skill-loadout-protected { font-size:8px; line-height:1; color:#ffe2b7; }
+.skill-loadout-icon { display:block; width:28px; height:28px; object-fit:contain; image-rendering:pixelated; }
+.skill-loadout-glyph { display:grid; place-items:center; color:#95e1e2; font-size:20px; }

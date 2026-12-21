@@ -170,6 +170,50 @@ async function main() {
             return;
         }
 
+        if (process.env.NEON_SKILL_LOADOUT_TEST) {
+            await h.viewport(1180,800);
+            const base='http://127.0.0.1:'+serverPort+'/';
+            await h.visit(base);
+            await h.js("localStorage.setItem('neon-survivor.hangar.local.v1', JSON.stringify({profile:{starterSlots:2,starter:['dash',null],skillExclusionUnlocked:2,skillExclusions:[null,null]}}))");
+            await h.visit(base);
+            await h.js("document.querySelector('[data-panel=upgrades]').click()");
+            const pick=(slot,id,suffix='')=>'[data-skill-picker="explorer-'+slot+'"] [data-skill-id="'+id+'"]'+suffix;
+            const click=selector=>h.js('document.querySelector('+JSON.stringify(selector)+').click()');
+            const state=(selector,expr)=>h.js('document.querySelector('+JSON.stringify(selector)+')'+expr);
+            const summary='[data-skill-picker="explorer-starter-1"] summary';
+            await h.js('document.querySelector('+JSON.stringify(summary)+').focus()');
+            await h.key('Space',true); await h.key('Space',false);
+            await until(()=>state('[data-skill-picker="explorer-starter-1"]','.open'),'apertura con teclado');
+            await until(()=>state(pick('starter-1','nova',' img'),'?.naturalWidth > 0'),'icono de Nova decodifica');
+            assert.equal(await state(pick('starter-1','dash'),'.disabled'),true);
+            await click(pick('starter-1','nova',' img'));
+            assert.deepEqual(await h.js('NeonHangar.loadout().starter'),['dash','nova']);
+            assert.equal(await state(pick('starter-1','nova'),".getAttribute('aria-pressed')"),'true');
+            assert.equal(await state(pick('starter-1','nova'),' === document.activeElement'),true);
+            if(process.env.NEON_SKILL_LOADOUT_SHOT) {
+                await h.js("document.querySelector('[data-skill-picker=explorer-starter-1]').scrollIntoView({block:'nearest'})");
+                await h.shot(process.env.NEON_SKILL_LOADOUT_SHOT);
+            }
+            await click(summary);
+            await h.viewport(320,740);
+            const exclusion='[data-skill-picker="explorer-exclude-0"]';
+            await click(exclusion+' summary');
+            assert.equal(await state(pick('exclude-0','nova'),'.disabled'),true);
+            assert.equal(await state(pick('exclude-0','starfall'),'.disabled'),false);
+            await click(pick('exclude-0','starfall',' img'));
+            assert.deepEqual(await h.js('NeonHangar.loadout().skillExclusions'),['starfall',null]);
+            assert.ok(await h.js("Array.from(document.querySelectorAll('[data-skill-picker=explorer-exclude-0] .skill-loadout-option')).every(e=>e.getBoundingClientRect().right<=innerWidth)"));
+            if(process.env.NEON_SKILL_MOBILE_SHOT) {
+                await h.js("document.querySelector('[data-skill-picker=explorer-exclude-0]').scrollIntoView({block:'start'})");
+                await h.shot(process.env.NEON_SKILL_MOBILE_SHOT);
+            }
+            await click(pick('exclude-0',''));
+            assert.deepEqual(await h.js('NeonHangar.loadout().skillExclusions'),[null,null]);
+            assert.deepEqual(errors,[]);
+            console.log('OK: habilidades iniciales y excluidas mediante SVG, teclado, protección, selección y vaciado.');
+            return;
+        }
+
         if (process.env.NEON_FLIGHT_TEST) {
             await h.viewport(380,700);
             await h.visit('http://127.0.0.1:' + serverPort + '/');
@@ -178,11 +222,11 @@ async function main() {
             await h.js("document.querySelector('[data-panel=upgrades]').click()");
             const filters = '.skill-exclusions';
             const button = i => h.js("document.querySelectorAll('" + filters + " article')[" + i + "].querySelector('button').click()");
-            const choose = (index,id) => h.js("(() => {const e=document.querySelectorAll('" + filters + " article')[" + index + "].querySelector('select');e.value='" + id + "';e.dispatchEvent(new Event('change'));})()");
+            const choose = (index,id) => h.js("document.querySelector('[data-skill-picker=explorer-exclude-" + index + "] summary').click(); document.querySelector('[data-skill-picker=explorer-exclude-" + index + "] [data-skill-id=" + id + "]').click()");
             assert.equal(await h.js("document.querySelectorAll('" + filters + " button')[1].disabled"),true);
             await button(0); await choose(0,'nova'); await button(1); await choose(1,'starfall');
             assert.equal(await h.js("document.querySelector('#wallet').textContent"),'0');
-            assert.equal(await h.js("document.querySelector('[aria-label=\"Exclusión 2\"] option[value=nova]').disabled"),true);
+            assert.equal(await h.js("document.querySelector('[data-skill-picker=explorer-exclude-1] [data-skill-id=nova]').disabled"),true);
             await h.visit('http://127.0.0.1:' + serverPort + '/');
             await h.click('startBtn');
             await until(() => h.js("document.getElementById('statDamage').textContent.includes('%')"), 'telemetría del piloto');
@@ -448,11 +492,28 @@ async function main() {
             assert.ok(await h.js("document.querySelector('.class-appearance-preview .pilot-kit').textContent.includes('Emisor de fotones · Técnica: Red vital')"));
             assert.ok(await h.js("!document.querySelector('.class-appearance-controls') && document.querySelector('[data-roster-pilot=aurora]').getAttribute('aria-pressed')==='true'"));
             await click('Personalizar');
-            if(process.env.NEON_PILOTS_PREVIEW) await h.shot(process.env.NEON_PILOTS_PREVIEW+'-editor.png');
+            assert.ok(await h.js(`(() => {
+                const c=document.querySelector('.specialist-workbench canvas').getBoundingClientRect();
+                const o=document.querySelector('.class-appearance-controls').getBoundingClientRect();
+                return c.width>170&&c.right<o.left;
+            })()`),'piloto grande a la izquierda y controles a la derecha');
             const portrait=await h.js("document.querySelector('.class-appearance-preview canvas').toDataURL()");
-            await click('Sakura');
-            await until(()=>h.js("NeonHangar.loadout().pilotLook.color==='sakura'"),'color del piloto equipado');
+            await click('Casco: Sakura');
+            await until(()=>h.js("NeonHangar.loadout().pilotLook.helmet==='sakura'"),'color de casco guardado');
             assert.notEqual(await h.js("document.querySelector('.class-appearance-preview canvas').toDataURL()"),portrait);
+            await click('Peto: Polen solar'); await until(()=>h.js("NeonHangar.loadout().pilotLook.body==='sunlit'"),'color del peto guardado');
+            await click('Botas: Turquesa lunar'); await until(()=>h.js("NeonHangar.loadout().pilotLook.boots==='tidal'"),'color de botas guardado');
+            await click('Visor: Sakura'); await until(()=>h.js("NeonHangar.loadout().pilotLook.visor==='sakura'"),'color del visor guardado');
+            if(process.env.NEON_PILOTS_PREVIEW) await h.shot(process.env.NEON_PILOTS_PREVIEW+'-editor.png');
+            await h.viewport(380,700); await delay(120);
+            if(process.env.NEON_PILOTS_PREVIEW) await h.shot(process.env.NEON_PILOTS_PREVIEW+'-editor-mobile.png');
+            const mobileWorkbench=await h.js(`(() => {
+                const c=document.querySelector('.specialist-workbench canvas').getBoundingClientRect();
+                const o=document.querySelector('.class-appearance-controls').getBoundingClientRect();
+                return { pilotBottom:c.bottom,optionsTop:o.top,edge:o.right,width:innerWidth,height:o.height };
+            })()`);
+            assert.ok(mobileWorkbench.pilotBottom<=mobileWorkbench.optionsTop && mobileWorkbench.edge<=mobileWorkbench.width && mobileWorkbench.height>100,JSON.stringify(mobileWorkbench));
+            await h.viewport(1200,810);
             await click('← Volver a la colección');
             assert.equal(await h.js("document.activeElement.dataset.rosterPilot"),'aurora');
             await click('Segundo jugador local');await click('Ver ficha de Bastión');await click('Equipar Bastión');
@@ -460,7 +521,7 @@ async function main() {
             await click('Tu piloto'); await click('Ver ficha de Aurora');
             if(process.env.NEON_PILOTS_PREVIEW) await h.shot(process.env.NEON_PILOTS_PREVIEW+'-roster.png');
             await h.visit(base);
-            assert.deepEqual(await h.js("[NeonHangar.loadout().pilotClass,NeonHangar.loadout().pilotLook.color,NeonHangar.loadout(1).pilotClass]"),['aurora','sakura','bastion']);
+            assert.deepEqual(await h.js("[NeonHangar.loadout().pilotClass,...['helmet','body','boots','visor'].map(key=>NeonHangar.loadout().pilotLook[key]),NeonHangar.loadout(1).pilotClass]"),['aurora','sakura','sunlit','tidal','sakura','bastion']);
             assert.deepEqual(errors,[]);
             console.log('OK: reclutamiento con probabilidades, precio y revelación; pilotos bloqueados no equipables y apariencias que persisten.');
             return;

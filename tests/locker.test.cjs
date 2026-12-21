@@ -33,13 +33,15 @@ function hangar(profile, cloud, values = new Map([[key, JSON.stringify({ profile
     const window = { NeonSpriteArt: {drawPilot: (_ctx,_x,_y,suit)=>portraits.push(suit)}, NeonCloud: cloud, dispatchEvent() {}, addEventListener() {} };
     const context = createContext({ window, document: doc, CustomEvent: class {}, ...timers,
         localStorage: { getItem: k => values.get(k), setItem: (k, v) => values.set(k, v) } });
-    for(const f of ['game/suits.js','game/pilots.js','game/ship-encounters.js','game/skills.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
+    for(const f of ['game/suits.js','game/pilots.js','game/ship-encounters.js','game/skills.js','game/ability-art.js','ui/missions.js','ui/hangar.js']) runInContext(source(f), context);
     return { api: window.NeonHangar, body: id('hangarBody'), pane: id('hangarPanel'), wallet: id('wallet'), status: id('hangarMessage'), name:id('pilotName'), portraits, triggers, values };
 }
 const enterExplorerEditor = view => {
     const find = name => view.body.find(e=>e.tag==='button' && (e.textContent===name || e['aria-label']===name));
     find('Ver ficha de Explorador').click(); find('Personalizar').click();
 };
+const skillGroup = (view, name) => view.body.find(e => e['aria-label']===name && e.className?.includes('skill-loadout-grid'));
+const skillButton = (group,id) => group.find(e=>e.tag==='button' && e.dataset.skillId===id);
 const itemStarts = (view, name) => view.body.find(e => e.tag === 'article' && e.text.trimStart().startsWith(name)).find(e => e.tag === 'button');
 
 test('hangar modules overlay the pixel canvas, with a persistent navigation header and no preview scores', () => {
@@ -216,9 +218,8 @@ test('Nochebuena appears in Tienda for 2.000 neons, previews for free and persis
 
 test('Aprendizaje, Imán and two optional distinct starter skills persist in the local pilot', async () => {
     const view = hangar({ neons: 9700 });
-    const pause = async () => new Promise(resolve => setImmediate(resolve));
     const named = text => view.body.find(e => e.tag==='button' && e['aria-label']?.startsWith(text));
-    const pick = label => view.body.find(e => e.tag==='select' && e['aria-label']===label);
+    const pick = (label,id) => skillButton(skillGroup(view,label),id);
     view.triggers.upgrades.click();
     assert.equal(named('Desbloquear segunda').disabled, true);
     await itemStarts(view,'Aprendizaje').click(); await itemStarts(view,'Imán').click();
@@ -226,17 +227,19 @@ test('Aprendizaje, Imán and two optional distinct starter skills persist in the
     assert.match(view.body.text,/108 % de EXP base/); assert.match(view.body.text,/109 u de alcance/);
     await named('Desbloquear primera').click();
     assert.equal(view.wallet.textContent,'6.580');
-    pick('Primera habilidad').value='nova'; pick('Primera habilidad').listeners.change();
-    await pause();
+    assert.match(pick('Primera habilidad','nova').find(e=>e.tag==='img').src,/^data:image\/svg/);
+    await pick('Primera habilidad','nova').click();
+    assert.equal(pick('Primera habilidad','nova')['aria-pressed'],'true');
     await named('Desbloquear segunda').click();
     assert.equal(view.wallet.textContent,'580');
-    assert.equal(pick('Segunda habilidad').find(e=>e.tag==='option'&&e.value==='nova').disabled,true);
-    pick('Segunda habilidad').value='dash'; pick('Segunda habilidad').listeners.change();
-    await pause();
+    assert.equal(pick('Segunda habilidad','nova').disabled,true);
+    assert.match(pick('Segunda habilidad','nova')['aria-label'],/otra ranura/);
+    await pick('Segunda habilidad','dash').click();
     const saved=hangar({},null,view.values);
     assert.deepEqual(Array.from(saved.api.loadout().starter),['nova','dash']);
     assert.equal(saved.api.loadout().xp,1); assert.equal(saved.api.loadout().mag,1);
-    pick('Primera habilidad').value=''; pick('Primera habilidad').listeners.change(); await pause();
+    await pick('Primera habilidad','').click();
+    assert.equal(pick('Primera habilidad','')['aria-pressed'],'true');
     assert.deepEqual(Array.from(view.api.loadout().starter),[null,'dash']);
 });
 test('online training uses RPC receipts without changing guest wallet', async () => {
@@ -251,9 +254,7 @@ test('online training uses RPC receipts without changing guest wallet', async ()
     view.triggers.upgrades.click();
     await itemStarts(view,'Aprendizaje').click();
     await view.body.find(e=>e.tag==='button'&&e['aria-label']?.startsWith('Desbloquear primera')).click();
-    const select=view.body.find(e=>e.tag==='select'&&e['aria-label']==='Primera habilidad');
-    select.value='cryo'; select.listeners.change();
-    await new Promise(resolve=>setImmediate(resolve));
+    await skillButton(skillGroup(view,'Primera habilidad'),'cryo').click();
     assert.deepEqual(calls,['xp','starter1',[1,'cryo']]);
     assert.deepEqual(Array.from(view.api.loadout().starter),['cryo',null]);
     assert.equal(view.wallet.textContent,'1.240');
@@ -331,15 +332,17 @@ test('hangar skill exclusions unlock once in order, ignore locked or conflicting
     const group = () => view.body.find(e => e.className?.includes('skill-exclusions'));
     const card = i => group().children.filter(e => e.tag==='article')[i];
     const buy = i => card(i).find(e => e.tag==='button');
-    const pick = i => card(i).find(e => e.tag==='select');
+    const pick = (i,id) => skillButton(skillGroup(view,'Exclusión '+(i+1)),id);
     assert.equal(buy(1).disabled,true);
     await buy(0).click();
     assert.equal(view.wallet.textContent,'6.000');
-    assert.equal(pick(0).children.find(x=>x.value==='dash').disabled,true);
-    const change = async(i,id) => {const e=pick(i);e.value=id;await e.listeners.change();await new Promise(r=>setImmediate(r));};
+    assert.equal(pick(0,'dash').disabled,true);
+    assert.match(pick(0,'dash')['aria-label'],/habilidad inicial/);
+    const change = (i,id) => pick(i,id).click();
     await change(0,'nova');await buy(1).click();await change(1,'starfall');
     assert.equal(view.wallet.textContent,'0');
-    assert.equal(pick(1).children.find(x=>x.value==='nova').disabled,true);
+    assert.equal(pick(1,'nova').disabled,true);
+    assert.equal(pick(1,'starfall')['aria-pressed'],'true');
     assert.deepEqual(Array.from(view.api.loadout().skillExclusions),['nova','starfall']);
     const reloaded = hangar(undefined,undefined,view.values);
     assert.deepEqual(Array.from(reloaded.api.loadout().skillExclusions),['nova','starfall']);
@@ -471,9 +474,12 @@ test('pilot detail previews locks, selects independent seats and applies class l
     assert.equal(view.api.loadout().pilotClass,'aurora');
     assert.equal(b('Sakura'),undefined);
     b('Personalizar').click();
-    await b('Sakura').click();
+    await b('Casco: Sakura').click();
+    await b('Peto: Polen solar').click();
+    await b('Botas: Turquesa lunar').click();
+    await b('Visor: Sakura').click();
     await b('Flor médica').click();
-    assert.equal(view.api.loadout().pilotLook.color,'sakura');
+    assert.deepEqual(['helmet','body','boots','visor'].map(key=>view.api.loadout().pilotLook[key]),['sakura','sunlit','tidal','sakura']);
     assert.equal(view.api.loadout().pilotLook.pattern,'bloom');
     b('← Volver a la colección').click();
     b('Segundo jugador local').click();
@@ -482,7 +488,7 @@ test('pilot detail previews locks, selects independent seats and applies class l
     const saved=hangar({},null,view.values);
     assert.equal(saved.api.loadout().pilotClass,'aurora');
     assert.equal(saved.api.loadout(1).pilotClass,'bastion');
-    assert.equal(saved.api.loadout().pilotLook.color,'sakura');
+    assert.deepEqual(['helmet','body','boots','visor'].map(key=>saved.api.loadout().pilotLook[key]),['sakura','sunlit','tidal','sakura']);
     assert.equal(saved.wallet.textContent,'50');
 });
 
@@ -495,10 +501,10 @@ test('guest stats, starter, weapon choice and exclusions are specific to the equ
     const rehab=itemStarts(view,'Biorreparación');
     await rehab.click(); await rehab.click();
     await b('Desbloquear exclusión 1 por 3.000 neones').click();
-    const select=view.body.find(e=>e.tag==='select'&&e['aria-label']==='Exclusión 1');
-    assert.equal(select.children.some(o=>o.value==='aegis' || o.value==='aurora_lattice'),false);
-    assert.equal(select.children.find(o=>o.value==='aurora_tonic').disabled,true);
-    select.value='aurora_prism';select.listeners.change();await new Promise(r=>setImmediate(r));
+    const select=skillGroup(view,'Exclusión 1');
+    assert.equal(!!skillButton(select,'aegis') || !!skillButton(select,'aurora_lattice'),false);
+    assert.equal(skillButton(select,'aurora_tonic').disabled,true);
+    await skillButton(select,'aurora_prism').click();
     assert.deepEqual(Array.from(view.api.loadout().skillExclusions),['aurora_prism',null]);
     assert.equal(view.api.loadout().regen,2);
     assert.equal(view.api.loadout(1).regen,0);

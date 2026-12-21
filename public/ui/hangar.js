@@ -186,16 +186,22 @@
   }
   function setPilotLook(id,field,value) {
     return doAction(async()=>{
-      if(id==='explorer'||!ownedPilots().includes(id)||!['color','pattern','shape'].includes(field)) throw Error('Aspecto no disponible.');
+      if(id==='explorer'||!ownedPilots().includes(id)||!['color','helmet','body','boots','visor','pattern','shape'].includes(field)) throw Error('Aspecto no disponible.');
       if(Cosmetics.normalizePilotLook?.(id, { [field]:value })?.[field]!==value) throw Error('Aspecto no disponible.');
+      if(lockerEditing===id) {
+        const c=$('hangarBody').querySelector?.('.specialist-workbench .class-appearance-preview canvas');
+        if(c?.getContext) paintAvatar(c,Cosmetics.fullSet('default'),230,id,{...pilotLook(id),[field]:value});
+      }
       if(isCloud()) await applyReceipt(()=>cloud().configurePilot(id,'look',field,value));
       else await guestPilotAction(base=>{
         if(!base.pilotConfigs[id]) throw Error('Piloto no disponible.');
         const cfg=base.pilotConfigs[id]; cfg.pilotLook={...cfg.pilotLook,[field]:value};
         commitPilotGuest(base);
       });
-      return 'Aspecto de '+Pilots.get(id).name+' equipado.';
-    })();
+      return '';
+    })().then(()=>{
+      if(lockerEditing===id&&(panel==='locker'||panel==='pilots')) $('hangarBody').querySelector?.('[data-look-slot="'+field+'"][data-look-value="'+value+'"]')?.focus?.({preventScroll:true});
+    });
   }
   function specialtyConfig(action,slot,value) {
     const id=pilotClass();
@@ -680,14 +686,14 @@
   }
   function lockerPreview(p) {
     const suit = suitPreview || p.suit, c = elem('canvas','suit-canvas');
-    c.width = c.height = 96;
+    c.width = c.height = 256;
     c.setAttribute('role','img'); c.setAttribute('aria-label',suitPreview ? 'Piloto con el traje de prueba' : 'Piloto con el traje equipado');
     const caption = put(elem('figcaption'),
       elem('b', suitPreview ? 'suit-try' : '', suitPreview ? 'VISTA PREVIA · SIN EQUIPAR' : 'TRAJE EQUIPADO'),
       elem('small','',suitLegend({ suit })));
     caption.setAttribute('aria-live', 'polite');
     if (suitPreview) caption.append(button('Volver al equipado', () => { suitPreview = null; render(); }));
-    paintAvatar(c, suit, 90, 'explorer');
+    paintAvatar(c, suit, 226, 'explorer');
     return put(elem('figure','locker-preview'),c,caption);
   }
   function pilotTelemetry(p) {
@@ -751,10 +757,10 @@
     const tab=button(label,action,'tile-btn pilot-tab');
     tab.setAttribute('aria-pressed',String(selected)); return tab;
   }
-  function pilotFigure(id,cls,kicker) {
+  function pilotFigure(id,cls,kicker,expanded=false) {
     const p=Pilots.get(id), look=pilotLook(id), c=elem('canvas','pilot-class-avatar');
-    c.width=c.height=76;c.setAttribute('aria-hidden','true');
-    paintAvatar(c,id==='explorer'?profile().suit:Pilots.appearance(Cosmetics.fullSet('default'),id),65,id,look);
+    c.width=c.height=expanded?256:76;c.setAttribute('aria-hidden','true');
+    paintAvatar(c,id==='explorer'?profile().suit:Pilots.appearance(Cosmetics.fullSet('default'),id),expanded?230:65,id,look);
     const copy=put(elem('div','pilot-class-copy'),elem('p','pilot-overline',kicker),elem('b','',p.name),
       elem('span','pilot-class-role',p.role),elem('p','',p.info));
     const kit=Pilots.kits?.[id], config=profile().pilotConfigs?.[id];
@@ -783,31 +789,37 @@
     if (!id || !ownedPilots().includes(id)) { lockerEditing=null; return renderPilots(); }
     const back=button('← Volver a la colección',closeLockerEditor,'tile-btn locker-back');
     const header=put(elem('div','pilot-roster-link locker-editor-header'),back,elem('span','','PERSONALIZAR · '+Pilots.get(id).name));
-    if(id!=='explorer') return [header,put(elem('div','locker-class-options'),renderPilotAppearance(id,true))];
+    if(id!=='explorer') return [header,renderPilotAppearance(id,true)];
     const p=profile();
     return [header,put(elem('div','locker-layout'),lockerPreview(p),lockerEditor(p))];
   }
   function renderPilotAppearance(id, unlocked) {
     const variants=Cosmetics.pilotLooks?.[id];
     if(!variants) return put(elem('section','class-appearance'),pilotFigure(id,'class-appearance-preview',unlocked?'DISEÑO ACTUAL':'VISTA PREVIA · BLOQUEADO'),elem('p','module-caption','Este piloto usa los aspectos de la Taquilla.'));
-    const figure=pilotFigure(id,'class-appearance-preview',unlocked?'DISEÑO ACTUAL':'VISTA PREVIA · BLOQUEADO');
+    const figure=pilotFigure(id,'class-appearance-preview',unlocked?'ASPECTO ACTUAL':'VISTA PREVIA · BLOQUEADO',true);
     const look=pilotLook(id), choices=elem('div','class-appearance-controls');
-    for (const [field,key,label] of [['color','colors','Color'],['pattern','patterns','Estampado'],['shape','shapes','Forma']]) {
-      const available=variants[key] || {};
-      const row=put(elem('div','class-appearance-row'),elem('b','',label));
+    choices.tabIndex=0;
+    choices.setAttribute('aria-label','Personalización por piezas');
+    choices.append(elem('h3','','PERSONALIZACIÓN'),elem('p','module-caption','Mezcla los colores de las piezas y elige su estampado y su forma.'));
+    const fields=[['helmet','colors','Casco'],['body','colors','Peto'],
+      ['boots','colors','Botas'],['visor','colors','Visor'],['pattern','patterns','Estampado'],['shape','shapes','Forma']];
+    for (const [field,key,label] of fields) {
+      const row=put(elem('section','class-appearance-row'),elem('b','',label));
+      row.setAttribute('aria-label',label);
       const opts=elem('div','class-appearance-options');
-      for (const [value,item] of Object.entries(available)) {
-        const choice=pilotTab(typeof item==='string'?item:item?.name||value,look?.[field]===value,
-          ()=>setPilotLook(id,field,value));
+      for (const [value,item] of Object.entries(variants[key])) {
+        const name=item?.name||value, choice=pilotTab(name,look?.[field]===value,()=>setPilotLook(id,field,value));
         choice.disabled=!unlocked;
-        if(field==='color'&&item?.hex) {
+        choice.dataset.lookSlot=field;choice.dataset.lookValue=value;
+        choice.setAttribute('aria-label',label+': '+name);
+        if(key==='colors'&&item?.hex) {
           choice.classList?.add('has-swatch'); choice.style?.setProperty('--pilot-swatch',item.hex);
         }
         opts.append(choice);
       }
-      if(Object.keys(available).length) choices.append(put(row,opts));
+      choices.append(put(row,opts));
     }
-    return put(elem('section','class-appearance'),figure,choices);
+    return put(elem('section','class-appearance specialist-workbench'),figure,choices);
   }
   function renderPilots() {
     if (lockerEditing) return renderLocker();
@@ -888,6 +900,56 @@
       return next ? 'Habilidad inicial seleccionada.' : 'Ranura inicial vacía.'
     });
   }
+  const expandedSkillChoices = new Set();
+  function loadoutSkillIcon(id) {
+    const art = id && window.NeonAbilityArt?.uri(id);
+    const icon = art ? elem('img','skill-loadout-icon') :
+      elem('span','skill-loadout-icon skill-loadout-glyph', id ? (window.NeonSkills?.catalog[id]?.icon || '◇') : '∅');
+    icon.setAttribute('aria-hidden','true');
+    if (art) { icon.src=art; icon.alt=''; icon.width=icon.height=32; icon.decoding='async'; }
+    return icon;
+  }
+  function loadoutSkillPicker(name,key,value,ids,unavailable,blocked,apply) {
+    const catalog=window.NeonSkills?.catalog || {}, selected=value || '';
+    const details=elem('details','skill-loadout-picker');
+    details.dataset.skillPicker=key;
+    details.open=expandedSkillChoices.has(key);
+    const summary=put(elem('summary','skill-loadout-summary'),loadoutSkillIcon(selected),
+      elem('b','',catalog[selected]?.name || 'Ninguna habilidad'),
+      elem('span','skill-loadout-command','Elegir'));
+    summary.setAttribute('aria-label',name+': '+(catalog[selected]?.name || 'ninguna habilidad')+'. Elegir por icono');
+    summary.tabIndex=0;
+    function togglePicker() {
+      details.open=!details.open;
+      if(details.open) expandedSkillChoices.add(key); else expandedSkillChoices.delete(key);
+    }
+    summary.addEventListener('click',event=>{event.preventDefault();togglePicker();});
+    summary.addEventListener('keydown',event=>{
+      if(event.key!=='Enter' && event.code!=='Space')return;
+      event.preventDefault();
+      if(!event.repeat)togglePicker();
+    });
+    const grid=elem('div','skill-loadout-grid'); grid.setAttribute('role','group'); grid.setAttribute('aria-label',name);
+    for(const id of ['',...ids]) {
+      const item=catalog[id], label=item?.name || (id || 'Ninguna'), reason=blocked(id);
+      const option=button('',async () => {
+        if(id===selected)return;
+        expandedSkillChoices.add(key);
+        await apply(id);
+        const root=$('hangarBody').querySelector?.('[data-skill-picker="'+key+'"]');
+        if(root) root.querySelector?.('[data-skill-id="'+id+'"]')?.focus?.({preventScroll:true});
+      },'skill-loadout-option',unavailable || !!reason);
+      option.dataset.skillId=id;
+      option.setAttribute('aria-pressed',String(id===selected));
+      option.setAttribute('aria-label',(id ? label : 'Ninguna habilidad: vaciar ranura')+(reason ? ' · '+reason : ''));
+      option.title=[label,reason || item?.desc].filter(Boolean).join(' · ');
+      option.append(loadoutSkillIcon(id),elem('span','skill-loadout-name',label));
+      if(reason) option.append(elem('span','skill-loadout-protected','No disponible'));
+      grid.append(option);
+    }
+    details.append(summary,grid);
+    return details;
+  }
   function renderStarterTraining(p) {
     const group = put(elem('section','starter-training'),elem('h3','','HABILIDADES INICIALES'),
       elem('p','module-caption','Desbloquea hasta dos ranuras. Las habilidades elegidas empiezan al nivel 1 y deben ser distintas.'));
@@ -903,18 +965,13 @@
         if (p.starterSlots < index) card.append(elem('p','','Primero desbloquea la primera habilidad.'));
         card.append(buy);
       } else {
-        const pick = elem('select','starter-pick');
-        pick.setAttribute('aria-label',name);
-        const empty = elem('option','','Ninguna'); empty.value=''; pick.append(empty);
-        const catalog = window.NeonSkills?.catalog || {};
-        for (const id of (pilotClass()==='explorer' ? Cosmetics.starterIds : customSkillIds(pilotClass()))) {
-          const option=elem('option','',catalog[id]?.name || id); option.value=id;
-          option.disabled=p.starter[1-index]===id || p.skillExclusions.includes(id);
-          pick.append(option);
-        }
-        pick.value=p.starter[index] || ''; pick.disabled=unavailable;
-        pick.addEventListener('change',()=>{ if (pick.value !== (p.starter[index] || '')) void selectStarter(index,pick.value)(); });
-        card.append(pick);
+        const id=pilotClass();
+        const ids=id==='explorer' ? Cosmetics.starterIds : customSkillIds(id);
+        card.className += ' has-skill-picker';
+        card.append(loadoutSkillPicker(name,id+'-starter-'+index,p.starter[index],ids,unavailable,
+          skill=>!skill ? '' : p.starter[1-index]===skill ? 'Elegida en la otra ranura' :
+            p.skillExclusions.includes(skill) ? 'Excluida para la próxima partida' : '',
+          skill=>selectStarter(index,skill)()));
       }
       group.append(card);
     }
@@ -1047,16 +1104,11 @@
         if (index > p.skillExclusionUnlocked) card.append(elem('p','','Desbloquea primero la Exclusión 1.'));
         card.append(buy);
       } else {
-        const picker = elem('select','starter-pick');
-        picker.setAttribute('aria-label', name);
-        const empty = elem('option','','Ninguna habilidad excluida'); empty.value=''; picker.append(empty);
-        for (const id of names) {
-          const option = elem('option','',catalog[id].name + (p.starter.includes(id) ? ' · inicial equipada' : ''));
-          option.value = id; option.disabled = p.starter.includes(id) || p.skillExclusions[1-index] === id; picker.append(option);
-        }
-        picker.value = p.skillExclusions[index] || ''; picker.disabled = unavailable;
-        picker.addEventListener('change', () => void changeSkillExclusion(index,picker.value || null)());
-        card.append(picker);
+        card.className += ' has-skill-picker';
+        card.append(loadoutSkillPicker(name,pilotClass()+'-exclude-'+index,p.skillExclusions[index],names,unavailable,
+          skill=>!skill ? '' : p.starter.includes(skill) ? 'Equipada como habilidad inicial' :
+            p.skillExclusions[1-index]===skill ? 'Excluida en la otra ranura' : '',
+          skill=>changeSkillExclusion(index,skill || null)()));
       }
       group.append(card);
     }
@@ -1265,7 +1317,7 @@
   function render(resetScroll = false) {
     const p = PANELS[panel]; if (!p) return;
     const body = $('hangarBody');
-    const scrollRegion = panel === 'locker' ? '.suit-options' : panel === 'upgrades' ? '.upgrade-purchases' : null;
+    const scrollRegion = panel === 'locker' || panel === 'pilots' ? (lockerEditing && lockerEditing!=='explorer' ? '.class-appearance-controls' : '.suit-options') : panel === 'upgrades' ? '.upgrade-purchases' : null;
     const top = !resetScroll && scrollRegion ? body.querySelector(scrollRegion)?.scrollTop : 0;
     $('hangarPanel').setAttribute('data-module',panel);
     $('hangarPanel').setAttribute('aria-label', p[0]); body.replaceChildren(...p[1]());
