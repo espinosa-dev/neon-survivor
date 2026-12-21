@@ -6,7 +6,7 @@ const here = path.join(__dirname, '..', 'public', 'game');
 const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
 const libs = ['world.js', 'enemies.js', 'ship-encounters.js', 'skills.js', 'suits.js', 'darkness.js', 'pilots.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
-window.__test={start,update,setPause,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,makeEternityEcho,tickEchoBrood,tickEchoSummons,beginFinalAttack,tickFinalAttack,inWaveCover,finalDamage,paintBossHud,hurt,finish,orbits,pickLv,pickRemote,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
+window.__test={start,update,setPause,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,makeEternityEcho,tickEchoBrood,tickEchoSummons,beginFinalAttack,tickFinalAttack,inWaveCover,finalDamage,paintBossHud,drawEnemyHealth,paintContext:()=>cx,hurt,finish,orbits,pickLv,pickRemote,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
  get:()=>({upgradeFor,shipCleared,RG,P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
  set:o=>{if('mainTime' in o)mainTime=o.mainTime;if('t' in o)T=o.t;if('portal' in o)portal=o.portal;if('waveT' in o)waveT=o.waveT;if('spawnT' in o)spawnT=o.spawnT;}
 };})();`);
@@ -851,4 +851,21 @@ test('XP carries over and the tenth-more curve applies independently to each pil
     a.xp=15; b.xp=10; g.choicesAfter();
     assert.deepEqual([a.lvl,a.xp,a.next],[3,4,13]);
     assert.deepEqual([b.lvl,b.xp,b.next],[2,0,11]);
+});
+
+test('a first non-lethal hit displays a pixel health bar even on a 3 HP drone', () => {
+    const {g} = setup(); g.start('solo',17);
+    const e={x:100,y:100,r:12,hp:3,max:3};
+    const rectangles=[], ctx=g.paintContext();
+    ctx.fillRect=(...rect)=>rectangles.push([ctx.fillStyle,...rect]);
+    g.drawEnemyHealth(e);
+    assert.deepEqual(rectangles,[]);
+    g.dmg(e,2.2);
+    g.drawEnemyHealth(e);
+    assert.equal(rectangles.length,4);
+    assert.equal(rectangles[1][3],27);
+    assert.equal(rectangles[2][3],7);
+    assert.ok(rectangles[0][2] < e.y-e.r);
+    e.hp=0; rectangles.length=0; g.drawEnemyHealth(e);
+    assert.deepEqual(rectangles,[]);
 });

@@ -32,7 +32,7 @@ Los cuatro fondos se mezclan suavemente al cruzar los ejes. El color identifica 
 | **Asteroide** | Obstáculo sólido aislado. Rodea su cuerpo antes de acelerar: bloquea el paso y los disparos. |
 | **Planeta anillado** | Variante mayor del asteroide, reconocible por su anillo. Su cuerpo es sólido. |
 | **Cinturón de asteroides** | Hilera de roca con colisión continua. No intentes pasar por los huecos del dibujo: busca un extremo. |
-| **Satélite de asistencia** | Quédate dentro del círculo **1,8 s seguidos** para obtener XP y curarte hasta **28 PV**. Salir reinicia la carga. Hay uno cerca de la salida y puedes descubrir más al explorar. El equipo solo puede reclamar cada satélite una vez. |
+| **Satélite de asistencia** | Mantente cerca del satélite **1,8 s seguidos** para obtener XP y curarte hasta **28 PV**. La barra pixel art bajo el satélite muestra la carga. Salir reinicia la carga. Hay uno cerca de la salida y puedes descubrir más al explorar. El equipo solo puede reclamar cada satélite una vez. |
 | **Gas ralentizante** | Nube irregular verde azulada, sin círculo ni rótulo. Puedes atravesarla sin perder vida, pero el centro reduce la velocidad hasta un **45%**. La pérdida de velocidad aparece gradualmente al entrar. |
 | **Cristal de XP** | Punto turquesa que dejan los enemigos. El imán lo atrae cuando pasa a su alcance. |
 | **Botiquín** | Cruz verde flotante. Recupera hasta **25 PV** al tocarla. |
@@ -43,7 +43,7 @@ Los cuatro fondos se mezclan suavemente al cruzar los ejes. El color identifica 
 [![Un sol ámbar, un agujero de gusano azul violeta y el disco de acreción naranja de TON 618](media/espacio-gravedad.webp)](media/espacio-gravedad.webp)
 
 - **Sol.** El halo exterior tira de ti hacia el centro. La zona de daño queda más adentro y se vuelve más peligrosa cuanto más te acercas al disco.
-- **Agujero de gusano.** Su espiral azul y violeta señala otro pozo gravitatorio. Te desplaza y puede dañarte cerca del centro, pero **no transporta a ninguna arena**. No es el remolino violeta de una ruptura.
+- **Agujero de gusano.** Sus brazos espirales azul violeta y los fragmentos que caen al centro identifican el pozo sin un círculo de alcance. Te desplaza y puede dañarte cerca del centro, pero **no transporta a ninguna arena**. No es el remolino violeta de una ruptura.
 - **TON 618.** Agujero negro con núcleo opaco y disco de acreción naranja inclinado. Solo hay uno por semilla y queda apartado de la salida. Las partículas que se hunden hacia el centro delatan un campo mucho más fuerte que el de otros pozos. Atrae a pilotos y enemigos; cruzar su horizonte lleva a la tripulación al duelo con **La Oscuridad**. Derrotarla en una run normal concede el aspecto **Horizonte Oscuro**.
 - **Betelgeuse.** Supergigante roja con una corona incandescente. Su duelo enfrenta a la tripulación al **Corazón de la Supernova**: avisa antes de cada erupción y lanza ráfagas de llamaradas.
 - **Sagitario A*.** Agujero negro de anillos cian con una arena propia. La **Serpiente del Centro Galáctico** dispara abanicos corrosivos y marca vórtices que arrastran hacia el centro.

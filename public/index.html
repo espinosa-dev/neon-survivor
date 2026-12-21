@@ -8,7 +8,7 @@
 	<title>NEON SURVIVOR — Expedición espacial</title>
 	<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
 	<link rel="stylesheet" href="ui/style.css?v=expedition">
-	<link rel="stylesheet" href="game/hud.css?v=flight-pixel-icons">
+	<link rel="stylesheet" href="game/hud.css?v=pixel-instruments">
 	<link rel="stylesheet" href="ui/menu.css?v=orbital-patrol">
 	<link rel="stylesheet" href="ui/locker.css?v=cosmetic-store">
 	<link rel="stylesheet" href="ui/pilots.css?v=fleet-outfits">
@@ -75,8 +75,14 @@
 			<div class="canvas-wrap">
 				<canvas id="gameCanvas" tabindex="-1" aria-label="Campo de juego de Neon Survivor"></canvas>
 				<div class="bars">
-					<div class="bar hp" id="healthMeter" role="progressbar" aria-label="Vida" aria-valuenow="100"><i id="hpFill"></i><span><em><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="round"><path d="M8 14 2 8V4l3-2 3 2 3-2 3 2v4l-6 6Z"/></svg><small>VIDA</small></em><b id="sHp">100/100</b></span></div>
-					<div class="bar xp" id="experienceMeter" role="progressbar" aria-label="Experiencia" aria-valuenow="0"><i id="xpFill"></i><span><em><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="round"><path d="m8 1 5 5-5 9-5-9 5-5Zm0 0v14M3 6h10"/></svg><small>XP</small></em><b id="sXp">0/10</b></span></div>
+					<div class="bar hp vital-dial" id="healthMeter" role="progressbar" aria-label="Vida" aria-valuenow="100">
+						<div class="vital-badge" aria-hidden="true"><svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="currentColor" d="M2 3h4v2h4V3h4v2h1v5h-2v2h-2v2H9v1H7v-1H5v-2H3v-2H1V5h1z"/><path fill="#fff1ed" d="M3 5h3v2H4v2H3z"/></svg></div>
+						<div class="vital-readout"><span><small>VIDA</small><b id="sHp">100/100</b></span><div class="vital-track"><i id="hpFill"></i></div></div>
+					</div>
+					<div class="bar xp vital-dial" id="experienceMeter" role="progressbar" aria-label="Experiencia" aria-valuenow="0">
+						<div class="vital-badge" aria-hidden="true"><svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="currentColor" d="M6 1h4v2h2v3h2v4h-2v3h-2v2H6v-2H4v-3H2V6h2V3h2z"/><path fill="#e1faff" d="M7 2h2v3H7v3H5V5h2z"/><path fill="#277bd2" d="M10 6h2v4h-2v3H8v-3h2z"/></svg></div>
+						<div class="vital-readout"><span><small>XP</small><b id="sXp">0/10</b></span><div class="vital-track"><i id="xpFill"></i></div></div>
+					</div>
 				<section class="pilot-metrics" aria-label="Estadísticas actuales del piloto">
 					<h2><i></i> TELEMETRÍA DEL PILOTO</h2>
 					<dl>
@@ -186,7 +192,7 @@
 	<script src="game/sprite-art.js?v=flight-detail"></script>
 	<script src="game/ship-art.js?v=flight-detail"></script>
 	<script src="game/ship-encounters.js?v=deck-guards"></script>
-	<script src="game/world.js?v=flight-detail"></script>
+	<script src="game/world.js?v=deep-space-pixel"></script>
 	<script src="game/combat-art.js?v=crew-support"></script>
 	<script src="game/enemies.js?v=flight-detail"></script>
 	<script src="game/skills.js?v=xp-125-from-50"></script>
@@ -199,7 +205,7 @@
 	<script src="ui/attract.js?v=continuous-patrol"></script>
 	<script src="game/darkness.js?v=flight-detail"></script>
 	<script src="game/rift-event.js?v=flight-detail"></script>
-	<script src="game/game.js?v=flight-pixel-icons"></script>
+	<script src="game/game.js?v=pixel-hud-scores"></script>
 </body>
 
 </html>

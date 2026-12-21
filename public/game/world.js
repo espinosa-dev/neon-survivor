@@ -233,19 +233,6 @@
     });
     applyCelestialGravity(p, dt, seed, cleared);
   }
-  function drawGravity(c, o, t) {
-    const warm = o.type === 'sun';
-    c.strokeStyle = warm ? '#ffae4a65' : '#93aaff78'; c.lineWidth = 2;
-    for (let i = 0; i < 12; i++) {
-      const a = i * TAU / 12;
-      c.beginPath(); c.arc(o.x, o.y, o.gravity, a, a + .17); c.stroke();
-      const phase = ((t * .82 + i / 12) % 1 + 1) % 1;
-      const d = o.gravity - (o.gravity - o.r) * phase, k = Math.round(d * .05);
-      const dx = Math.cos(a), dy = Math.sin(a);
-      rect(c, warm ? '#ffd38988' : '#b5c8ff99', o.x + dx * (d + k), o.y + dy * (d + k), 2, 2);
-      rect(c, warm ? '#ffc06fbb' : '#c4e7ffcc', o.x + dx * d, o.y + dy * d, 3, 3);
-    }
-  }
   function rect(c, col, x, y, w, h) { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h) }
   function pixelDisc(c, col, x, y, r, step = 3) {
     for (let dy = -r; dy < r; dy += step) {
@@ -404,7 +391,6 @@
     const aura = c.createRadialGradient(x, y, r * .42, x, y, reach);
     aura.addColorStop(0, '#ff751660'); aura.addColorStop(.7, '#ec4d2030'); aura.addColorStop(1, '#eb3b1a00');
     rect(c, aura, x - reach, y - reach, reach * 2, reach * 2);
-    c.strokeStyle = '#ff71498c'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, reach, 0, TAU); c.stroke();
     for(let i=0,n=low?11:21;i<n;i++){
       const a=i*TAU/n+t*.08,d=r+3+i%3*3+wobble*3, px=x+Math.cos(a)*d,py=y+Math.sin(a)*d;
       rect(c,i%2?'#e6534a':'#ffa844',px-2,py-2,5+i%3,4);
@@ -412,60 +398,94 @@
     }
     drawStarSkin(c,x,y,r,o.h,true,low);
   }
-  function drawWormhole(c, o, t, low) {
-    const { x, y, reach } = o, spin = t * .8 + o.h % 7;
-    const aura = c.createRadialGradient(x, y, 10, x, y, reach);
-    aura.addColorStop(0, '#648bff44'); aura.addColorStop(.58, '#435bdb30'); aura.addColorStop(1, '#4b40db00');
-    rect(c, aura, x - reach, y - reach, reach * 2, reach * 2);
-    c.strokeStyle = '#9b8cff99'; c.lineWidth = 2;
-    for (let i = 0; i < 10; i++) {
-      const a = i * TAU / 10 + spin * .14;
-      c.beginPath(); c.arc(x, y, reach, a, a + .31); c.stroke();
-    }
-    const r=o.r*TERRAIN_ART_SCALE;
-    pixelDisc(c, '#271d5d', x, y, r + 5);
-    pixelDisc(c, '#393478', x, y, r + 1);
-    pixelDisc(c, '#151030', x, y, r - 3);
-    for (let arm = 0; arm < 3; arm++) {
-      for (let i = 0; i < 22; i += low ? 2 : 1) {
-        const a = spin + i * .23 + arm * TAU / 3, d = (43 - i * 1.53) * TERRAIN_ART_SCALE;
-        const size = i > 14 ? 3 : 5, xp = x + Math.cos(a) * d, yp = y + Math.sin(a) * d;
-        rect(c, ['#615deb', '#4bc8ff', '#d2acff'][arm], xp - size / 2, yp - size / 2, size, size);
-        if (i % 5 === 0) rect(c, '#d6f1ff', xp, yp, 2, 2);
+function drawWormhole(c, o, t, low) {
+    const {x,y,h}=o, r=o.r*TERRAIN_ART_SCALE, spin=t*.63+(h%37)*.17;
+    const aura=c.createRadialGradient(x,y,3,x,y,r*2.7);
+    aura.addColorStop(0,'#5063f470'); aura.addColorStop(.55,'#4823943b'); aura.addColorStop(1,'#48239400');
+    rect(c,aura,x-r*3,y-r*3,r*6,r*6);
+    // Cold focal well. The warped arms around it are material, not interaction markers.
+    pixelDisc(c,'#22234d',x,y,r*.79,3); pixelDisc(c,'#11152f',x+2,y,r*.64,2);
+    pixelDisc(c,'#090d21',x-1,y+1,r*.48,2);
+    const colors=['#47337c','#684da3','#4c7ee9','#62caff','#b1eeff','#ffdbff'];
+    for(let arm=0;arm<4;arm++){
+      for(let i=0;i<48;i+=low?2:1){
+        const q=i/47, a=spin+arm*TAU/4+q*4.05;
+        const d=r*(1.71-1.42*q)*(.95+.09*Math.sin(a*2+arm));
+        const u=Math.cos(a)*d,v=Math.sin(a)*d*.68;
+        const px=x+u*.88-v*.48,py=y+u*.48+v*.88;
+        const size=Math.round(3+6*Math.sin(q*Math.PI));
+        const flash=(i+Math.floor(t*13)+arm*7)%21;
+        if(!low && i%4===0) rect(c,'#7856d854',px-7,py+3,size+9,3);
+        rect(c,colors[(arm+i+Math.floor(q*4))%3],px-size*.65,py-size*.53,size+3,size);
+        rect(c,colors[flash<4?5:3+((arm+i)%2)],px-size*.48,py-2,size, i%3?2:3);
+        if(!low && i%5===0) rect(c,colors[5],px+1,py-3,2,2);
       }
     }
-    pixelDisc(c, '#422c76', x, y, 13);
-    pixelDisc(c, '#09091a', x, y, 10);
+    // Asymmetric in-falling streams and scattered debris, never a closed outline.
+    for(let i=0;i<(low?12:30);i++){
+      const q=(t*(.13+i%4*.015)+i*.618034)%1, a=i*2.399963+spin*.6+q*2.3;
+      const d=(2.65-q*2.07)*r, px=x+Math.cos(a)*d,py=y+Math.sin(a)*d*.82;
+      rect(c,i%5?'#5986d889':'#c6f4ff',px,py,i%6?2:3,i%7?2:3);
+      if(!low && i%3===0) rect(c,'#8e6bf480',px-Math.sin(a)*8,py+Math.cos(a)*7,3,1);
+    }
+    pixelDisc(c,'#579cf1',x-1,y,r*.27,2);
+    pixelDisc(c,'#101632',x+1,y+1,r*.24,2);
+    pixelDisc(c,'#070a19',x+1,y+1,r*.16,2);
+    rect(c,'#ccf9ff',x-8,y+1,2,3);
+    rect(c,'#a5eaff',x+2,y+8,4,2);
+    rect(c,'#e1afff',x+8,y-5,2,2);
   }
   function drawSatellite(c, o, t, charge) {
-    const { x, y } = o;
-    c.lineWidth = 2; c.strokeStyle = '#86bcc16c'; c.beginPath(); c.arc(x, y, REACH, 0, TAU); c.stroke();
-    const ping = 15 + (t % 2) * 23;
-    c.lineWidth=2; c.strokeStyle = t%2 < 1 ? '#81ffd7b0' : '#81ffd75a'; c.beginPath(); c.arc(x,y,ping,0,TAU); c.stroke();
-    if (charge > 0) {
-      c.lineWidth = 6; c.strokeStyle = '#a4ffcf'; c.beginPath(); c.arc(x, y, REACH, -Math.PI / 2, -Math.PI / 2 + TAU * charge); c.stroke();
+    const {x,y,h}=o, by=y+Math.round(Math.sin(t*2.55+h%7)*4);
+    const part=(col,px,py,w,h)=>rect(c,col,x+px,by+py,w,h);
+    // Staggered segmented wings, gold foil service bus, and a stepped relay dish.
+    part('#070e21',-50,-12,100,24);
+    part('#233756',-46,-9,92,18);
+    part('#c8a378',-17,-2,34,4);
+    for(const side of [-1,1]){
+      const lead=side<0?-50:18, offset=side<0?-3:3;
+      part('#111e39',lead-2,-12+offset,36,23);
+      part('#678dc0',lead,-12+offset,32,20);
+      part('#1c3677',lead+2,-10+offset,28,16);
+      for(let col=0;col<5;col++)for(let row=0;row<3;row++){
+        const px=lead+2+col*5, py=-10+offset+row*5, f=(row+col+Number(side>0))%4;
+        part(f<2?'#407bd4':'#2862b2',px,py,4,4);
+        part(f===0?'#abebff':'#6dafea',px,py,3,1);
+      }
+      part('#c1eeff',lead+2,-12+offset,side>0?24:16,1);
+      part('#394a71',lead+1,7+offset,30,2);
+      part('#f9c782',side<0?-19:16,-4,4,8);
+      part('#7a8a9e',side<0?-52:49,-2+offset,3,5);
     }
-    c.save(); c.translate(x,y); c.scale(1.15,1.15); c.translate(-x,-y);
-    const yb = y + Math.round(Math.sin(t * 3 + o.h % 7) * 2);
-    rect(c, '#080d1a', x - 27, yb - 7, 54, 15);
-    rect(c, '#467bdb', x - 24, yb - 5, 13, 11); rect(c, '#467bdb', x + 11, yb - 5, 13, 11);
-    for (let i = 0; i < 2; i++) {
-      const k = x - 21 + i * 5, j = x + 14 + i * 5;
-      rect(c, '#b3e3ff', k, yb - 4, 2, 9); rect(c, '#b3e3ff', j, yb - 4, 2, 9);
+    part('#080f1e',-13,-15,26,32);
+    part('#304156',-12,-12,24,27);
+    part('#dbe9ef',-9,-14,18,8);
+    part('#7793aa',-10,-6,20,16);
+    part('#be8051',-8,-4,16,13);
+    part('#f2cb78',-8,-4,15,3); part('#d7a259',-7,1,6,6);
+    part('#26374c',1,0,7,8); part('#ffe1a0',-8,5,7,2);
+    part('#eafaff',-7,10,14,4); part('#5b6d84',-4,14,8,3);
+    part('#9cbbd0',-1,-21,3,10);
+    pixelDisc(c,'#132641',x+7,by-24,11,2);
+    pixelDisc(c,'#779bb9',x+7,by-25,10,2);
+    pixelDisc(c,'#d7effc',x+6,by-26,8,2);
+    pixelDisc(c,'#537996',x+8,by-26,5,2);
+    part('#effcff',7,-28,3,3); part('#8ee9ff',9,-29,3,2);
+    part('#2b6080',-12,-20,3,9); part('#9cddf4',-13,-21,4,2);
+    part(Math.sin(t*5+h)>.07?'#b8ffe1':'#397c78',4,2,3,3);
+    part('#ffb271',-7,-11,2,2); part('#9bebfd',6,11,2,2);
+    // Compact progress display on the object, independent of the invisible pickup radius.
+    if(charge>0){
+      const p=clamp(charge,0,1);
+      part('#081323',-27,24,54,9);part('#345a65',-25,26,50,5);
+      part('#94ffce',-25,26,Math.round(50*p),5);
     }
-    rect(c, '#8eacc3', x - 10, yb - 8, 20, 17); rect(c, '#d7e8f4', x - 7, yb - 9, 14, 11);
-    rect(c, '#122b42', x - 5, yb - 6, 10, 4); rect(c, '#21465f', x - 5, yb + 3, 10, 4);
-    rect(c, Math.sin(t * 5) > 0 ? '#aaffd6' : '#329c89', x + 4, yb + 3, 4, 4);
-    rect(c, '#7394ad', x - 1, yb - 16, 2, 7); rect(c, '#d3eff5', x - 4, yb - 17, 7, 3);
-    rect(c, '#f4fbff', x - 7, yb - 7, 9, 2); rect(c, '#69859d', x - 7, yb + 6, 12, 2);
-    c.restore();
-    {
-      const msg = charge > 0 ? 'RECLAMANDO ' + Math.floor(charge * 100) + '%' : 'SATÉLITE · XP + VIDA';
-      c.font = 'bold 13px monospace'; c.textAlign = 'center'; c.lineWidth = 3;
-      c.strokeStyle = '#091927'; c.strokeText(msg, Math.round(x), Math.round(y - REACH - 10));
-      c.fillStyle = '#b8ffdf'; c.fillText(msg, Math.round(x), Math.round(y - REACH - 10));
-    }
+    const msg=charge>0?'RECLAMANDO '+Math.floor(clamp(charge,0,1)*100)+'%':'SATÉLITE · XP + VIDA';
+    c.font='bold 13px monospace'; c.textAlign='center'; c.lineWidth=3; c.strokeStyle='#091927';
+    c.strokeText(msg,Math.round(x),Math.round(by-45));
+    c.fillStyle='#b8ffdf'; c.fillText(msg,Math.round(x),Math.round(by-45));
   }
+
   function drawTON(c, o, t, low) {
     const { x, y, r: entry } = o, r = entry * TERRAIN_ART_SCALE, spin = t * .55 + o.h % 11;
     const glow = c.createRadialGradient(x, y, r, x, y, r * 2.85);
@@ -499,16 +519,7 @@
     pixelDisc(c, '#030208', x, y, entry - 1, 3);
     ellipseBand(r * 2.25, r * .61, 0, Math.PI, spin + .4, ['#ac3565a0','#d9564cca','#fa933ee0','#fdbe74eb']);
     ellipseBand(r * 1.79, r * .39, 0, Math.PI, spin, ['#d65249','#ff894f','#ffc278','#ffe7ac']);
-    drawEntry(c,o);
     drawCelestialLabel(c, o);
-  }
-  function drawEntry(c,o){
-    // A compact four-quadrant safety mark: only this radius starts an encounter.
-    const { x,y,r }=o;
-    c.lineWidth=2; c.strokeStyle='#fffae7b5';
-    for(let i=0;i<4;i++){
-      const a=(i+.44)*TAU/4; c.beginPath(); c.arc(x,y,r,a-.14,a+.14); c.stroke();
-    }
   }
   function drawCelestialLabel(c, o, cleared) {
     const {x,y,name,color}=o, r=o.r*TERRAIN_ART_SCALE;
@@ -552,7 +563,6 @@
       const phase=(i*.618+t*.23)%1, d=r+(o.gravity-r)*(1-phase), a=i*2.4+t*.32+phase;
       rect(c,hot?'#ff83566a':'#83ebff77',x+Math.cos(a)*d,y+Math.sin(a)*d,2+i%2,2);
     }
-    drawEntry(c,o);
     drawCelestialLabel(c,o);
   }
   function createRun() {
@@ -610,7 +620,6 @@
       for (const o of points(cam, w, h, seed)) {
         const reach = o.gravity || Math.max(REACH + 28, o.r);
         if (o.x + reach < cam.x || o.x - reach > cam.x + w || o.y + reach < cam.y || o.y - reach > cam.y + h) continue;
-        if (hazard(o)) drawGravity(c, o, t);
         if (o.type === 'sun') drawSun(c, o, t, low);
         else if (o.type === 'wormhole') drawWormhole(c, o, t, low);
         else if (o.celestial) {

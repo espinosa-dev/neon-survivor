@@ -309,7 +309,7 @@ test('enlarged asteroid/planet art survives edge culling without increasing coll
     'sprite is still rendered even though the entire camera is outside its physical radius');
 });
 
-test('stellar art keeps the exact capture radius marked and low graphics reduces its draw work', () => {
+test('TON retains its exact capture radius without drawing a marker, and low graphics reduces draw work', () => {
   const s=world.STELLAR_TEST_SEED, ton=world.objectAt(2,0,s), state=world.createRun();
   const render=low=>{
     let fills=0; const radii=[];
@@ -319,6 +319,29 @@ test('stellar art keeps the exact capture radius marked and low graphics reduces
   };
   const full=render(false), low=render(true);
   assert.ok(full.fills>low.fills+40);
-  assert.deepEqual(full.radii,Array(4).fill(ton.r)); assert.deepEqual(full.radii,low.radii);
+  assert.deepEqual(full.radii,[]); assert.deepEqual(full.radii,low.radii);
+  assert.equal(state.celestialAt(ton.x+ton.r-1,ton.y,s)?.id,ton.id);
   assert.equal(state.celestialAt(ton.x+ton.r+1,ton.y,s),null);
+});
+
+test('wormhole, sun, stars and satellites render without range circles, with linear satellite progress', () => {
+    const s=123, state=world.createRun();
+    const bodies=[world.objectAt(2,1,s),world.objectAt(-3,-2,s),
+        ...world.celestialSites(s).map(o=>world.objectAt(o.gx,o.gy,s))];
+    for(let cy=-4;cy<=4;cy++) for(let cx=-3;cx<=3;cx++){
+        const o=world.objectAt(cx,cy,s); if(o?.type==='satellite') bodies.push(o);
+    }
+    assert.ok(bodies.some(o=>o?.type==='wormhole') && bodies.some(o=>o?.type==='sun') && bodies.some(o=>o?.type==='satellite'));
+    for (const o of bodies.filter(Boolean)) {
+        const fills=[], labels=[], arcs=[];
+        const c={save(){},restore(){},fillRect(...p){fills.push([this.fillStyle,...p])},strokeText(){},fillText(t){labels.push(t)},beginPath(){},arc(...p){arcs.push(p)},ellipse(){},moveTo(){},quadraticCurveTo(){},stroke(){},createRadialGradient(){return {addColorStop(){}}}};
+        if(o.type==='satellite') state.tick(.1,s,[{id:0,x:o.x,y:o.y,hp:100}]);
+        state.draw(c,{x:o.x-1,y:o.y-1},2,2,s,5);
+        assert.ok(fills.length>10,o.type);
+        assert.ok(!arcs.some(([x,y])=>x===o.x&&y===o.y),o.type);
+        if(o.type==='satellite') {
+            assert.ok(labels.some(label=>label.startsWith('RECLAMANDO ')));
+            assert.ok(fills.some(([color])=>color==='#94ffce'));
+        }
+    }
 });

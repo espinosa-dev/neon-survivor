@@ -1265,16 +1265,30 @@
         }
         if (flight.launched) drawJets(flight.x, flight.y, flight.angle, b.r * .72, hue, 2.2);
         Foes.draw(cx, { ...model, x: flight.x, y: flight.y, r: b.r * flight.scale }, t, { bob: low ? 0 : flight.bob });
+        if (b.echo) drawEnemyHealth(b, flight.x, flight.y + (low ? 0 : flight.bob), b.r * flight.scale);
+    }
+    function drawEnemyHealth(e, x = e.x, y = e.y, r = e.r, always = false) {
+        // The small drones start at 3 HP. A surviving hit must show even below 4 HP.
+        if (!(e.hp > 0) || !Number.isFinite(e.max) || !(e.max > 0) || (!always && e.hp >= e.max)) return;
+        const width = Math.max(22, Math.min(92, Math.round(r * 2.25)));
+        const left = Math.round(x - width / 2);
+        // Current mob art can extend beyond its collision radius.
+        const top = Math.round(y - Math.max(15, r * 1.48) - (e.brood ? 11 : 8));
+        const filled = Math.max(1, Math.min(width - (e.hp < e.max ? 1 : 0), Math.round(width * e.hp / e.max)));
+        block(left - 2, top - 1, width + 4, 7, '#050916');
+        block(left, top, width, 5, '#66344c');
+        block(left, top, filled, 5, '#ff668b');
+        block(left, top, filled, 1, '#ffc3d5');
     }
     function drawE(e) {
         if (e.deckGuard) {
             drawShipWarning(e.deckWarning); drawShipWarning(e.deckBeam,true);
             if (vis(e.x,e.y,62)) {
                 if (!ShipArt?.drawDeckGuard?.(cx,e,T)) Foes.draw(cx,e,T,{ flash:e.hit>0 });
-                const r=e.r, ratio=cl(e.hp/e.max,0,1);
-                block(e.x-r,e.y-r-8,r*2,4,'#101122'); block(e.x-r,e.y-r-8,r*2*ratio,2,e.c);
+                const r=e.r;
+                drawEnemyHealth(e, e.x, e.y, r, true);
                 cx.font='bold 11px monospace';cx.fillStyle=e.c;cx.textAlign='center';
-                cx.fillText(Ships.crewGuards[e.deckGuard]?.name||'',Math.round(e.x),Math.round(e.y-r-13));
+                cx.fillText(Ships.crewGuards[e.deckGuard]?.name||'',Math.round(e.x),Math.round(e.y-Math.max(15,r*1.48)-14));
             }
             return;
         }
@@ -1296,7 +1310,7 @@
             }
         }
         drawBossFlash(e);
-        if (e.max > 4 && e.hp < e.max) { block(e.x - r, e.y - r - 9, r * 2, 4, '#090d19'); block(e.x - r, e.y - r - 9, r * 2 * Math.max(0, e.hp / e.max), 2, e.c) }
+        drawEnemyHealth(e, e.x, e.y + bob, r);
     }
     const PILOT_DRAW_SIZE = 55; // Render only; makePlayer's collision radius is unchanged.
     function visiblePilotGear(p) {
@@ -1553,6 +1567,7 @@
             if (boss.final) { const pDamage = Math.floor(p.eternityDamage || 0).toLocaleString('es-ES'); $('eternityStatus').textContent = (mode === 'local' ? 'P1 ' + pDamage + ' · P2 ' + Math.floor(players[1].eternityDamage || 0).toLocaleString('es-ES') : 'TU DAÑO ' + pDamage) + (players.length > 1 ? ' · EQUIPO ' + finalDamage().toLocaleString('es-ES') : '') + (boss.exposed ? ' · ' + Math.ceil(boss.hp).toLocaleString('es-ES') + ' PV · ×' + Foes.exposedDamageFactor : ' · NÚCLEO A LAS 40:00'); }
         }
     }
+    const scoreFormat = new Intl.NumberFormat('es-ES', { useGrouping: 'always', maximumFractionDigits: 0 });
     const compactVitals = new Intl.NumberFormat('es-ES', { notation: 'compact', maximumFractionDigits: 1 });
     function paintVital(id, fillId, countId, value, max) {
         const meter = $(id), fill = $(fillId), count = $(countId);
@@ -1573,7 +1588,9 @@
         paintVital('healthMeter', 'hpFill', 'sHp', Math.ceil(p.hp), p.max);
         paintVital('experienceMeter', 'xpFill', 'sXp', p.xp, p.next);
         paintClock(); syncPortalHint();
-        $('sLvl').textContent = p.lvl; const w = $('weaponName'); if (w && w.textContent!==pilotGunName(p)) w.textContent=pilotGunName(p); $('sScore').textContent = score;
+        $('sLvl').textContent = p.lvl; const w = $('weaponName'); if (w && w.textContent!==pilotGunName(p)) w.textContent=pilotGunName(p);
+        const scoreLabel = scoreFormat.format(score), scoreNode = $('sScore');
+        if (scoreNode.textContent !== scoreLabel) scoreNode.textContent = scoreLabel;
         if (ally) {
             $('allyState').textContent = ally.hp > 0 ? 'P' + (ally.id + 1) + ' · ' + Math.ceil(ally.hp) + '/' + ally.max + ' HP' : 'P' + (ally.id + 1) + ' CAÍDO · ACÉRCATE';
             $('allyFill').style.width = (ally.hp > 0 ? 100 * ally.hp / ally.max : 50 * ally.revive) + '%';

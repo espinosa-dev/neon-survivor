@@ -149,3 +149,7 @@ Con `NEON_COSMETIC_SHOP_TEST=1`, el navegador comprueba los cinco retratos desta
 
 ### HUD de vuelo y experiencia
 La prueba del navegador comprueba barras, iconos, daño y regeneración en PV/s, porcentajes y distancia al reloj a 390 px con la vista previa activada (`NEON_VITALS_PREVIEW`). Los tests de XP verifican el primer salto de 10 XP, los 100 primeros umbrales redondeados, el cambio de 1/10 a 1/125 al nivel 50 y las 102.967 XP hasta el nivel 100 y el excedente por piloto en cooperativo.
+
+Con `NEON_ENEMY_HEALTH_TEST=1`, Chrome comprueba que un dron de 3 PV sin daños no tiene barra, que aparece tras un golpe de 2,2 PV, que la XP azul queda separada del reloj en móvil y que la puntuación se lee como 1.123.456 PTS. `NEON_ENEMY_HEALTH_SHOT` guarda vistas de escritorio y móvil.
+
+Con `NEON_CELESTIAL_ART_TEST=1`, Chrome dibuja el agujero de gusano, el sol y el satélite en recogida. Las pruebas del mundo también comprueban que no se dibujan círculos de alcance, que no cambian los radios de interacción y que el satélite conserva su medidor lineal.

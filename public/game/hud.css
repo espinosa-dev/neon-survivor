@@ -199,20 +199,41 @@
     .game-screen .pilot-metrics dd{white-space:normal}
 }
 
-/* Flight instruments: two contrasting vitals and icon-first vertical telemetry. */
+/* Flight instruments: pixel insignia and a separate, recessed charge track. */
 .game-screen .bars { gap:8px; width:clamp(150px,28vw,390px); }
-.game-screen .bars > .bar {
-    height:clamp(26px,3.8vh,34px); --cell:24px;
-    box-shadow:inset 0 0 0 1px var(--rim), inset 0 0 0 3px #162436, 3px 4px #030611;
+.game-screen .bars > .vital-dial {
+    --step:4px; --cell:18px; --frame:#576d88; --vital-high:#ffdbd2; --vital-mid:#ec6681; --vital-deep:#9b304b;
+    height:auto; min-height:32px; padding:3px 7px 4px 3px; display:grid;
+    grid-template-columns:29px minmax(0,1fr); align-items:center; gap:7px;
+    background:#10192d; box-shadow:inset 0 0 0 2px var(--frame),inset 0 -4px #080f20;
+    clip-path:polygon(0 0,calc(100% - var(--step)) 0,calc(100% - var(--step)) var(--step),100% var(--step),100% calc(100% - var(--step)),calc(100% - var(--step)) calc(100% - var(--step)),calc(100% - var(--step)) 100%,0 100%);
 }
-.game-screen .bar.hp { --rim:#59ddbd; --glint:#b4ffda; --ink-mid:#288c70; --ink-base:#156154; }
-.game-screen .bar.hp.is-critical { --rim:#fd7494; --glint:#ffbdd0; --ink-mid:#aa3454; --ink-base:#7a2143; }
-.game-screen .bar.xp { --rim:#be9df9; --ink-mid:#8051c2; --ink-base:#563387; }
-.game-screen .bars > .bar span { padding-inline:7px; }
-.game-screen .bar span em { display:flex; align-items:center; gap:5px; font-style:normal; color:#f8fbff; }
-.game-screen .bar span small { font:inherit; }
-.game-screen .bar span svg { width:13px; height:13px; color:var(--glint); flex:none; filter:drop-shadow(1px 1px #0a1626); }
-.game-screen .bar span b { padding:3px 4px; background:#0b1325; white-space:nowrap; }
+.game-screen .bars > .vital-dial::after { content:none; }
+.game-screen .vital-dial.xp { --frame:#4c85b7; --vital-high:#cdfbff; --vital-mid:#5ab7ff; --vital-deep:#2762b4; }
+.game-screen .vital-dial.hp.is-critical { --frame:#ff7f94; --vital-high:#ffe4dd; --vital-mid:#fa4c66; --vital-deep:#a61c3d; }
+.game-screen .vital-badge {
+    height:27px; display:grid; place-items:center; color:var(--vital-mid);
+    background:#1b2944; box-shadow:inset 2px 2px #3a526e,inset -2px -2px #0a1326;
+    clip-path:polygon(3px 0,100% 0,100% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) 100%,0 100%,0 3px,3px 3px);
+}
+.game-screen .vital-badge svg { width:20px; height:20px; }
+.game-screen .vital-readout { display:grid; gap:3px; min-width:0; }
+.game-screen .vital-dial .vital-readout span {
+    position:static; padding:0; gap:2px; min-width:0; color:var(--vital-high);
+    font-size:clamp(9px,1.05vw,12px); letter-spacing:.045em;
+}
+.game-screen .vital-readout small { font:inherit; }
+.game-screen .vital-dial .vital-readout b { padding:0; background:none; box-shadow:none; white-space:nowrap; color:#f1f8ff; }
+.game-screen .vital-track {
+    height:9px; overflow:hidden; background:repeating-linear-gradient(90deg,#263953 0 calc(var(--cell) - 2px),#121e34 calc(var(--cell) - 2px) var(--cell));
+    border:1px solid #536a85; box-shadow:1px 1px #050b18;
+}
+.game-screen .vital-track i {
+    background:repeating-linear-gradient(90deg,transparent 0 calc(var(--cell) - 2px),#101a2b calc(var(--cell) - 2px) var(--cell)),
+        linear-gradient(var(--vital-high) 0 2px,var(--vital-mid) 2px calc(100% - 2px),var(--vital-deep) calc(100% - 2px));
+}
+.game-screen .bossbar > div { background:#472740; border:1px solid #8a5978; }
+.game-screen #bossFill { background:linear-gradient(#ffaccb 0 2px,#e65393 2px calc(100% - 2px),#88305f calc(100% - 2px)); }
 .game-screen .pilot-metrics { width:min(100%,152px); box-sizing:border-box; }
 .game-screen .pilot-metrics h2 { font-size:clamp(8px,.78vw,11px); }
 .game-screen .pilot-metrics dl { grid-template-columns:1fr; font-size:clamp(9px,.8vw,11px); }
@@ -227,8 +248,11 @@
 .game-screen .pilot-metrics dd { text-align:right; white-space:nowrap; }
 @media (max-width:500px) {
     .game-screen .bars { width:32vw; gap:5px; }
-    .game-screen .bars > .bar { --cell:13px; }
-    .game-screen .bars > .bar span { padding-inline:5px; font-size:9px; }
+    .game-screen .bars > .vital-dial { --cell:10px; grid-template-columns:20px minmax(0,1fr); gap:4px; min-height:27px; padding:2px 5px 3px 2px; }
+    .game-screen .vital-badge { height:21px; }
+    .game-screen .vital-badge svg { width:15px; height:15px; }
+    .game-screen .vital-track { height:7px; }
+    .game-screen .vital-dial .vital-readout span { font-size:8px; letter-spacing:0; }
     .game-screen .pilot-metrics { width:min(100%,107px); }
     .game-screen .pilot-metrics dl div { min-height:14px; padding:1px 5px; }
     .game-screen .pilot-metrics .telemetry-icon { width:14px; height:14px; }
