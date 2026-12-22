@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const {catalog} = require('../public/game/skills.js');
+const {catalog, campaignWeapons} = require('../public/game/skills.js');
 const {svg} = require('../public/game/ability-art.js');
 const {weapons} = require('../public/game/ship-encounters.js');
 const iconDir = path.join(root, 'docs', 'media', 'equipamiento');
@@ -15,12 +15,12 @@ function icon(id) {
     return '<img src="docs/media/equipamiento/'+id+'.svg" width="36" height="36" alt="">';
 }
 const rows = Object.entries(catalog).map(([id,skill]) => '| '+icon(id)+' | **'+skill.name+'** | '+skill.desc+' | '+skill.time.toLocaleString('es-ES')+' s |');
-const weaponsRows = Object.entries(weapons).map(([id,g]) => '| '+icon(id)+' | **'+g.name+'** | '+({
+const weaponsRows = Object.entries({...weapons,...campaignWeapons}).map(([id,g]) => '| '+icon(id)+' | **'+g.name+'** | '+({
     standard:'Arma de serie equilibrada; lista desde la primera partida.',
     rockets:'Cohetes con daño de área al impacto.',
     burst:'Ráfagas de proyectiles concentrados.',
     lance:'Disparos veloces que atraviesan enemigos.',
-    scatter:'Abanico de proyectiles, eficaz de cerca.'
+    scatter:'Abanico de proyectiles, eficaz de cerca.',andromeda_nebula:'Arma de Andrómeda: ráfaga de tres proyectiles con perforación.',andromeda_graviton:'Arma de Andrómeda: explosión gravitónica.',andromeda_pulsar:'Arma de Andrómeda: abanico perforante con rebote.'
 }[id] || 'Arma obtenida al vencer en un abordaje.')+' |');
 const lines = [
     '<!-- ABILITIES-START -->','',

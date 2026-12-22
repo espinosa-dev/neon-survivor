@@ -386,13 +386,13 @@
     const base = pilotProfile(), owner = resumeOwner(), plan = projectStats(base, owner);
     for (const [id, v] of statViews) {
       const confirmed = base[id], next = plan[id], cost = statCost(next);
-      v.label.textContent = statName(id) + ' · ' + confirmed + '/5';
+      const ext=campaign()?.isUnlocked('andromeda')?campaign().training('andromeda',pilotClass(),id,confirmed):null; v.label.textContent=statName(id)+' · '+(ext?.rank??confirmed)+'/'+(ext?.cap??5);
       v.price.textContent = next === 5 ? (confirmed === 5 ? 'Máximo' : 'Pendiente') : num(cost);
       if (next === 5) v.icon.setAttribute('hidden',''); else v.icon.removeAttribute('hidden');
       v.currencyText.hidden = next === 5;
       v.buy.disabled = !statAvailable(id,base) || next >= 5 || plan.neons < cost;
       v.buy.setAttribute('aria-label', next === 5 ? statName(id) + (confirmed === 5 ? ' al nivel máximo' : ', nivel máximo pendiente') : 'Mejorar ' + statName(id) + ' por ' + num(cost) + ' neones');
-      v.steps.forEach((step,i) => { step.className = i < confirmed ? 'filled' : i < next ? 'pending' : ''; });
+      v.steps.forEach((step,i) => { step.className=i<(ext?.rank??confirmed)?'filled':i<next?'pending':''; });
     }
     const count = statQueue.filter(q => q.owner === owner).length;
     if (statPending) statPending.textContent = count ? 'Guardando ' + count + (count === 1 ? ' mejora…' : ' mejoras…') : '';
@@ -1329,6 +1329,7 @@
         pilotTab(Pilots.get(normalPilot).name,id===normalPilot,()=>{academyPilot=normalPilot;render();}),
         pilotTab('Refractor',id==='refractor',()=>{academyPilot='refractor';render();})));
     }
+    card.append(elem('h4','','ARSENAL DESBLOQUEADO')); card.append(elem('p','module-caption','Tres habilidades nuevas pueden salir al subir de nivel dentro de Andrómeda. Elige un arma exclusiva o conserva el arma de tu bioma.')); for(const weapon of [null,...api.weapons]){const gun=window.NeonSkills?.campaignGun(weapon),active=api.equippedWeapon(id)===weapon; card.append(put(elem('article','shop-item'),put(elem('div'),elem('b','',gun?.name||'Arma habitual'),elem('p','',gun?(weapon==='andromeda_nebula'?'Tres proyectiles seguidos y perforación':weapon==='andromeda_graviton'?'Explosión amplia de gravedad':'Abanico veloz con rebote'):'Arma de la región o propia del piloto')),button(active?'Equipada':'Equipar',doAction(async()=>{if(!api.equipWeapon(id,weapon))throw Error('Arma bloqueada');return 'Arma de campaña equipada.';}),'tile-btn',active)));} if(id!=='refractor') return card;
     for (const [stat, row] of Object.entries(STATS)) {
       const level=api.training(galaxy,id,stat,cfg[stat]), name=STAT_TITLES[id]?.[stat] || row.name;
       const title=elem('b','',name+' · '+level.rank+'/'+level.cap);
@@ -1359,7 +1360,7 @@
       const lvl = p[id], next = planned[id], price = statCost(next);
       const title=statName(id), meter = elem('span', 'pilot-meter'), label = elem('b', '', title + ' · ' + lvl + '/5');
       meter.setAttribute('aria-hidden', 'true');
-      const steps=Array.from({ length:5 }, (_,i)=>elem('i',i < lvl ? 'filled' : i < next ? 'pending' : ''));
+      const academy=campaign(),pilot=pilotClass(),extension=academy?.isUnlocked('andromeda')?academy.training('andromeda',pilot,id,lvl):null; const steps=Array.from({length:extension?.cap||5},(_,i)=>elem('i',i<(extension?.rank||lvl)?'filled':i<next?'pending':'')); if(extension)label.textContent=title+' · '+extension.rank+'/'+extension.cap; const advancedBuy=extension&&button(extension.cost===null?(extension.rank===extension.cap?'Máximo Andrómeda':'Requiere rango 5'):extension.cost+' créditos',doAction(async()=>{if(!await academy.buyTraining('andromeda',pilot,id,pilotProfile()[id]))throw Error('No se pudo comprar ese rango.');return 'Rango de Andrómeda comprado.';}),'tile-btn',!extension.canBuy);
       meter.append(...steps);
       const buy = button('', queueStat(id), 'tile-btn neon-price', !statAvailable(id,p) || next === 5 || planned.neons < price);
       const amount = elem('span','neon-tier-price',next === 5 ? (lvl === 5 ? 'Máximo' : 'Pendiente') : num(price)), icon = currencyIcon();
@@ -1371,7 +1372,7 @@
       statViews.set(id,{ label, price:amount, icon,currencyText,buy,steps });
       put(stats, put(elem('article', 'shop-item'),
         put(elem('div'), label, elem('p', '', perks[id] || stat.text)),
-        put(elem('div', 'upgrade-card-meta'), meter, buy)));
+        put(elem('div', 'upgrade-card-meta'), meter, buy, ...(advancedBuy ? [advancedBuy] : []))));
     }
     statPending=elem('p','upgrade-flight-status'); statPending.setAttribute('role','status');
     const pending=statQueue.filter(q=>q.owner===resumeOwner()).length;
@@ -1717,8 +1718,8 @@
     output.textContent = '+' + num(delta) + ' NEONES' + (x.abandoned ? ' · RETIRADA (50 %)' : '') + (continuation ? ' · PARTIDA REANUDADA' : '');
   }
   window.NeonHangar = { unlockTonSkin, campaignLoadout: (seat=0) => {
-    if (seat!==0 || campaign()?.equippedPilot()!=='refractor' || !campaign().ownsPilot('refractor') || !Pilots.catalog.refractor) return window.NeonHangar.loadout(seat);
-    return {pilotClass:'refractor', pilotLook:pilotLook('refractor'), skin:'default', suit:Cosmetics.fullSet('default'),
+    if (seat!==0 || campaign()?.equippedPilot()!=='refractor' || !campaign().ownsPilot('refractor') || !Pilots.catalog.refractor) {const normal=window.NeonHangar.loadout(seat);return {...normal,campaignWeapon:campaign()?.equippedWeapon(normal.pilotClass)||null};}
+    return {pilotClass:'refractor',campaignWeapon:campaign().equippedWeapon('refractor'), pilotLook:pilotLook('refractor'), skin:'default', suit:Cosmetics.fullSet('default'),
       starter:[], skillExclusions:[], weapon:'standard', autoSkill:false, ...Object.fromEntries(Object.keys(STATS).map(id=>[id,0]))};
   }, loadout: (seat = 0) => { const id=pilotClass(seat), p = pilotProfile(profile(),id); return { pilotClass: id, pilotLook: pilotLook(id), skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], skillExclusions: [...p.skillExclusions], weapon: p.primaryWeapon, autoSkill: p.autoSkill, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
   campaign()?.subscribe(() => { if (!busy && ['upgrades','locker','pilots'].includes(panel)) render(); });

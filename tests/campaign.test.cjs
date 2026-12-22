@@ -112,4 +112,10 @@ test('campaign reacts to committed changes only and ignores corrupt saves', () =
   assert.equal(x.finish(ANDROMEDA).saved, false);
   assert.equal(x.campaign.ownsPilot(PILOT), false);
   assert.equal(calls, 1);
+});test('Andromeda arsenal unlocks only after first victory, per pilot and account',()=>{
+ const x=setup(),api=x.campaign; assert.equal(api.equipWeapon('explorer','andromeda_nebula'),false);
+ x.finish(MILKY);assert.equal(api.equipWeapon('explorer','andromeda_nebula'),true);
+ assert.equal(api.equipWeapon('bastion','andromeda_graviton'),true);assert.equal(api.equipWeapon('refractor','andromeda_nebula'),false);
+ assert.equal(x.getFaction().equippedWeapon('explorer'),'andromeda_nebula');assert.equal(api.equippedWeapon('bastion'),'andromeda_graviton');x.profile('0001');assert.equal(api.equippedWeapon('explorer'),null);
 });
+test('new campaign skills remain exclusive',()=>{const sk=require('../public/game/skills.js');assert.equal(Object.keys(sk.campaignSkills).length,3); assert.equal(Object.keys(sk.campaignWeapons).length,3); const locked=sk.battleOffer(sk.create(),2,()=>.999,null,'explorer',false); const unlocked=sk.battleOffer(sk.create(),2,()=>.999,null,'explorer',true);assert.equal(Object.hasOwn(sk.campaignSkills,locked.id),false);assert.equal(Object.hasOwn(sk.campaignSkills,unlocked.id),true); assert.equal(sk.campaignGun('constructor'),null);});

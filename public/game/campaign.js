@@ -15,6 +15,7 @@
   const BOSS = Object.freeze({ [MILKY]: 'eternity', [ANDROMEDA]: 'living-prism' });
   const STATS = Object.freeze(['xp', 'mag', 'hp', 'dmg', 'speed', 'regen', 'armor', 'ability']);
   const PILOTS = Object.freeze(['explorer', 'aurora', 'bastion', 'vector', 'harpoon', PILOT]);
+  const WEAPONS = Object.freeze(["andromeda_nebula","andromeda_graviton","andromeda_pulsar"]);
   const BASE_CAP = 5, GALAXY_CAP = 10, MAX_CREDITS = 100000;
   const COSTS = Object.freeze([1, 2, 3, 4, 5]);
   const REFRACTOR_COSTS = Object.freeze([1, 1, 1, 2, 2, 2, 3, 4, 5, 6]);
@@ -29,6 +30,7 @@
       milkyWon, andromedaWon,
       credits: milkyWon ? bounded(raw?.credits, MAX_CREDITS) : 0,
       training: milkyWon ? cleanTraining(raw?.training) : {},
+      arsenal: milkyWon ? Object.fromEntries(PILOTS.filter(id=>id!==PILOT||andromedaWon).filter(id=>WEAPONS.includes(raw?.arsenal?.[id])).map(id=>[id,raw.arsenal[id]])) : {},
       selection: andromedaWon && raw?.selection === PILOT ? PILOT : null,
       receipts: milkyWon && Array.isArray(raw?.receipts)
         ? [...new Set(raw.receipts.filter(id => typeof id === 'string' && /^[a-zA-Z0-9._:-]{1,100}$/.test(id)))].slice(0, 40) : []
@@ -120,6 +122,7 @@
       if (id !== null && (id !== PILOT || !state.andromedaWon)) return false;
       return write(account, { ...state, selection: id });
     }
+    function equipWeapon(pilotId,id){const account=owner(),state=getState(account);if(!state.milkyWon||!PILOTS.includes(pilotId)||(pilotId===PILOT&&!state.andromedaWon)||(id!==null&&!WEAPONS.includes(id)))return false; const arsenal={...state.arsenal}; if(id===null) delete arsenal[pilotId]; else arsenal[pilotId]=id; return write(account,{...state,arsenal});}
     function subscribe(listener) {
       if (typeof listener !== 'function') return () => {};
       listeners.add(listener);
@@ -129,7 +132,7 @@
     return Object.freeze({
       owner, getState, isUnlocked, completeRun, ownsPilot,
       equippedPilot: () => getState().selection, equipPilot, subscribe,
-      training, buyTraining, effectiveRank: (...args) => training(...args).rank
+      training, buyTraining, equippedWeapon:id=>getState().arsenal[id]??null,equipWeapon,weapons:WEAPONS, effectiveRank: (...args) => training(...args).rank
     });
   }
   return Object.freeze({ createCampaign, MILKY, ANDROMEDA, PILOT, BOSS, STATS, PILOTS, BASE_CAP, GALAXY_CAP, STORAGE_PREFIX });

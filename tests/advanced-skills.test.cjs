@@ -138,7 +138,7 @@ test('the six pilots have disjoint pools and all class offers rank to four',()=>
             assert.ok(picks.includes(own));assert.ok(!picks.includes(pool[1]));
         }
     }
-    assert.equal(ids.size,Object.keys(skills.catalog).length);
+    assert.equal(ids.size,Object.keys(skills.catalog).length-Object.keys(skills.campaignSkills).length);
 });
 test('all 30 exclusive effects produce useful local or remote-replicated combat output',()=>{
     for(const role of ['aurora','bastion','vector','harpoon','refractor']) for(const id of skills.poolFor(role)){

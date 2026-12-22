@@ -365,5 +365,10 @@
         bolts(p,c.lamp,[[-13,-8],[13,4],[-7,14],[11,-13]]);
     }
 
-    window.NeonMobArt = Object.freeze({ drone, runner, tank, shooter, splitter, charger, sniper, leech, warden, pincher, bomber, venom, seeker, miner, arc, harrier, pulse, medic, projector, sweeper, twister, herald, reaver, oracle });
+function extraEcho(p,c,points){plate(p,points,c.dark);p.poly(points.map(([a,b])=>[Math.round(a*.76),Math.round(b*.76)]),c.metal);node(p,0,0,6,c);bolts(p,c.lamp,[[-9,-5],[9,-5],[0,10]]);}function sentinel_echo(p){extraEcho(p,hues.amber,[[-22,-16],[-8,-19],[0,-12],[8,-19],[22,-16],[22,14],[12,20],[0,16],[-12,20],[-22,14]]);}
+function venom_echo(p){extraEcho(p,hues.green,[[0,-10],[14,-22],[21,-14],[15,1],[22,14],[14,19],[0,15],[-14,19],[-22,14],[-15,1],[-21,-14],[-14,-22]]);}
+function rift_echo(p){extraEcho(p,hues.violet,[[0,-11],[16,-22],[22,-15],[13,-3],[20,12],[15,21],[0,12],[-15,21],[-20,12],[-13,-3],[-22,-15],[-16,-22]]);}
+function scythe_echo(p){extraEcho(p,hues.rose,[[-22,-17],[-12,-20],[0,-14],[10,-10],[21,4],[20,16],[12,21],[7,12],[-4,6],[-15,9],[-21,2],[-13,-5]]);}
+function gravity_echo(p){extraEcho(p,hues.blue,[[0,-22],[15,-18],[23,0],[17,14],[0,22],[-17,14],[-23,0],[-15,-18]]);}
+    window.NeonMobArt = Object.freeze({ drone, runner, tank, shooter, splitter, charger, sniper, leech, warden, pincher, bomber, venom, seeker, miner, arc, harrier, pulse, medic, projector, sweeper, twister, herald, reaver, oracle, sentinel_echo, venom_echo, rift_echo, scythe_echo, gravity_echo });
 })();

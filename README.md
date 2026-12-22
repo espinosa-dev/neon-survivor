@@ -54,7 +54,7 @@ Los sprites de los pilotos se dibujan un **22 % más grandes** y llevan más det
 
 [![Lámina de NEON SURVIVOR con 21 enemigos, 3 minijefes y 6 jefes principales.](docs/media/bestiario.webp)](docs/media/bestiario.webp)
 
-**Jefes principales:** Guardián del Horizonte, Núcleo del Vacío, La Oscuridad, Corazón de la Supernova, Serpiente del Centro Galáctico y La Eternidad. **Minijefes:** Heraldo, Segador y Oráculo; sus variantes de invocación son la Matriz del Eco y el Forjador del Vacío. **Enemigos:** Dron, Corredor, Tanque, Tirador, Divisor, Cargador, Francotirador, Sanguijuela y Centinela. Doce refuerzos van apareciendo durante el vuelo: Pinza, Bombardero, Venenoso, Hemocelda, Rastreador, Proyector de campo, Minador, Arco, Barrendero, Hostigador, Centella y Pulsador hostil. Consulta sus patrones en la [guía de enemigos](docs/GUIA_ENEMIGOS.md).
+**Jefes principales:** Guardián del Horizonte, Núcleo del Vacío, La Oscuridad, Corazón de la Supernova, Serpiente del Centro Galáctico y La Eternidad. **Minijefes:** Heraldo, Segador, Oráculo, Centinela del Vacío, Hidra Tóxica, Quebrantador, Guadaña Carmesí y Núcleo Gravítico; sus variantes de invocación son la Matriz del Eco y el Forjador del Vacío. **Enemigos:** Dron, Corredor, Tanque, Tirador, Divisor, Cargador, Francotirador, Sanguijuela y Centinela. Doce refuerzos van apareciendo durante el vuelo: Pinza, Bombardero, Venenoso, Hemocelda, Rastreador, Proyector de campo, Minador, Arco, Barrendero, Hostigador, Centella y Pulsador hostil. Consulta sus patrones en la [guía de enemigos](docs/GUIA_ENEMIGOS.md).
 
 **Enemigos de apoyo.** Hemocelda cura enemigos heridos y el Proyector de campo concede un escudo temporal a un aliado. Los enlaces verdes y azules señalan al objetivo de apoyo. No funcionan con jefes ni se encadenan entre apoyos. Barrendero lanza una salva curva en espiral y Centella alterna el lado de sus tres proyectiles curvos.
 
@@ -192,7 +192,7 @@ Al **10:00** del vuelo normal aparece **«Alerta · Ruptura espacial inminente»
 
 <!-- ABILITIES-START -->
 
-Las **50 habilidades activas** tienen cuatro rangos. La última columna indica la recarga base, sin reducciones de rango ni del piloto.
+Las **53 habilidades activas** (tres exclusivas de Andrómeda) tienen cuatro rangos. La última columna indica la recarga base, sin reducciones de rango ni del piloto.
 
 | Icono | Habilidad | Qué hace | Recarga base |
 | :---: | --- | --- | ---: |
@@ -246,6 +246,9 @@ Las **50 habilidades activas** tienen cuatro rangos. La última columna indica l
 | <img src="docs/media/equipamiento/harpoon_lance.svg" width="36" height="36" alt=""> | **Lanza de juicio** | Castiga a un solo objetivo, con potencia extra desde lejos. | 15 s |
 | <img src="docs/media/equipamiento/harpoon_mine.svg" width="36" height="36" alt=""> | **Mina de pulso** | Detona una carga a media distancia con dos zonas de impacto. | 12 s |
 | <img src="docs/media/equipamiento/harpoon_scatter.svg" width="36" height="36" alt=""> | **Flor de fragmentos** | Rocía metralla alrededor del objetivo en todas direcciones. | 9 s |
+| <img src="docs/media/equipamiento/andromeda_chain.svg" width="36" height="36" alt=""> | **Tormenta de iones** | Encadena relámpagos sobre hasta cinco enemigos cercanos. | 12 s |
+| <img src="docs/media/equipamiento/andromeda_singularity.svg" width="36" height="36" alt=""> | **Colapso prismático** | Ralentiza a los enemigos cercanos y desata una onda de daño. | 15 s |
+| <img src="docs/media/equipamiento/andromeda_comet.svg" width="36" height="36" alt=""> | **Cometa azul** | Lanza una salva que atraviesa objetivos. | 9 s |
 
 ### Armas principales
 
@@ -256,6 +259,9 @@ Las **50 habilidades activas** tienen cuatro rangos. La última columna indica l
 | <img src="docs/media/equipamiento/burst.svg" width="36" height="36" alt=""> | **TRÍADA** | Ráfagas de proyectiles concentrados. |
 | <img src="docs/media/equipamiento/lance.svg" width="36" height="36" alt=""> | **HILO ESTELAR** | Disparos veloces que atraviesan enemigos. |
 | <img src="docs/media/equipamiento/scatter.svg" width="36" height="36" alt=""> | **REFRACTOR** | Abanico de proyectiles, eficaz de cerca. |
+| <img src="docs/media/equipamiento/andromeda_nebula.svg" width="36" height="36" alt=""> | **Ráfaga Nebular** | Ráfaga de tres proyectiles; perforación. |
+| <img src="docs/media/equipamiento/andromeda_graviton.svg" width="36" height="36" alt=""> | **Mortero gravitónico** | Impacto con explosión gravitónica. |
+| <img src="docs/media/equipamiento/andromeda_pulsar.svg" width="36" height="36" alt=""> | **Pulso del vacío** | Abanico perforante con rebote. |
 
 <!-- ABILITIES-END -->
 
@@ -461,6 +467,14 @@ La migración [del ranking de La Eternidad](supabase/migrations/202612120003_ete
 
 Si Git avisa de «dubious ownership» en el disco G:, ejecuta solo para esa operación, sin cambiar la configuración global: `git -c "safe.directory=G:/Juegos/NEON SURVIVOR" status`. Agrupa los cambios en commits por bloque y no publiques hasta que se indique.
 
+## Supervivencia tras La Eternidad
+
+Al derrotarla por primera vez, el portal de regreso se abre con partículas y anillos de luz. Al cruzarlo conservas salud, nivel, habilidades, equipo y el tiempo del viaje. El mapa normal vuelve y las oleadas continúan: cada oleada incorpora Ecos y cada tercera oleada puede reaparecer La Eternidad, más fuerte. Los daños posteriores no duplican el récord de la primera Eternidad; el historial guarda el minuto de su primera derrota y el tiempo total de resistencia.
+
+Los Ecos tienen ataques propios: Heraldo, ráfaga radial; Segador, carril de corte; Oráculo, abanico concentrado; Centinela del Vacío, cuatro rieles con hueco central; Hidra Tóxica, zonas de esporas; Quebrantador, grietas entrecruzadas; Guadaña Carmesí, arco de nueve proyectiles; Núcleo Gravítico, colapso circular y proyectiles radiales. Todos anticipan sus ataques.
+
+Los enemigos normales tienen una escala visual un 12 % mayor sin alterar su radio de colisión, y los conjuntos de Thor e Iron Man ya no muestran sus accesorios separados.
+
 ## Campaña: Andrómeda
 
 ### Cómo se desbloquea y qué se guarda
@@ -534,7 +548,7 @@ La **Esquirla viva** también puede aparecer en cualquiera de los cuatro biomas:
 | **Difracción** | Lanza fragmentos desde ambos flancos hacia el objetivo. |
 | **Espectro residual** | Crea una descarga de área que hace más daño a los enemigos ya ralentizados. |
 
-Tiene su propio aspecto, equipamiento y mejoras. En **Mejoras** puedes gastar créditos de campaña en vida, daño, velocidad, regeneración, armadura, recarga, XP e imán, hasta el **rango 10** en Andrómeda. Los pilotos normales amplían una mejora una vez alcanzado el rango base 5; Refractor empieza desde cero y sigue su propio coste. Las mejoras de campaña no alteran las partidas de la Vía Láctea.
+Tiene su propio aspecto, equipamiento y mejoras. En **Mejoras** puedes gastar créditos de campaña en vida, daño, velocidad, regeneración, armadura, recarga, XP e imán, hasta el **rango 10** en Andrómeda. Al desbloquear la galaxia, las barras de las mejoras existentes se amplían a diez rangos. Los nuevos rangos deben comprarse con créditos de campaña. También se abren tres nuevas habilidades de combate y tres armas seleccionables por piloto: Ráfaga Nebular, Mortero gravitónico y Pulso del vacío. Los pilotos normales amplían una mejora una vez alcanzado el rango base 5; Refractor empieza desde cero y sigue su propio coste. Las mejoras de campaña no alteran las partidas de la Vía Láctea.
 
 | Refractor en Taquilla | Mejoras de campaña |
 | --- | --- |

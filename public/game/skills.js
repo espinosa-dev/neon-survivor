@@ -54,7 +54,7 @@
         harpoon_mine: { name: "Mina de pulso", icon: "✦", color: "#d8b5ff", time: 12, desc: "Detona una carga a media distancia con dos zonas de impacto." },
         harpoon_scatter: { name: "Flor de fragmentos", icon: "✷", color: "#f4bdff", time: 9, desc: "Rocía metralla alrededor del objetivo en todas direcciones." }
     });
-    const catalog = Object.freeze({ ...explorerSkills, ...classSkills });
+    const campaignSkills=Object.freeze({andromeda_chain:{name:'Tormenta de iones',icon:'✦',color:'#bce9ff',time:12,desc:'Encadena relámpagos sobre hasta cinco enemigos cercanos.'},andromeda_singularity:{name:'Colapso prismático',icon:'◆',color:'#f9aaff',time:15,desc:'Ralentiza a los enemigos cercanos y desata una onda de daño.'},andromeda_comet:{name:'Cometa azul',icon:'◇',color:'#8affdf',time:9,desc:'Lanza una salva que atraviesa objetivos.'}}); const campaignWeapons=Object.freeze({andromeda_nebula:{name:'Ráfaga Nebular',color:'#a7efff',damage:15,speed:790,interval:.47,radius:4,life:.95,burst:3,burstGap:.055,offsets:[0],pierce:1,splash:0,splashFactor:0,bounces:0},andromeda_graviton:{name:'Mortero gravitónico',color:'#ff9ee8',damage:28,speed:440,interval:.82,radius:7,life:1.55,burst:1,burstGap:.08,offsets:[0],pierce:0,splash:103,splashFactor:.62,bounces:0},andromeda_pulsar:{name:'Pulso del vacío',color:'#8affdf',damage:12,speed:900,interval:.39,radius:4,life:1.15,burst:1,burstGap:.08,offsets:[-.12,0,.12],pierce:2,splash:0,splashFactor:0,bounces:1}}); const campaignGun=id=>Object.hasOwn(campaignWeapons,id)?campaignWeapons[id]:null; const catalog=Object.freeze({...explorerSkills,...classSkills,...campaignSkills});
     const pools = Object.freeze(Object.fromEntries(
         ["explorer", "aurora", "bastion", "vector", "harpoon", "refractor"].map(pilot => [pilot, Object.freeze(pilot === "explorer" ? Object.keys(explorerSkills) : Object.keys(classSkills).filter(id => id.startsWith(pilot + "_")))])
     ));
@@ -193,6 +193,7 @@
             return !!f;
         }
         switch (id) {
+            case 'andromeda_chain':{let from=p; for(const e of enemies().filter(e=>dist(p,e)<460).sort((a,b)=>dist(p,a)-dist(p,b)).slice(0,5)){visualLine(from,e,10,3);c.damage(e,22*boost*p.dmg,p);from=e;}ring(p,95);return true;} case 'andromeda_singularity':{const radius=155+rank*12;ring(p,radius);for(const e of enemies().filter(e=>dist(p,e)<radius+e.r)){if(e!==c.boss&&!e.echo)e.slow=Math.max(e.slow||0,1.8);c.damage(e,28*boost*p.dmg,p);}return true;} case 'andromeda_comet':{for(const a of [-.12,0,.12])c.shot(c.aim+a,880,20*boost,3);ring(p,70);return true;}
             case 'solar': {
                 const range = 340 + 18 * (rank - 1), half = .60 + .06 * (rank - 1);
                 const within = e => {
@@ -554,9 +555,9 @@
         return alternatives.length ? alternatives[Math.floor(random() * alternatives.length)] : null;
     }
     // Front-load the four slots, then reserve at least every other level for passive-only cards.
-    function battleOffer(slots, level, random = Math.random, exclusions = null, pilotClass = 'explorer') {
+    function battleOffer(slots, level, random = Math.random, exclusions = null, pilotClass = 'explorer', campaignUnlocked=false) {
         if (level < 2 || (level > 5 && level % 2 !== 0)) return null;
-        const blocked = normalizeExclusions(exclusions,pilotClass), pool = poolFor(pilotClass);
+        const blocked = normalizeExclusions(exclusions,pilotClass), pool=campaignUnlocked?[...poolFor(pilotClass),...Object.keys(campaignSkills)]:poolFor(pilotClass);
         const owned = idsOf(slots).filter(id => pool.includes(id) && !blocked.includes(id));
         const fresh = slots.includes(null) ? pool.filter(id => !blocked.includes(id) && !owned.includes(id)) : [];
         const upgrades = owned.map(id => ({ id, rank: rank(slots.find(s => s?.ids.includes(id)), id) }))
@@ -592,7 +593,7 @@
     }
     const rankName = n => n >= MAX ? 'MÁX.' : 'NV. ' + n;
     const label = slot => slot?.ids.map(id => catalog[id].name + ' · ' + rankName(rank(slot,id))).join(' + ') || 'Hueco vacío';
-    const api = Object.freeze({ catalog, poolFor, owns, innate, MAX, create, clone, tick, acquire, normalizeExclusions, upgrade, castExtra, canFuse, fuse, isFused, autoFusionSlot, fusePilot, timer, use, label, rank, maxed, power, cooldown, idsOf, related, battleOffer, xpForLevel, rankName });
+    const api = Object.freeze({ campaignSkills,campaignWeapons,campaignGun,catalog, poolFor, owns, innate, MAX, create, clone, tick, acquire, normalizeExclusions, upgrade, castExtra, canFuse, fuse, isFused, autoFusionSlot, fusePilot, timer, use, label, rank, maxed, power, cooldown, idsOf, related, battleOffer, xpForLevel, rankName });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else window.NeonSkills = api;
 })();

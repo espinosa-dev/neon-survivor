@@ -4,7 +4,7 @@
     const VERSION = 2;
     const ENTITY_BUDGET = 206 * 1024;
     const columns = {
-        E: ['x','y','t','r','hp','max','c','ph','flightX','flightY','hit','burst','wind','guideAngle','targetMark','leap','brood','broodWind','fireFx','supportMark','enemyShield','shieldLeft','deckGuard','deckWarning','deckBeam','deck'],
+        E: ['x','y','t','r','hp','max','c','ph','flightX','flightY','hit','burst','wind','guideAngle','targetMark','leap','brood','broodWind','fireFx','supportMark','enemyShield','shieldLeft','deckGuard','deckWarning','deckBeam','deck','echo','echoAttack'],
         B: ['x','y','vx','vy','c','hm','r','splash'],
         EB: ['x','y','vx','vy','r','art','color','plan','area','arm','detonate','flashArea'],
         G: ['x','y','core'], PK: ['x','y'],

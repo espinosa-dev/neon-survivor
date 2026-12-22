@@ -6,8 +6,8 @@ const here = path.join(__dirname, '..', 'public', 'game');
 const art = fs.readFileSync(path.join(here, 'pixel-art.js'), 'utf8');
 const libs = ['world.js', 'enemies.js', 'ship-encounters.js', 'skills.js', 'suits.js', 'darkness.js', 'pilots.js'].map(file => fs.readFileSync(path.join(here, file), 'utf8'));
 const game = fs.readFileSync(path.join(here, 'game.js'), 'utf8').replace(/\}\)\(\);\s*$/, `
-window.__test={start,update,setPause,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,makeEternityEcho,tickEchoBrood,tickEchoSummons,beginFinalAttack,tickFinalAttack,inWaveCover,finalDamage,paintBossHud,drawEnemyHealth,paintContext:()=>cx,hurt,finish,orbits,pickLv,pickRemote,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
- get:()=>({upgradeFor,shipCleared,RG,P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
+window.__test={enterEndless,nextWave,start,update,setPause,onPacket,updateLobby,actor,openLvl,attackPlayer,grantXp,choicesAfter,enterShip,killB,shipHit,primary,shipPlan:(...args)=>Ships.plan(...args),sendSnapshot,connect:connection=>{net=connection;},finalAI,makeEternityEcho,tickEchoBrood,tickEchoSummons,beginFinalAttack,tickFinalAttack,inWaveCover,finalDamage,paintBossHud,drawEnemyHealth,paintContext:()=>cx,hurt,finish,orbits,pickLv,pickRemote,lvUp,openPortal,enterRift,returnFromRift,movePlayer,syncPortalHint,activate,dmg,paintPortalMarker,
+ get:()=>({eternityDefeatedAt,endless,endlessWave,upgradeFor,shipCleared,RG,P,players,portal,arena,riftMode,finalStarted,riftWins,mainTime,T,wave,score,boss,E,G,B,EB,st,rewarding,pickSerial,opts,seed,riftPhase,world,cam,marker}),
  set:o=>{if('mainTime' in o)mainTime=o.mainTime;if('t' in o)T=o.t;if('portal' in o)portal=o.portal;if('waveT' in o)waveT=o.waveT;if('spawnT' in o)spawnT=o.spawnT;}
 };})();`);
 function setup(finalStart, weapon, autoSkill, pilotConfig = {}) {
@@ -665,8 +665,9 @@ test('Eternity exposes a finite core at exactly 40:00, preserves raw rankings an
     assert.match(el('bossName').textContent,/NÚCLEO EXPUESTO/);
     g.dmg(boss,5000,p1);assert.equal(boss.hp,8500000);
     g.set({mainTime:2700});g.update(0);assert.equal(boss.hp,8500000);
-    g.dmg(boss,90000,p2);assert.equal(boss.hp,0);assert.equal(g.get().st,'ended');
-    assert.match(el('endTitle').innerHTML,/DERROTADA/);assert.equal(reports[0].eternityDamage,5123);
+    g.dmg(boss,90000,p2);assert.equal(boss.hp,0);assert.equal(g.get().st,'playing');assert.ok(g.get().portal.victory);
+    assert.equal(reports.length,0);assert.equal(g.get().eternityDefeatedAt,2700);
+    g.finish(false);assert.equal(reports[0].eternityDamage,5123);assert.equal(reports[0].eternityDefeatedAt,2700);
     assert.equal(p2.eternityDamage,85000,'raw damage without overkill');
     g.dmg(boss,1,p2);assert.equal(reports.length,1);
 });
@@ -689,8 +690,9 @@ test('host replicates exposed core, damage and victory to a guest',()=>{
     host.g.sendSnapshot();guest.g.onPacket(frames.at(-1));
     assert.equal(guest.g.get().boss.exposed,true);assert.equal(guest.g.get().boss.hp,8500000);
     host.g.dmg(boss,90000,players[0]);guest.g.onPacket(frames.at(-1));
-    assert.equal(frames.at(-1).w,true);assert.equal(guest.g.get().st,'ended');
-    assert.match(guest.el('endTitle').innerHTML,/DERROTADA/);assert.equal(guest.reports[0].eternityDamage,5000);
+    assert.equal(guest.g.get().st,'playing');assert.ok(guest.g.get().portal.victory);
+    host.g.finish(false);guest.g.onPacket(frames.at(-1));assert.equal(frames.at(-1).w,true);assert.equal(guest.g.get().st,'ended');
+    assert.equal(guest.reports[0].eternityDamage,5000);
 });
 
 function fixedTON(world,seed) {
@@ -956,4 +958,22 @@ test('XP and the instant medkit are the most frequently offered passive cards', 
     g.pickLv(seekMedkit()); assert.equal(p.hp,100);
     g.pickLv(seekMedkit()); assert.equal(p.hp,120);
     for(let i=0;i<40;i++){g.openLvl(false,p);assert.ok(g.get().opts.every(o=>o.iconId!=='medkit'));}
+});
+
+test('victory gate resumes the same run with build and first victory timestamp, then bosses return',()=>{
+    const {g,reports,skills}=setup(); g.start('solo',17);g.set({spawnT:Infinity});
+    const p=g.get().P, before={x:p.x,y:p.y}; p.dmg=15; skills.acquire(p.slots,'nova');
+    g.set({mainTime:1200});g.update(0);g.set({mainTime:2400});g.update(0);
+    const b=g.get().boss; b.leap=null;g.dmg(b,1e8,p);
+    assert.equal(g.get().eternityDefeatedAt,2400);assert.equal(reports.length,0);
+    const gate=g.get().portal; p.x=gate.x;p.y=gate.y;g.set({t:gate.openedAt+2});g.update(0);
+    assert.equal(g.get().endless,true);assert.equal(g.get().finalStarted,false);
+    assert.equal(p.dmg,15);assert.ok(p.slots.some(s=>s?.ids.includes('nova')));
+    assert.ok(Math.hypot(p.x-before.x,p.y-before.y)<60);
+    assert.equal(g.get().endlessWave,1);g.nextWave();g.nextWave();
+    assert.equal(g.get().boss.endlessReturn,true);
+    const damage=p.eternityDamage;g.dmg(g.get().boss,1e8,p);
+    assert.equal(p.eternityDamage,damage);assert.equal(g.get().eternityDefeatedAt,2400);
+    p.hp=1;p.inv=0;p.armor=0;g.hurt(p,99999);
+    assert.equal(g.get().st,'ended');assert.equal(reports.length,1);assert.equal(reports[0].won,true);assert.equal(reports[0].eternityDefeatedAt,2400);
 });

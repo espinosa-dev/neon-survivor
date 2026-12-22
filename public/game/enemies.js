@@ -28,7 +28,12 @@
         twister: define(13, 14, 80, '#eabaff', 5, 11, 565, 'twister', 690, 6),
         herald: define(29, 82, 61, '#ff72bc', 15, 22, 1250, 'minibossBurst', Infinity, 0),
         reaver: define(25, 68, 87, '#ff9258', 13, 24, 1100, 'minibossCharge', Infinity, 0),
-        oracle: define(25, 63, 56, '#aff5ff', 13, 22, 1100, 'minibossSnipe', Infinity, 0)
+        oracle: define(25, 63, 56, '#aff5ff', 13, 22, 1100, 'minibossSnipe', Infinity, 0),
+        sentinel_echo: define(29,100,65,'#ffd27c',19,28,1800,'pursuit',Infinity,0),
+        venom_echo: define(29,100,65,'#b8f957',19,28,1800,'pursuit',Infinity,0),
+        rift_echo: define(29,100,65,'#ad9cff',19,28,1800,'pursuit',Infinity,0),
+        scythe_echo: define(29,100,65,'#ff739f',19,28,1800,'pursuit',Infinity,0),
+        gravity_echo: define(29,100,65,'#7be1ff',19,28,1800,'pursuit',Infinity,0)
     });
 
     const WAVE_FREQUENCY_MULTIPLIER = 1.75, WAVE_ACTIVE_MULTIPLIER = 1.20, WAVE_CAP_FACTOR = 4;
@@ -419,9 +424,15 @@
         const n = Math.max(0, Math.trunc(serial) || 0);
         if (elapsed >= 40 && n % 6 === 1) return 'matriarch';
         if (elapsed >= 85 && n % 6 === 4) return 'forge';
+        if(elapsed>=110)return ['herald','reaver','oracle','sentinel_echo','venom_echo','rift_echo','scythe_echo','gravity_echo'][n%8];
         return ['herald', 'reaver', 'oracle'][n % 3];
     }
 
+const echoNames=Object.freeze({herald:'HERALDO',reaver:'SEGADOR',oracle:'ORÁCULO',sentinel_echo:'CENTINELA DEL VACÍO',venom_echo:'HIDRA TÓXICA',rift_echo:'QUEBRANTADOR',scythe_echo:'GUADAÑA CARMESÍ',gravity_echo:'NÚCLEO GRAVÍTICO'});
+function echoAttackPlan(e,p,phase,seq=1){const a=Math.atan2(p.y-e.y,p.x-e.x),x=e.x,y=e.y, point=(x,y,r)=>({x,y,r}),line=(x,y,q,len,width)=>({x,y,tx:x+Math.cos(q)*len,ty:y+Math.sin(q)*len,width}),radial=(n,start)=>Array.from({length:n},(_,i)=>start+i*TAU/n), plan={kind:e.t,x,y,a,color:e.c,left:Math.max(.7,1.08*(phase.warningScale||1)),damage:Math.round((32+phase.index*6)*(phase.damageScale||1)),marks:[],lines:[],angles:[]}; switch(e.t){case 'herald': plan.angles=radial(12+phase.index*2,a+.19);break; case 'reaver':plan.lines=[line(x,y,a,610,25)];plan.damage*=1.24;break;case 'oracle':plan.angles=[a-.26,a-.13,a,a+.13,a+.26];plan.speed=330;break;case 'sentinel_echo':plan.lines=[-2,-1,1,2].map(i=>line(p.x+Math.cos(a+TAU/4)*i*62-Math.cos(a)*310,p.y+Math.sin(a+TAU/4)*i*62-Math.sin(a)*310,a,620,19));break;case 'venom_echo':plan.marks=[point(p.x,p.y,57),point(p.x+Math.cos(a+.92)*115,p.y+Math.sin(a+.92)*115,48),point(p.x+Math.cos(a-.92)*115,p.y+Math.sin(a-.92)*115,48)];break;case 'rift_echo':plan.lines=[a+Math.PI/4,a-Math.PI/4].map(q=>line(p.x-Math.cos(q)*285,p.y-Math.sin(q)*285,q,570,23));break;case 'scythe_echo':plan.angles=Array.from({length:9},(_,i)=>a+(i-4)*.20);plan.speed=245;break;case 'gravity_echo':plan.marks=[point(p.x,p.y,97)];plan.angles=radial(14,a+seq*.2);break;default:plan.angles=radial(10,a);}return plan;}
+function echoLineHit(l,p){const dx=l.tx-l.x,dy=l.ty-l.y,t=clamp(((p.x-l.x)*dx+(p.y-l.y)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(p.x-l.x-dx*t,p.y-l.y-dy*t)<=l.width+(p.r||0);}
+function tickEchoAttack(e,dt,{players,hurt,shot}){const a=e.echoAttack;if(!a)return false;a.left-=dt;if(a.left>0)return true;e.echoAttack=null;e.recovery=.42; for(const p of players)if(p.hp>0&&(a.lines.some(l=>echoLineHit(l,p))||a.marks.some(m=>Math.hypot(p.x-m.x,p.y-m.y)<=m.r+(p.r||0))))hurt(p,a.damage);const fire=(q,v,x=a.x,y=a.y,extra={})=>shot({x,y,vx:Math.cos(q)*v,vy:Math.sin(q)*v,r:6,life:3.1,damage:a.damage*.64,color:a.color,...extra});for(const q of a.angles)fire(q,a.speed||225);if(a.kind==='venom_echo')for(const m of a.marks)for(let k=0;k<5;k++)fire(k*TAU/5+a.a,125,m.x,m.y,{status:VENOM});return false;}
+function drawEchoAttack(c,e,t){const a=e.echoAttack;if(!a)return;c.save();c.strokeStyle=a.color;c.fillStyle=a.color;c.lineCap='butt';c.globalAlpha=.16;for(const m of a.marks){c.beginPath();c.arc(m.x,m.y,m.r,0,TAU);c.fill();}for(const l of a.lines){c.lineWidth=l.width*2;c.beginPath();c.moveTo(l.x,l.y);c.lineTo(l.tx,l.ty);c.stroke();}c.globalAlpha=.70+.22*Math.sin(t*21);c.lineWidth=2;c.setLineDash([9,7]);for(const m of a.marks){c.beginPath();c.arc(m.x,m.y,m.r,0,TAU);c.stroke();}for(const l of a.lines){c.beginPath();c.moveTo(l.x,l.y);c.lineTo(l.tx,l.ty);c.stroke();}c.setLineDash([]);c.globalAlpha=.70;c.lineWidth=3;for(const q of a.angles){c.beginPath();c.moveTo(a.x+Math.cos(q)*30,a.y+Math.sin(q)*30);c.lineTo(a.x+Math.cos(q)*93,a.y+Math.sin(q)*93);c.stroke();}c.restore();}
     // Sprite rows: 0 is transparent; 1 shadow, 2 shell, 3 face/light, 4 outline.
     const sprites = {
         drone: ['000111000','001222100','012232210','122333221','123242321','122333221','012222210','010111010','100000001'],
@@ -448,6 +459,11 @@
         herald: ['00010001000','00121012100','01232123210','12323232321','12333233321','12233433221','01234343210','12333433321','12123232121','01221212210','10001010001'],
         reaver: ['10010001001','12121012121','13232123231','01323232310','01233433210','12334443321','12333433321','01223232210','00122222100','01101110110','10000000001'],
         oracle: ['00000100000','00001210000','00012321000','00123332100','01233433210','12334443321','01233433210','00123332100','00012321000','00001210000','00000100000'],
+        sentinel_echo: ["011101110","122212221","123242321","122333221","012242210","001111100","010111010"],
+        venom_echo: ["010101010","121212121","012343210","123333321","123242321","012333210","100111001"],
+        rift_echo: ["000010000","101232101","123333321","012343210","123333321","101232101","000010000"],
+        scythe_echo: ["111000000","122110000","012321100","012343210","001233321","000122221","000011110"],
+        gravity_echo: ["001111100","012222210","123333321","123242321","123333321","012222210","001111100"],
         eternity: ['000100000001000','001210000012100','012321010123210','123232121232321','123233232332321','012333343333210','123334444433321','123344343443321','123334444433321','012333343333210','001233232332100','001232121232100','012321010123210','121210000012121','100100000001001']
     };
     function draw(ctx, e, time = 0, options = {}) {
@@ -491,7 +507,7 @@
         }
     }
 
-    const api = Object.freeze({ catalog, choose, stats, steer, tickSupport, absorbShield, drawSupport, stepShot, shotRadius, drawShotField, crewSize, wavePlan, isReinforcementBatch, separateCrowd, draw, drawWarning, finalStart, vulnerableAt, exposedHealth, exposedDamageFactor, finalHealth, finalPhase, finalRage, summonTypes, echoBroods, echoPressure, echoType });
+    const api = Object.freeze({ catalog, choose, stats, steer, tickSupport, absorbShield, drawSupport, stepShot, shotRadius, drawShotField, crewSize, wavePlan, isReinforcementBatch, separateCrowd, draw, drawWarning, finalStart, vulnerableAt, exposedHealth, exposedDamageFactor, finalHealth, finalPhase, finalRage, summonTypes, echoBroods, echoPressure, echoType, echoNames, echoAttackPlan, tickEchoAttack, drawEchoAttack });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else window.NeonEnemies = api;
 })();
