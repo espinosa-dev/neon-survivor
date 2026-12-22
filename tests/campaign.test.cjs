@@ -119,3 +119,34 @@ test('campaign reacts to committed changes only and ignores corrupt saves', () =
  assert.equal(x.getFaction().equippedWeapon('explorer'),'andromeda_nebula');assert.equal(api.equippedWeapon('bastion'),'andromeda_graviton');x.profile('0001');assert.equal(api.equippedWeapon('explorer'),null);
 });
 test('new campaign skills remain exclusive',()=>{const sk=require('../public/game/skills.js');assert.equal(Object.keys(sk.campaignSkills).length,3); assert.equal(Object.keys(sk.campaignWeapons).length,3); const locked=sk.battleOffer(sk.create(),2,()=>.999,null,'explorer',false); const unlocked=sk.battleOffer(sk.create(),2,()=>.999,null,'explorer',true);assert.equal(Object.hasOwn(sk.campaignSkills,locked.id),false);assert.equal(Object.hasOwn(sk.campaignSkills,unlocked.id),true); assert.equal(sk.campaignGun('constructor'),null);});
+test('seven galaxies advance in order and reject noncompetitive or premature victories',()=>{
+ const {ROUTE,rankCap}=require('../public/game/campaign.js'),x=setup();
+ assert.equal(ROUTE.length,7);assert.equal(x.campaign.highestUnlocked(),'milky-way');
+ x.finish(MILKY);assert.equal(x.finish('asterion',{runId:'early'}).saved,false);
+ assert.equal(x.finish(ANDROMEDA,{runId:'a'}).unlockedGalaxy,'kairon');
+ assert.equal(x.finish('kairon',{runId:'short',elapsedSeconds:1199}).saved,false);
+ assert.equal(x.finish('kairon',{runId:'cheat',preview:true}).saved,false);
+ assert.equal(x.finish('kairon',{runId:'cheat2',mode:'host'}).saved,false);
+ for(let i=2;i<ROUTE.length;i++){
+   const id=ROUTE[i],receipt='victory-'+id,r=x.finish(id,{runId:receipt});
+   assert.equal(r.saved,true);assert.equal(r.unlockedGalaxy,ROUTE[i+1]||null);
+   assert.equal(x.finish(id,{runId:receipt}).saved,false);assert.equal(rankCap(id),5*(i+1));
+ }
+ assert.equal(x.campaign.highestUnlocked(),'nox');assert.deepEqual(x.getFaction().getState().victories,ROUTE);
+});
+test('old saves migrate and higher bought ranks are clipped in earlier galaxies',async()=>{
+ const x=setup(new Map([[STORAGE_PREFIX+'guest',JSON.stringify({milkyWon:true,andromedaWon:true,credits:1000,training:{explorer:{dmg:5}}})]]));
+ assert.equal(x.campaign.highestUnlocked(),'kairon');
+ assert.equal(x.campaign.effectiveRank(ANDROMEDA,'explorer','dmg',5),10);
+ const row=await x.campaign.buyTraining('kairon','explorer','dmg',5);assert.equal(row.rank,11);assert.equal(row.cap,15);
+ assert.equal(x.campaign.effectiveRank(ANDROMEDA,'explorer','dmg',5),10);assert.equal(x.campaign.effectiveRank(MILKY,'explorer','dmg',5),5);
+ assert.equal(await x.campaign.buyTraining(ANDROMEDA,'explorer','dmg',5),null);
+});
+test('cosmetics are earned only from catalog encounters, persist locally, and never touch cloud profile',()=>{
+ const entries=new Map([[STORAGE_PREFIX+'guest',JSON.stringify({milkyWon:true,andromedaWon:true,credits:20})]]);
+ let identity=null;const c=createCampaign({storage:()=>({getItem:k=>entries.get(k),setItem:(k,v)=>entries.set(k,v)}),cloud:()=>({status:()=>({signedIn:identity!==null}),flightOwner:()=>identity}),catalog:()=>({kairon:{destinations:[{id:'vespera',boss:{id:'seraph'},reward:{kind:'outfit',value:'vespera-outfit',name:'Atuendo Vespera'}}]}})});
+ const valid={galaxyId:'kairon',owner:c.owner(),mode:'solo',runId:'run-1',encounterId:'vespera',outfitId:'vespera-outfit',defeated:true};
+ assert.equal(c.claimOutfit({...valid,preview:true}),false);assert.equal(c.claimOutfit({...valid,encounterId:'other'}),false);assert.equal(c.claimOutfit(valid),true);assert.equal(c.claimOutfit(valid),false);
+ assert.equal(c.equipOutfit('explorer','vespera-outfit'),true);assert.equal(c.equippedOutfit('explorer'),'vespera-outfit');assert.equal(c.getState().credits,20);
+ identity='account-1';assert.equal(c.ownsOutfit('vespera-outfit'),false);assert.equal(c.equippedOutfit('explorer'),null);
+});

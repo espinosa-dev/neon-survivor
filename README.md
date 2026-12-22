@@ -12,9 +12,106 @@ El campo de juego ocupa la ventana completa. El botón de pantalla completa dura
 
 **[Campaña de Andrómeda](#campaña-andrómeda):** derrota a La Eternidad en solitario para desbloquear otro mapa, cuatro biomas y un piloto exclusivo.
 
+## Expediciones galácticas
+
+La ruta de campaña crece de dos a **siete galaxias**. Cada una conserva cuatro regiones continuas y transiciones difuminadas; no se seleccionan biomas por separado. Tras vencer al jefe final de la región anterior se abre su siguiente ruta. Las mejoras permanentes aumentan de cinco en cinco hasta el límite de Nox; los rangos superiores se compran con créditos locales de campaña y no se aplican retroactivamente en galaxias anteriores.
+
+| Galaxia | Jefe final | Límite de rangos |
+| --- | --- | ---: |
+| Vía Láctea | La Eternidad | 5 |
+| Andrómeda | El Prisma Viviente | 10 |
+| Nébula de Kairon | El Corazón de Kairon | 15 |
+| Forja de Asterion | Asterion, Fundidor Supremo | 20 |
+| Abismo de Thalass | Thalass, Soberano de la Fosa | 25 |
+| Cronos de Velar | Velar, Custodio del Último Segundo | 30 |
+| Eclipse de Nox | Nox, Soberano del Eclipse | 35 |
+
+Las cinco nuevas galaxias tienen veinte enemigos de oleada, cuatro destinos estelares, cuatro naves de armas, cinco minijefes y un jefe final de tres fases cada una. Los encuentros y los cofres se consumen una vez por partida. Los capitanes entregan armas para esa run; los destinos otorgan XP, un arma temporal o un cosmético permanente local según su ficha. Tras derrotar al final, el portal devuelve al mismo piloto y su build a la partida libre; la supervivencia extendida incorpora minijefes y ecos del final. El cooperativo de teclado mantiene la vida y XP individuales con dificultad por piloto. **Las expediciones nuevas son campaña local**: el cooperativo de Internet y las recompensas competitivas siguen reservados para las rutas compatibles.
+
+[Atlas completo de las expediciones](docs/EXPEDICIONES.md) · [Sprites y catálogo](data/expeditions/) · [Generar las láminas a partir del arte del juego](scripts/render-expedition-atlas.py).
+
+Las siguientes láminas son el arte nativo utilizado por el renderizador del juego, sin suavizado ni imágenes generadas. No sustituyen a las capturas de partida en Chrome.
+
+<details>
+<summary>Nébula de Kairon — bestiario, encuentros y biomas</summary>
+
+[![20 enemigos y cinco minijefes de Nébula de Kairon](docs/media/expediciones/kairon-01-bestiario.webp)](docs/media/expediciones/kairon-01-bestiario.webp)
+
+[![Jefe final, estrellas, planetas, capitanes y naves de Nébula de Kairon](docs/media/expediciones/kairon-02-jefes.webp)](docs/media/expediciones/kairon-02-jefes.webp)
+
+[![Biomas, objetos, cofres y armas de Nébula de Kairon](docs/media/expediciones/kairon-03-biomas.webp)](docs/media/expediciones/kairon-03-biomas.webp)
+
+[![Mapa renderizado por el motor](docs/media/expediciones/kairon-04-mapas.webp)](docs/media/expediciones/kairon-04-mapas.webp)
+
+</details>
+
+<details>
+<summary>Forja de Asterion — bestiario, encuentros y biomas</summary>
+
+[![20 enemigos y cinco minijefes de Forja de Asterion](docs/media/expediciones/asterion-01-bestiario.webp)](docs/media/expediciones/asterion-01-bestiario.webp)
+
+[![Jefe final, estrellas, planetas, capitanes y naves de Forja de Asterion](docs/media/expediciones/asterion-02-jefes.webp)](docs/media/expediciones/asterion-02-jefes.webp)
+
+[![Biomas, objetos, cofres y armas de Forja de Asterion](docs/media/expediciones/asterion-03-biomas.webp)](docs/media/expediciones/asterion-03-biomas.webp)
+
+[![Mapa renderizado por el motor](docs/media/expediciones/asterion-04-mapas.webp)](docs/media/expediciones/asterion-04-mapas.webp)
+
+</details>
+
+<details>
+<summary>Abismo de Thalass — bestiario, encuentros y biomas</summary>
+
+[![20 enemigos y cinco minijefes de Abismo de Thalass](docs/media/expediciones/thalass-01-bestiario.webp)](docs/media/expediciones/thalass-01-bestiario.webp)
+
+[![Jefe final, estrellas, planetas, capitanes y naves de Abismo de Thalass](docs/media/expediciones/thalass-02-jefes.webp)](docs/media/expediciones/thalass-02-jefes.webp)
+
+[![Biomas, objetos, cofres y armas de Abismo de Thalass](docs/media/expediciones/thalass-03-biomas.webp)](docs/media/expediciones/thalass-03-biomas.webp)
+
+[![Mapa renderizado por el motor](docs/media/expediciones/thalass-04-mapas.webp)](docs/media/expediciones/thalass-04-mapas.webp)
+
+</details>
+
+<details>
+<summary>Cronos de Velar — bestiario, encuentros y biomas</summary>
+
+[![20 enemigos y cinco minijefes de Cronos de Velar](docs/media/expediciones/velar-01-bestiario.webp)](docs/media/expediciones/velar-01-bestiario.webp)
+
+[![Jefe final, estrellas, planetas, capitanes y naves de Cronos de Velar](docs/media/expediciones/velar-02-jefes.webp)](docs/media/expediciones/velar-02-jefes.webp)
+
+[![Biomas, objetos, cofres y armas de Cronos de Velar](docs/media/expediciones/velar-03-biomas.webp)](docs/media/expediciones/velar-03-biomas.webp)
+
+[![Mapa renderizado por el motor](docs/media/expediciones/velar-04-mapas.webp)](docs/media/expediciones/velar-04-mapas.webp)
+
+</details>
+
+<details>
+<summary>Eclipse de Nox — bestiario, encuentros y biomas</summary>
+
+[![20 enemigos y cinco minijefes de Eclipse de Nox](docs/media/expediciones/nox-01-bestiario.webp)](docs/media/expediciones/nox-01-bestiario.webp)
+
+[![Jefe final, estrellas, planetas, capitanes y naves de Eclipse de Nox](docs/media/expediciones/nox-02-jefes.webp)](docs/media/expediciones/nox-02-jefes.webp)
+
+[![Biomas, objetos, cofres y armas de Eclipse de Nox](docs/media/expediciones/nox-03-biomas.webp)](docs/media/expediciones/nox-03-biomas.webp)
+
+[![Mapa renderizado por el motor](docs/media/expediciones/nox-04-mapas.webp)](docs/media/expediciones/nox-04-mapas.webp)
+
+</details>
+
+## Capturas reales de las cinco expediciones
+
+Chrome, perfil de prueba aislado; escenarios de vuelo, jefe final, abordaje, portal y atlas. No son partidas competitivas ni imágenes generadas.
+
+| Galaxia | Vuelo | Jefe final | Otras escenas |
+| --- | --- | --- | --- |
+| Nébula de Kairon | [![Vuelo](docs/media/expediciones/partida/kairon-flight.png)](docs/media/expediciones/partida/kairon-flight.png) | [![Jefe final](docs/media/expediciones/partida/kairon-final.png)](docs/media/expediciones/partida/kairon-final.png) | [Atlas](docs/media/expediciones/partida/kairon-atlas.png) · [Abordaje](docs/media/expediciones/partida/kairon-ship.png) · [Portal](docs/media/expediciones/partida/kairon-portal.png) |
+| Forja de Asterion | [![Vuelo](docs/media/expediciones/partida/asterion-flight.png)](docs/media/expediciones/partida/asterion-flight.png) | [![Jefe final](docs/media/expediciones/partida/asterion-final.png)](docs/media/expediciones/partida/asterion-final.png) | [Atlas](docs/media/expediciones/partida/asterion-atlas.png) · [Abordaje](docs/media/expediciones/partida/asterion-ship.png) · [Portal](docs/media/expediciones/partida/asterion-portal.png) |
+| Abismo de Thalass | [![Vuelo](docs/media/expediciones/partida/thalass-flight.png)](docs/media/expediciones/partida/thalass-flight.png) | [![Jefe final](docs/media/expediciones/partida/thalass-final.png)](docs/media/expediciones/partida/thalass-final.png) | [Atlas](docs/media/expediciones/partida/thalass-atlas.png) · [Abordaje](docs/media/expediciones/partida/thalass-ship.png) · [Portal](docs/media/expediciones/partida/thalass-portal.png) |
+| Cronos de Velar | [![Vuelo](docs/media/expediciones/partida/velar-flight.png)](docs/media/expediciones/partida/velar-flight.png) | [![Jefe final](docs/media/expediciones/partida/velar-final.png)](docs/media/expediciones/partida/velar-final.png) | [Atlas](docs/media/expediciones/partida/velar-atlas.png) · [Abordaje](docs/media/expediciones/partida/velar-ship.png) · [Portal](docs/media/expediciones/partida/velar-portal.png) |
+| Eclipse de Nox | [![Vuelo](docs/media/expediciones/partida/nox-flight.png)](docs/media/expediciones/partida/nox-flight.png) | [![Jefe final](docs/media/expediciones/partida/nox-final.png)](docs/media/expediciones/partida/nox-final.png) | [Atlas](docs/media/expediciones/partida/nox-atlas.png) · [Abordaje](docs/media/expediciones/partida/nox-ship.png) · [Portal](docs/media/expediciones/partida/nox-portal.png) |
+
 ## Galería
 
-Capturas de esta versión, tomadas en Chrome con un perfil de prueba aislado. [Cómo repetir y actualizar las capturas](TESTING.md#capturas-del-readme).
+Capturas de las versiones anteriores, tomadas en Chrome con un perfil de prueba aislado; los nuevos bestiarios se muestran arriba. [Cómo repetir y actualizar las capturas](TESTING.md#capturas-del-readme).
 
 | Hangar | Mejoras del piloto |
 | --- | --- |

@@ -49,3 +49,11 @@
 .galaxy-lock.is-preview{background:#20243b;border-color:#c7a8ff;}
 .galaxy-lock.is-preview .galaxy-lock-badge{color:#d9c4ff;}
 .galaxy-region.is-unmapped .galaxy-region-copy{padding:0;}
+
+/* Seven-galaxy atlas */
+.galaxy-picker{grid-template-columns:repeat(4,minmax(0,1fr));}
+.galaxy-nameplate strong{white-space:normal;overflow-wrap:anywhere;}
+.galaxy-map-choice{overflow-wrap:anywhere;min-width:0;}
+@media(max-width:680px){.galaxy-picker{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:420px){.galaxy-map-choice{padding:9px;}}
+.upgrade-purchases .pilot-meter{flex-wrap:wrap;max-width:min(100%,360px);}

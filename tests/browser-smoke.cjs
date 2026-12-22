@@ -178,6 +178,22 @@ async function main() {
             return {galaxy,practiceGalaxy,sector,foes:E.map(e=>e.t),shots:P.combat.shotsFired,x:P.x,y:P.y,pilot:P.pilotClass,maxHp:P.max,slots:P.slots.map(s=>s?.ids),weapon:pilotGunName(P),boss:!!boss?.prism,st,time:mainTime};
         };`;
         await fs.writeFile(gameFile, visualGame.replace(/\}\)\(\);\s*$/, andromedaControl + '})();').replace(/\}\)\(\);\s*$/, "window.__smokePilots = () => { players.forEach(p => {p.hp=35;}); const medic=players[0]; const pick=medic.slots.findIndex(q=>q?.ids.includes('mend')); const used=activate(medic,pick); return {used,values:players.map(p=>({id:p.pilotClass,hp:p.hp,max:p.max,slots:p.slots.map(q=>q?.ids||[])}))}; }; window.__smokeCrew = count => { if (!net || net.transport !== 'cloud') { net = { code:'ABCDEF', isHost:true, transport:'cloud', slot:0, send(){} }; $('netLobby').showModal(); showCode(); } const seats = Array.from({ length: count }, (_,slot) => ({ slot, name:'tripulante_' + slot, loadout:{ skin:['default','ion','void','solar'][slot] } })); updateLobby({seats}); }; window.__smokeFlight = op => { const p=actor()||P; if(op==='filter'){ return p.skillExclusions; } if(op==='injure'){mainTime=300;dmg({hp:80},100,p);p.inv=0;p.armor=0;hurt(p,14);return;} if(op==='ton'){const hole=Array.from({length:19*19},(_,i)=>World.objectAt(i%19-9,Math.floor(i/19)-9,seed)).find(o=>o?.type==='ton618');p.x=hole.x;p.y=hole.y;update(1/60);return { st, paused, dark: !!Dark, boss: boss?.nm, area: riftMode, coords:[p.x,p.y,hole.x,hole.y], hp:p.hp, pick:opts.map(o=>o.n) };} if(op==='win'){dmg(boss,boss.hp,p);update(1/60);return;} }; window.__smokeLevel = () => { if (st !== 'playing' || guests()) return; for (const p of players) p.xp = p.next; choicesAfter(); }; window.__smokeSplit = far => { if(mode!=='local')return; players[1].x=players[0].x+(far?1400:35); players[1].y=players[0].y; }; window.__smokeLeap = () => { if (st !== 'playing' || guests()) return; mainTime = finalStart; startFinal(); for (const p of players) { p.inv = p.armor = p.regen = 0; p.hp = p.max; } boss.leapIn = 0; boss.shot = boss.summon = 90; }; window.__smokeKit = op => { const p = actor() || P; if(op==='balance'){p.hp=p.max-45; p.xp=19; p.lvl=1; spawnT=Infinity; fr=0;hud(); p.lvl=2; for(let n=0;n<100;n++){ openLvl(false,p); if(opts.some(o=>o.iconId==='xp')&&opts.some(o=>o.iconId==='medkit'))break; } return opts.map(o=>o.iconId); } if (op === 'auto') { p.autoSkill=true; spawnT=Infinity; for(const slot of p.slots) if(slot) { slot.left=slot.total=99; if(slot.timers) for(const [i,timer] of Object.values(slot.timers).entries()) timer.left=timer.total=99-i*12; } paused=false; fr=0; hud(); return; } if (op === 'setup') { Skills.acquire(p.slots,'dash',0); Skills.acquire(p.slots,'nova',1); Skills.acquire(p.slots,'aegis',2); Skills.acquire(p.slots,'rail',3); openLvl(true,p); return; } if (op === 'second') { openLvl(true,p); return; } if (op === 'score') { mainTime = finalStart + 13; startFinal(); boss.x = -122; boss.y = -62; boss.t = 4; p.x = 75; p.y = 95; p.weapon = Object.values(Ships.variants)[0].weapon; dmg(boss,1842,p); boss.flash=0; bn('ONDA EXPANSIVA · CÚBRETE TRAS UN PILAR'); makeEternityEcho('herald',boss); const wave = boss.special = beginFinalAttack(boss,p,{index:0},'wave'); wave.left=0; wave.r=235; paused=true; centerCam(true); draw(); fr=0; hud(); return; } if (op === 'expose') { mainTime = Foes.vulnerableAt; boss.recovery = 90; boss.summon = 90; boss.special = null; update(0); dmg(boss,22500,p); fr=0; hud(); return; } if (op === 'win') { dmg(boss,30000,p); if(portal?.victory){enterEndless();finish(false);} return; } if (op === 'finish') { finish(false); return; } return p.slots.map(x => x?.ids ?? []); }; window.__smokeUpgradeArt = goingMax => { const p = actor() || P; Skills.acquire(p.slots,'vortex',0); const slot = p.slots.find(s => s?.ids.includes('vortex')); slot.ranks.vortex = goingMax ? 3 : 1; p.lvl = goingMax ? 12 : 4; mainTime = goingMax ? 142 : 49; paintClock(); st = 'levelup'; showUpgrade([skillRewards.vortex.rank, UPS[4], UPS[0]],false,() => {},p); }; window.__smokeHostPaint = () => { if (!hosting()) return; centerCam(false); draw(); hud(); };})();"));
+        // Fixture-only entry points for genuine flight captures of all new galaxies.
+        if(process.env.NEON_EXPEDITION_TEST){
+            const source=await fs.readFile(gameFile,'utf8');
+            const fixtureCode=`
+window.__smokeExpedition=(scene)=>{
+    start('solo',123);
+    const p=players[0],a=expedition();if(!a)return null;spawnT=Infinity;mainTime=80;T=4;
+    if(scene==='flight'){p.x=420;p.y=380;E=[];for(let i=0;i<8;i++){const id=a.enemies[i].id,stats=expCombat.stats(id,3,200),q=i*TAU/8;E.push({...stats,x:p.x+Math.cos(q)*145,y:p.y+Math.sin(q)*125,t:id,ph:i,cd:0,hit:0});}const m=expCombat.createMini(a.minibosses[0].id,p.x+215,p.y-150,1);E.push(m);G.push({x:p.x-30,y:p.y+60,v:8});}
+    if(scene==='final'||scene==='portal'){mainTime=120;expEnter(null,true);p.x=75;p.y=115;expCombat.tickBoss(boss,active(),3,expControl());if(scene==='portal'){boss.hp=0;update(.016);T=portal.openedAt+1.5;}}
+    if(scene==='ship'){const site=world.sites(seed).find(s=>s.type==='ship');expEnter(site);p.x=75;p.y=115;}
+    if(scene!=='portal')$('levelBanner').classList.remove('show');
+    paused=true;centerCam(true);draw();fr=0;hud();
+    return {galaxy,preview:practiceGalaxy,foes:E.length,boss:boss?.nm||null,portal:!!portal?.victory,kind:expEncounter?.site?.type||null};
+};`;
+            await fs.writeFile(gameFile,source.replace(/\}\)\(\);\s*$/,fixtureCode+'})();'));
+        }
         server = spawn(process.execPath, ['server/lan.cjs'], { cwd: fixture, env: { ...process.env, PORT: '0', HOST: '127.0.0.1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
         let captured = ''; server.stdout.on('data', d => captured += d.toString());
         const serverPort = await until(() => captured.match(/localhost:(\d+)/)?.[1], 'arranque del servidor');
@@ -402,6 +418,34 @@ async function main() {
             return;
         }
 
+        if(process.env.NEON_EXPEDITION_TEST){
+            await h.viewport(1360,890);const dir=process.env.NEON_EXPEDITION_SHOT_DIR;
+            if(dir)await fs.mkdir(dir,{recursive:true});
+            const ids=['kairon','asterion','thalass','velar','nox'];
+            for(const id of ids){
+                await h.visit('http://127.0.0.1:'+serverPort+'/?expedition-test='+id);
+                assert.equal(await h.js("window.NeonGalaxyAtlas.selectedGalaxy()"),id);
+                assert.equal(await h.js("window.NeonGalaxyAtlas.canLaunchSolo()"),true);
+                await h.click('galaxyMapsBtn');
+                assert.equal(await h.js("document.querySelectorAll('.galaxy-map-choice').length"),7);
+                assert.equal(await h.js("document.querySelectorAll('.galaxy-region canvas').length"),4);
+                if(dir)await h.shot(path.join(dir,id+'-atlas.png'));
+                await h.click('playHomeBtn');
+                for(const scene of ['flight','final','ship','portal']){
+                    const state=await h.js("window.__smokeExpedition("+JSON.stringify(scene)+")");
+                    assert.equal(state.galaxy,id);assert.equal(state.preview,true);
+                    assert.ok(/^[-]?\d+ : [-]?\d+$/.test(await text(h,'sectorXY')),'coordenadas de cuadrante válidas');
+                    if(scene==='flight')assert.equal(state.foes,9);
+                    if(scene==='final'||scene==='ship')assert.ok(state.boss);
+                    if(scene==='portal')assert.equal(state.portal,true);
+                    if(dir)await h.shot(path.join(dir,id+'-'+scene+'.png'));
+                }
+            }
+            assert.deepEqual(errors,[]);
+            console.log('OK: 5 expediciones en Chrome, atlas, sprites, jefes, abordaje y portal.');
+            return;
+        }
+
         if (process.env.NEON_GALAXY_ATLAS_TEST) {
             await h.viewport(1360,890);
             await h.visit('http://127.0.0.1:' + serverPort + '/');
@@ -413,7 +457,7 @@ async function main() {
             try { await until(()=>h.js("document.querySelectorAll('.galaxy-region canvas').length===4"),'cuatro sectores en el atlas'); } catch (e) { throw Error(e.message+' '+JSON.stringify(errors)+' '+await h.js("document.getElementById('hangarPanel').dataset.module+'|'+document.getElementById('hangarBody').textContent.slice(0,200)")); }
             assert.ok(await h.js("Array.from(document.querySelectorAll('.sector-thumb')).every(c=>c.getContext('2d').getImageData(25,25,1,1).data[3]===255)"));
             assert.equal(await h.js("document.querySelectorAll('.galaxy-region button, button.galaxy-region').length"),0);
-            assert.equal(await h.js("document.querySelectorAll('.galaxy-map-choice').length"),2);
+            assert.equal(await h.js("document.querySelectorAll('.galaxy-map-choice').length"),7);
             if(base) await h.shot(base+'-mapas.png');
             await h.js("document.querySelectorAll('.galaxy-map-choice')[1].click()");
             assert.equal(await text(h,'galaxyName'),'Andrómeda');

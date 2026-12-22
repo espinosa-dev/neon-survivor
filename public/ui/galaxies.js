@@ -16,28 +16,39 @@
     {name:'Corona Prismática',note:'La luz se rompe en el borde de la corona.',x:-1400,y:-1540,ink:'#c8b3ff',code:'04'}
   ];
   const entries = [
-    {id:'milky-way',name:'Vía Láctea',color:'#77f4de',maps,launch:'Órbita Cero'},
-    {id:'andromeda',name:'Andrómeda',color:'#c7a8ff',maps:andromedaMaps,launch:'Mar de Cristal'}
+    {id:'milky-way',name:'Vía Láctea',color:'#77f4de',maps,launch:'Órbita Cero',boss:'La Eternidad'},
+    {id:'andromeda',name:'Andrómeda',color:'#c7a8ff',maps:andromedaMaps,launch:'Mar de Cristal',boss:'El Prisma Viviente'},
+    ...['kairon','asterion','thalass','velar','nox'].map((id,i)=>{
+      const fallback=[['Nébula de Kairon','#36e8af'],['Forja de Asterion','#f47324'],['Abismo de Thalass','#59cedd'],['Cronos de Velar','#d8ac43'],['Eclipse de Nox','#c92c49']][i];
+      const data=window.NeonExpeditions?.catalog?.[id];
+      const coords=[[390,220],[-1050,890],[850,-990],[-1400,-1540]];
+      const regions=(data?.biomes||[]).map((b,j)=>({name:b.name,note:b.description||b.hazards?.map(o=>o.name).join(' · ')||'',x:coords[j][0],y:coords[j][1],ink:b.color,code:String(j+1).padStart(2,'0')}));
+      return {id,name:data?.name||fallback[0],color:fallback[1],maps:regions,launch:regions[0]?.name||'sector de inicio',boss:data?.final?.name||'Jefe final'};
+    })
   ];
   const slide=by('galaxySelector'), sky=by('galaxyGlyph'), canvasCache=new Map();
   const loopback = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
   const isAndromedaPreview=()=>loopback && new URLSearchParams(location.search).get('andromeda-test')==='1';
-  const worldReady=()=>!!window.NeonAndromedaWorld && typeof window.NeonWorld?.forGalaxy==='function';
-  const runtimeReady=()=>worldReady() && !!window.NeonAndromedaCombat;
-  const unlocked=()=>window.NeonCampaign?.isUnlocked?.('andromeda')===true;
+  const worldFor=id=>{try{return id==='milky-way'?window.NeonWorld:id==='andromeda'?window.NeonWorld?.forGalaxy?.(id):window.NeonExpeditions?.world?.(id)||window.NeonWorld?.forGalaxy?.(id);}catch{return null;}};
+  const worldReady=(index=selected)=>{const world=worldFor(entries[index].id);return !!world?.drawWorld&&typeof world.createRun==='function';};
+  const runtimeReady=(index=selected)=>index===0||worldReady(index)&&(index===1?!!window.NeonAndromedaCombat:!!window.NeonExpeditions?.catalog?.[entries[index].id]);
+  const unlocked=(index=selected)=>window.NeonCampaign?.isUnlocked?.(entries[index].id)===true;
   const selectedGalaxy=()=>entries[selected].id;
-  let selected=0,xTouch=null,campaignReady=true,activePanel=null;
-  const canLaunchSolo=()=>selected===0 || (runtimeReady() && (isAndromedaPreview() || (campaignReady && unlocked())));
+  const params=new URLSearchParams(location.search), previewId=loopback?params.get('expedition-test'):null;
+  let selected=Math.max(0,entries.findIndex(e=>e.id===previewId)),xTouch=null,campaignReady=true,activePanel=null;
+  const isPreview=(index=selected)=>loopback&&(index===1&&isAndromedaPreview()||index>1&&(previewId===entries[index].id||previewId==='1'&&params.get('galaxy')===entries[index].id));
+  const canLaunchSolo=()=>selected===0||runtimeReady()&&(isPreview()||(campaignReady&&unlocked()));
+  const prerequisite=index=>'Derrota a '+(entries[index-1]?.boss||'el jefe anterior')+' en '+(entries[index-1]?.name||'la galaxia anterior');
   function status(index) {
     if(index===0)return {badge:'SECTOR ACTIVO',choice:'DISPONIBLE',detail:'4 regiones · Jefe final: La Eternidad'};
-    if(isAndromedaPreview() && runtimeReady())return {badge:'PRUEBA LOCAL',choice:'MODO PRUEBA',detail:'En solitario · Sin recompensas ni ranking'};
-    if(campaignReady && runtimeReady() && unlocked())return {badge:'SECTOR ACTIVO',choice:'DISPONIBLE',detail:'En solitario · Jefe final: El Prisma Viviente'};
-    return {badge:'NO DISPONIBLE',choice:'BLOQUEADA',detail:'Requisito de campaña: derrotar a La Eternidad'};
+    if(isPreview(index)&&runtimeReady(index))return {badge:'PRUEBA LOCAL',choice:'MODO PRUEBA',detail:'En solitario · Sin recompensas ni ranking'};
+    if(campaignReady&&runtimeReady(index)&&unlocked(index))return {badge:'SECTOR ACTIVO',choice:'DISPONIBLE',detail:(index>1?'Solitario o cooperativo local':'En solitario')+' · Jefe final: '+entries[index].boss};
+    return {badge:'NO DISPONIBLE',choice:'BLOQUEADA',detail:prerequisite(index)};
   }
   function glyph(canvas,index) {
     if(!canvas)return;
     const c=canvas.getContext('2d'), w=canvas.width, h=canvas.height;
-    c.clearRect(0,0,w,h); const palette=index?['#6f429e','#986fe8','#d8baff','#faeaff']:['#23497d','#346db2','#79d9ff','#ebffff'];
+    c.clearRect(0,0,w,h); const palette=index===0?['#23497d','#346db2','#79d9ff','#ebffff']:index===1?['#6f429e','#986fe8','#d8baff','#faeaff']:[entries[index].maps[1]?.ink||'#263747',entries[index].maps[2]?.ink||'#647c9e',entries[index].color,'#f8f6ff'];
     const ox=w/2,oy=h/2;
     for(let arm=0;arm<3;arm++)for(let i=0;i<48;i++){
       const d=(i/48)*w*.36, a=i*.102+arm*Math.PI*2/3, u=Math.cos(a)*d,v=Math.sin(a)*d*.42;
@@ -50,13 +61,13 @@
     const current=entries[selected];
     slide.style.setProperty('--galaxy-ink',current.color);
     by('galaxyName').textContent=current.name;
-    by('galaxyCount').textContent='0'+(selected+1)+' / 02';
+    by('galaxyCount').textContent=String(selected+1).padStart(2,'0')+' / '+String(entries.length).padStart(2,'0');
     const state=status(selected);
     by('galaxyStatus').textContent=state.badge;
     by('galaxyDetail').textContent=state.detail;
     by('galaxyPrevious').disabled=selected===0; by('galaxyNext').disabled=selected===entries.length-1;
     by('startBtn').disabled=!canLaunchSolo();
-    for(const id of ['localBtn','networkBtn'])by(id).disabled=selected!==0;
+    by('localBtn').disabled=selected===1||(selected>1&&!canLaunchSolo());by('networkBtn').disabled=selected!==0;
     by('galaxyMapsBtn').setAttribute('aria-label','Abrir Mapas de '+current.name);
     glyph(sky,selected);
     if(activePanel?.root.isConnected)activePanel.sync();
@@ -70,7 +81,7 @@
     const c=el('canvas','sector-thumb');c.width=320;c.height=144;c.setAttribute('aria-hidden','true');
     const key=galaxy+':'+m.code, old=canvasCache.get(key);
     if(old){c.getContext('2d').drawImage(old,0,0);return c;}
-    const Base=window.NeonWorld, World=galaxy==='andromeda'?Base.forGalaxy(galaxy):Base;
+    const World=worldFor(galaxy); if(!World)return c;
     const seed=123, cam={x:m.x-160,y:m.y-72}, g=c.getContext('2d');
     g.fillStyle=m.ink;g.fillRect(0,0,320,144);g.imageSmoothingEnabled=false;
     World.drawWorld(g,cam,320,144,seed,8.5);
@@ -98,7 +109,7 @@
         b.setAttribute('aria-pressed',String(index===selected));
         b.lastElementChild.textContent=status(index).choice;
       });
-      const mapped=selected===0 || worldReady();
+      const mapped=worldReady(selected);
       const header=el('div','galaxy-biomes-heading');
       header.append(el('h3','',item.name+' · 4 biomas'),el('small','',mapped?'UN SOLO MAPA':'EN DESARROLLO'));
       const grid=el('div','galaxy-region-grid');
@@ -111,11 +122,11 @@
         card.append(caption);grid.append(card);
       }
       const blocks=[header];
-      if(selected && (!canLaunchSolo() || isAndromedaPreview())){
-        const preview=canLaunchSolo() && isAndromedaPreview(), lock=el('div',preview?'galaxy-lock is-preview':'galaxy-lock');
+      if(selected && (!canLaunchSolo() || isPreview())){
+        const preview=canLaunchSolo() && isPreview(), lock=el('div',preview?'galaxy-lock is-preview':'galaxy-lock');
         lock.append(el('span','galaxy-lock-badge',preview?'PRUEBA LOCAL':'BLOQUEADA'));
-        lock.append(el('p','',preview?'Vuelo de prueba en solitario: no concede recompensas ni puntuaciones.':'Derrota a La Eternidad en la Vía Láctea para abrir la ruta de campaña.'));
-        if(!campaignReady && !preview)lock.append(el('small','','Galaxia todavía no disponible en la campaña.'));
+        lock.append(el('p','',preview?'Vuelo de prueba en solitario: no concede recompensas ni puntuaciones.':prerequisite(selected)+' para abrir esta ruta de campaña.'));
+        if((!campaignReady||!runtimeReady())&&!preview)lock.append(el('small','','Galaxia todavía no disponible en la campaña.'));
         blocks.push(lock);
       }
       blocks.push(grid,el('p','galaxy-atlas-note','Los biomas son regiones de la galaxia, no destinos seleccionables. La partida despega desde '+item.launch+'.'));
@@ -123,7 +134,7 @@
     }
     picker.append(...buttons);root.append(picker,content);activePanel={root,sync};sync();return root;
   }
-  window.NeonGalaxyAtlas={panel,selectedGalaxy,canLaunchSolo,isAndromedaPreview,setAndromedaReady(ready){campaignReady=ready===true;update();}};
+  window.NeonGalaxyAtlas={panel,selectedGalaxy,canLaunchSolo,isAndromedaPreview,isPreview,selectGalaxy(id){const i=entries.findIndex(e=>e.id===id);if(i<0)return false;selected=i;update();return true;},setAndromedaReady(ready){campaignReady=ready===true;update();}};
   window.NeonCampaign?.subscribe?.(update);
   document.addEventListener('DOMContentLoaded',update,{once:true});
   update();

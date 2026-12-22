@@ -142,10 +142,10 @@
         return [first,second];
     }
     function startingStats(loadout = {}, maxRank = 5) {
-        const cap = maxRank === 10 ? 10 : 5;
+        const cap = [5,10,15,20,25,30,35].includes(maxRank) ? maxRank : 5;
         const lv = key => Math.min(cap, Math.max(0, Math.floor(Number(loadout[key]) || 0)));
         return { max: 100 + 8 * lv('hp'), dmg: 1 + .07 * lv('dmg'), speed: 215 * (1 + .035 * lv('speed')),
-            regen: .3 * lv('regen'), armor: .04 * lv('armor'), cooldownMod: 1 - .05 * lv('ability'),
+            regen: .3 * lv('regen'), armor: Math.min(.82,.04 * lv('armor')), cooldownMod: Math.max(.22,1 - .05 * lv('ability')),
             xpGain: 1 + .08 * lv('xp'), mag: 95 + 14 * lv('mag') };
     }
     const api = Object.freeze({ slots, colours, pieceColours, heroOutfits, isFullOutfit, patterns, shapes, catalogFor, fullSet, normalize, price, owns, cleanParts, token, shotBase, startingStats, starterIds, starterPrices, normalizeStarter, pilotLooks, specialistOutfits, normalizePilotLook });

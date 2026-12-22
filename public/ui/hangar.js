@@ -46,6 +46,8 @@
   function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true } catch { return false } }
   const Pilots = window.NeonPilots;
   const campaign = () => window.NeonCampaign;
+  const trainingGalaxy=()=>campaign()?.highestUnlocked?.()||'andromeda';
+  const trainingName=()=>campaign()?.nameFor?.(trainingGalaxy())||'Andrómeda';
   function cleanOwned(raw) {
     return ['explorer', ...Object.keys(Pilots?.catalog || {}).filter(id=>id!=='explorer' && !Pilots.catalog[id]?.campaignOnly && Array.isArray(raw) && raw.includes(id))];
   }
@@ -386,7 +388,7 @@
     const base = pilotProfile(), owner = resumeOwner(), plan = projectStats(base, owner);
     for (const [id, v] of statViews) {
       const confirmed = base[id], next = plan[id], cost = statCost(next);
-      const ext=campaign()?.isUnlocked('andromeda')?campaign().training('andromeda',pilotClass(),id,confirmed):null; v.label.textContent=statName(id)+' · '+(ext?.rank??confirmed)+'/'+(ext?.cap??5);
+      const ext=campaign()?.isUnlocked('andromeda')?campaign().training(trainingGalaxy(),pilotClass(),id,confirmed):null; v.label.textContent=statName(id)+' · '+(ext?.rank??confirmed)+'/'+(ext?.cap??5);
       v.price.textContent = next === 5 ? (confirmed === 5 ? 'Máximo' : 'Pendiente') : num(cost);
       if (next === 5) v.icon.setAttribute('hidden',''); else v.icon.removeAttribute('hidden');
       v.currencyText.hidden = next === 5;
@@ -1312,34 +1314,42 @@
   }
   let academyPilot = null;
   function renderCampaignTraining(normalPilot) {
-    const api=campaign(), galaxy='andromeda';
+    const api=campaign(), galaxy=trainingGalaxy(), galaxyName=trainingName();
     if (!api) return elem('div');
-    const card=put(elem('section','training-card campaign-training'),elem('h4','','ENTRENAMIENTO · ANDRÓMEDA'));
-    card.setAttribute('aria-label','Entrenamiento de Andrómeda');
-    if (!api.isUnlocked(galaxy)) {
+    const card=put(elem('section','training-card campaign-training'),elem('h4','','ENTRENAMIENTO · '+galaxyName.toUpperCase()));
+    card.setAttribute('aria-label','Entrenamiento de '+galaxyName);
+    if (!api.isUnlocked('andromeda')) {
       card.append(elem('p','module-caption','Derrota a La Eternidad en una partida local para abrir el entrenamiento adicional.'));
       return card;
     }
     const refractor=api.ownsPilot('refractor'), id=academyPilot==='refractor' && refractor ? 'refractor' : normalPilot;
     const cfg=id==='refractor' ? {} : pilotProfile(profile(),id);
-    card.append(elem('p','module-caption','Los rangos extra solo se aplican en Andrómeda. Los créditos de campaña no gastan neones ni cambian tu cuenta online.'));
+    card.append(elem('p','module-caption','Rangos extra comprados con créditos locales. Cada galaxia anterior conserva su límite; no gastan neones ni cambian tu cuenta online.'));
     card.append(elem('b','campaign-credits',num(api.getState().credits)+' créditos de campaña'));
     if (refractor) {
       card.append(put(elem('div','pilot-tabs'),
         pilotTab(Pilots.get(normalPilot).name,id===normalPilot,()=>{academyPilot=normalPilot;render();}),
         pilotTab('Refractor',id==='refractor',()=>{academyPilot='refractor';render();})));
     }
-    card.append(elem('h4','','ARSENAL DESBLOQUEADO')); card.append(elem('p','module-caption','Tres habilidades nuevas pueden salir al subir de nivel dentro de Andrómeda. Elige un arma exclusiva o conserva el arma de tu bioma.')); for(const weapon of [null,...api.weapons]){const gun=window.NeonSkills?.campaignGun(weapon),active=api.equippedWeapon(id)===weapon; card.append(put(elem('article','shop-item'),put(elem('div'),elem('b','',gun?.name||'Arma habitual'),elem('p','',gun?(weapon==='andromeda_nebula'?'Tres proyectiles seguidos y perforación':weapon==='andromeda_graviton'?'Explosión amplia de gravedad':'Abanico veloz con rebote'):'Arma de la región o propia del piloto')),button(active?'Equipada':'Equipar',doAction(async()=>{if(!api.equipWeapon(id,weapon))throw Error('Arma bloqueada');return 'Arma de campaña equipada.';}),'tile-btn',active)));} if(id!=='refractor') return card;
+    card.append(elem('h4','','ARSENAL DESBLOQUEADO')); card.append(elem('p','module-caption','Tres habilidades nuevas pueden salir al subir de nivel dentro de Andrómeda. Elige un arma exclusiva o conserva el arma de tu bioma.')); for(const weapon of [null,...api.weapons]){const gun=window.NeonSkills?.campaignGun(weapon),active=api.equippedWeapon(id)===weapon; card.append(put(elem('article','shop-item'),put(elem('div'),elem('b','',gun?.name||'Arma habitual'),elem('p','',gun?(weapon==='andromeda_nebula'?'Tres proyectiles seguidos y perforación':weapon==='andromeda_graviton'?'Explosión amplia de gravedad':'Abanico veloz con rebote'):'Arma de la región o propia del piloto')),button(active?'Equipada':'Equipar',doAction(async()=>{if(!api.equipWeapon(id,weapon))throw Error('Arma bloqueada');return 'Arma de campaña equipada.';}),'tile-btn',active)));} const outfits=api.outfitCatalog?.().filter(o=>api.ownsOutfit(o.id))||[];
+    if(outfits.length){
+      card.append(elem('h4','','ATUENDOS DE EXPEDICIÓN'),elem('p','module-caption','Cosméticos obtenidos de jefes opcionales. Se aplican solo en campaña local y no alteran estadísticas.'));
+      for(const outfit of [{id:null,name:'Aspecto habitual'},...outfits]){
+        const active=api.equippedOutfit(id)===outfit.id;
+        card.append(put(elem('article','shop-item'),put(elem('div'),elem('b','',outfit.name),elem('p','',outfit.id?(api.nameFor(outfit.galaxyId)||'Recompensa de expedición'):'Conservar el aspecto de tu piloto')),button(active?'Equipado':'Equipar',doAction(async()=>{if(!api.equipOutfit(id,outfit.id))throw Error('Atuendo bloqueado');return 'Atuendo de campaña equipado.';}),'tile-btn',active)));
+      }
+    }
+    if(id!=='refractor') return card;
     for (const [stat, row] of Object.entries(STATS)) {
       const level=api.training(galaxy,id,stat,cfg[stat]), name=STAT_TITLES[id]?.[stat] || row.name;
       const title=elem('b','',name+' · '+level.rank+'/'+level.cap);
-      const note=level.cap===level.rank?'Rango máximo':level.cost===null?'Completa el rango base 5 primero':'Rango exclusivo de Andrómeda';
+      const note=level.cap===level.rank?'Rango máximo':level.cost===null?'Completa el rango base 5 primero':'Rango exclusivo de campaña';
       const buy=button(level.cost===null?(level.cap===level.rank?'Máximo':'Requiere rango 5'):num(level.cost)+' créditos',
         doAction(async()=>{
           if(!await api.buyTraining(galaxy,id,stat,cfg[stat])) throw Error('No se pudo comprar ese rango de campaña.');
-          return 'Rango de Andrómeda mejorado.';
+          return 'Rango de campaña mejorado.';
         }),'tile-btn',!level.canBuy);
-      buy.setAttribute('aria-label','Mejorar '+name+' en Andrómeda'+(level.cost===null?'':' por '+level.cost+' créditos'));
+      buy.setAttribute('aria-label','Mejorar '+name+' en '+galaxyName+(level.cost===null?'':' por '+level.cost+' créditos'));
       card.append(put(elem('article','shop-item'),put(elem('div'),title,elem('p','',note)),buy));
     }
     return card;
@@ -1360,7 +1370,7 @@
       const lvl = p[id], next = planned[id], price = statCost(next);
       const title=statName(id), meter = elem('span', 'pilot-meter'), label = elem('b', '', title + ' · ' + lvl + '/5');
       meter.setAttribute('aria-hidden', 'true');
-      const academy=campaign(),pilot=pilotClass(),extension=academy?.isUnlocked('andromeda')?academy.training('andromeda',pilot,id,lvl):null; const steps=Array.from({length:extension?.cap||5},(_,i)=>elem('i',i<(extension?.rank||lvl)?'filled':i<next?'pending':'')); if(extension)label.textContent=title+' · '+extension.rank+'/'+extension.cap; const advancedBuy=extension&&button(extension.cost===null?(extension.rank===extension.cap?'Máximo Andrómeda':'Requiere rango 5'):extension.cost+' créditos',doAction(async()=>{if(!await academy.buyTraining('andromeda',pilot,id,pilotProfile()[id]))throw Error('No se pudo comprar ese rango.');return 'Rango de Andrómeda comprado.';}),'tile-btn',!extension.canBuy);
+      const academy=campaign(),pilot=pilotClass(),extension=academy?.isUnlocked('andromeda')?academy.training(trainingGalaxy(),pilot,id,lvl):null; const steps=Array.from({length:extension?.cap||5},(_,i)=>elem('i',i<(extension?.rank||lvl)?'filled':i<next?'pending':'')); if(extension)label.textContent=title+' · '+extension.rank+'/'+extension.cap; const advancedBuy=extension&&button(extension.cost===null?(extension.rank===extension.cap?'Máximo campaña':'Requiere rango 5'):extension.cost+' créditos',doAction(async()=>{if(!await academy.buyTraining(trainingGalaxy(),pilot,id,pilotProfile()[id]))throw Error('No se pudo comprar ese rango.');return 'Rango de campaña comprado.';}),'tile-btn',!extension.canBuy);
       meter.append(...steps);
       const buy = button('', queueStat(id), 'tile-btn neon-price', !statAvailable(id,p) || next === 5 || planned.neons < price);
       const amount = elem('span','neon-tier-price',next === 5 ? (lvl === 5 ? 'Máximo' : 'Pendiente') : num(price)), icon = currencyIcon();
@@ -1718,8 +1728,8 @@
     output.textContent = '+' + num(delta) + ' NEONES' + (x.abandoned ? ' · RETIRADA (50 %)' : '') + (continuation ? ' · PARTIDA REANUDADA' : '');
   }
   window.NeonHangar = { unlockTonSkin, campaignLoadout: (seat=0) => {
-    if (seat!==0 || campaign()?.equippedPilot()!=='refractor' || !campaign().ownsPilot('refractor') || !Pilots.catalog.refractor) {const normal=window.NeonHangar.loadout(seat);return {...normal,campaignWeapon:campaign()?.equippedWeapon(normal.pilotClass)||null};}
-    return {pilotClass:'refractor',campaignWeapon:campaign().equippedWeapon('refractor'), pilotLook:pilotLook('refractor'), skin:'default', suit:Cosmetics.fullSet('default'),
+    if (seat!==0 || campaign()?.equippedPilot()!=='refractor' || !campaign().ownsPilot('refractor') || !Pilots.catalog.refractor) {const normal=window.NeonHangar.loadout(seat);return {...normal,campaignWeapon:campaign()?.equippedWeapon(normal.pilotClass)||null,campaignOutfit:campaign()?.equippedOutfit?.(normal.pilotClass)||null};}
+    return {pilotClass:'refractor',campaignWeapon:campaign().equippedWeapon('refractor'),campaignOutfit:campaign().equippedOutfit?.('refractor')||null, pilotLook:pilotLook('refractor'), skin:'default', suit:Cosmetics.fullSet('default'),
       starter:[], skillExclusions:[], weapon:'standard', autoSkill:false, ...Object.fromEntries(Object.keys(STATS).map(id=>[id,0]))};
   }, loadout: (seat = 0) => { const id=pilotClass(seat), p = pilotProfile(profile(),id); return { pilotClass: id, pilotLook: pilotLook(id), skin: p.skin, suit: { ...p.suit }, starter: [...p.starter], skillExclusions: [...p.skillExclusions], weapon: p.primaryWeapon, autoSkill: p.autoSkill, ...Object.fromEntries(Object.keys(STATS).map(id => [id, p[id]])) } }, recordRun, settings: () => ({ ...options }), setSetting };
   campaign()?.subscribe(() => { if (!busy && ['upgrades','locker','pilots'].includes(panel)) render(); });

@@ -170,3 +170,19 @@ Comprueba que el modo de prueba solo se habilita localmente, que arranca Mar de 
 Para comprobar la frontera en vuelo, añade `NEON_ANDROMEDA_CROSS_SHOT` como prefijo de capturas a la prueba anterior. Para capturar los ataques de enemigos, minijefes y las tres fases del Prisma, ejecuta `npm run test:browser` con `NEON_ANDROMEDA_COMBAT_SHOT` apuntando al prefijo y sin `NEON_ANDROMEDA_TEST`. Los ajustes de escena se inyectan solo en la copia temporal de Chrome.
 
 Para comprobar los objetos desde el juego, ejecuta `npm run test:browser` con `NEON_ANDROMEDA_OBJECT_TEST=1`; `NEON_ANDROMEDA_OBJECT_SHOT` permite guardar capturas. Verifica los cinco objetos, el frenado y daño del gas y el salto enlazado.
+
+## Cinco expediciones galácticas
+
+`npm run build:expeditions` regenera el registro del navegador a partir del contenido de `data/expeditions/*.json`. `npm run build` comprueba que las cinco definiciones, sus sprites y el archivo generado coinciden. Las pruebas unitarias/integración cubren cada catálogo, biomas, encuentros, armas, portal, progresión, aislamiento de la previa y campaña local cooperativa.
+
+Para capturas de Chrome con una instancia y perfil aislados (PowerShell):
+
+```powershell
+$env:NEON_EXPEDITION_TEST='1'
+$env:NEON_EXPEDITION_SHOT_DIR="$PWD\docs\media\expediciones\partida"
+npm run test:browser
+```
+
+La prueba usa exclusivamente la copia temporal del juego, fuerza escenas de vuelo, arenas, abordajes y portales, y comprueba que el modo previa no concede progreso ni recompensas. No expone comandos de prueba en producción. Las imágenes de los bestiarios se regeneran con `python scripts/render-expedition-atlas.py` y los mapas nativos con `python scripts/compose-expedition-maps.py` (Pillow y PyMuPDF instalados). Los mapas y bestiarios son vistas del arte/motor, no capturas de partida en Chrome.
+
+Las capturas de las cinco expediciones deben contener coordenadas válidas y se guardan en `docs/media/expediciones/partida`. Las verificaciones de escena ocultan el aviso transitorio salvo en la escena del portal, para que se vea el sprite completo.
